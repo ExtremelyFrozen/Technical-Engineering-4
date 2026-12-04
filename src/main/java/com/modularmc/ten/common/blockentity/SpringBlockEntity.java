@@ -98,7 +98,7 @@ public class SpringBlockEntity extends CmBlockEntity {
     @Override
     protected void tick() {
         if (level == null || level.isClientSide()) return;
-        if (tank.getCapacity() <= 0) return; // 容量尚未就绪（理论不会发生）
+        if (tank.getCapacity() <= 0) return;
         produceTimer++;
         if (produceTimer >= PRODUCE_INTERVAL) {
             produceTimer = 0;

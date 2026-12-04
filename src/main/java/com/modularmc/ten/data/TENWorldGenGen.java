@@ -3,6 +3,8 @@ package com.modularmc.ten.data;
 import com.modularmc.ten.TEN;
 import com.modularmc.ten.common.data.TENBlocks;
 
+import com.modularmc.ten.common.data.TENFeatures;
+import com.modularmc.ten.common.data.TENFluids;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.HolderSet;
@@ -16,19 +18,21 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.GenerationStep;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.VerticalAnchor;
 import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
 import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.feature.LakeFeature;
 import net.minecraft.world.level.levelgen.feature.configurations.OreConfiguration;
-import net.minecraft.world.level.levelgen.placement.BiomeFilter;
-import net.minecraft.world.level.levelgen.placement.CountPlacement;
-import net.minecraft.world.level.levelgen.placement.HeightRangePlacement;
-import net.minecraft.world.level.levelgen.placement.InSquarePlacement;
-import net.minecraft.world.level.levelgen.placement.PlacedFeature;
+import net.minecraft.world.level.levelgen.feature.stateproviders.BlockStateProvider;
+import net.minecraft.world.level.levelgen.placement.*;
 import net.minecraft.world.level.levelgen.structure.templatesystem.TagMatchTest;
+import net.minecraft.world.level.material.Fluid;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.world.BiomeModifier;
 import net.neoforged.neoforge.common.world.BiomeModifiers;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import net.neoforged.neoforge.registries.holdersets.AndHolderSet;
 
 import java.util.Arrays;
 import java.util.List;
@@ -65,14 +69,17 @@ public final class TENWorldGenGen {
     private static final ResourceKey<ConfiguredFeature<?, ?>> TIN_SCATTER_CF = cf("ore_tin_scatter");
     private static final ResourceKey<ConfiguredFeature<?, ?>> NICKEL_MAIN_CF = cf("ore_nickel");
     private static final ResourceKey<ConfiguredFeature<?, ?>> NICKEL_SCATTER_CF = cf("ore_nickel_scatter");
+    private static final ResourceKey<ConfiguredFeature<?, ?>> OIL_SPRING_CF = cf("oil_spring");
 
     private static final ResourceKey<PlacedFeature> TIN_MAIN = pf("ore_tin");
     private static final ResourceKey<PlacedFeature> TIN_SCATTER = pf("ore_tin_scatter");
     private static final ResourceKey<PlacedFeature> NICKEL_MAIN = pf("ore_nickel");
     private static final ResourceKey<PlacedFeature> NICKEL_SCATTER = pf("ore_nickel_scatter");
+    private static final ResourceKey<PlacedFeature> OIL_SPRING = pf("oil_spring");
 
     private static final ResourceKey<BiomeModifier> ADD_TIN_ORES = bm("add_tin_ores");
     private static final ResourceKey<BiomeModifier> ADD_NICKEL_ORES = bm("add_nickel_ores");
+    private static final ResourceKey<BiomeModifier> ADD_OIL_SPRING = bm("oil_spring");
 
     /**
      * 交给 {@link net.neoforged.neoforge.common.data.DatapackBuiltinEntriesProvider} 的补丁构建器。
@@ -91,12 +98,20 @@ public final class TENWorldGenGen {
         ctx.register(TIN_SCATTER_CF, ore(Feature.SCATTERED_ORE, TENBlocks.TIN_ORE.get(), TENBlocks.DEEP_TIN_ORE.get(), TIN_SCATTER_SIZE));
         ctx.register(NICKEL_MAIN_CF, ore(Feature.ORE, TENBlocks.NICKEL_ORE.get(), TENBlocks.DEEP_NICKEL_ORE.get(), NICKEL_MAIN_SIZE));
         ctx.register(NICKEL_SCATTER_CF, ore(Feature.SCATTERED_ORE, TENBlocks.NICKEL_ORE.get(), TENBlocks.DEEP_NICKEL_ORE.get(), NICKEL_SCATTER_SIZE));
+        ctx.register(OIL_SPRING_CF, lake(TENFeatures.SpingLake.get(), TENFluids.CRUDE_OIL.getSource(), TENBlocks.BITUMEN_BLOCK.get()));
+
     }
 
     private static ConfiguredFeature<?, ?> ore(Feature<OreConfiguration> feature, Block surface, Block deep, int size) {
         return new ConfiguredFeature<>(feature, new OreConfiguration(List.of(
                 OreConfiguration.target(new TagMatchTest(BlockTags.STONE_ORE_REPLACEABLES), surface.defaultBlockState()),
                 OreConfiguration.target(new TagMatchTest(BlockTags.DEEPSLATE_ORE_REPLACEABLES), deep.defaultBlockState())), size));
+    }
+
+    private static ConfiguredFeature<?, ?> lake(Feature<LakeFeature.Configuration> feature, Fluid fluid, Block barrier) {
+        return new ConfiguredFeature<>(feature, new LakeFeature.Configuration(
+            BlockStateProvider.simple(fluid.defaultFluidState().createLegacyBlock()),
+            BlockStateProvider.simple(barrier.defaultBlockState())));
     }
 
     // ── placed feature ────────────────────────────────────────────
@@ -115,22 +130,36 @@ public final class TENWorldGenGen {
         PlacementUtils.register(ctx, NICKEL_SCATTER, configured.getOrThrow(NICKEL_SCATTER_CF),
                 CountPlacement.of(NICKEL_SCATTER_COUNT), InSquarePlacement.spread(),
                 HeightRangePlacement.uniform(WORLD_FLOOR, NICKEL_SCATTER_CEIL), BiomeFilter.biome());
+        PlacementUtils.register(ctx, OIL_SPRING, configured.getOrThrow(OIL_SPRING_CF),
+            RarityFilter.onAverageOnceEvery(10), InSquarePlacement.spread(),
+            HeightmapPlacement.onHeightmap(Heightmap.Types.WORLD_SURFACE_WG), BiomeFilter.biome());
     }
 
     // ── biome modifier ────────────────────────────────────────────
     private static void bootstrapModifiers(BootstrapContext<BiomeModifier> ctx) {
         HolderGetter<PlacedFeature> placed = ctx.lookup(Registries.PLACED_FEATURE);
         HolderSet<Biome> overworld = ctx.lookup(Registries.BIOME).getOrThrow(BiomeTags.IS_OVERWORLD);
+        var oreStep = GenerationStep.Decoration.UNDERGROUND_ORES;
+        var lakeStep = GenerationStep.Decoration.LAKES;
 
-        ctx.register(ADD_TIN_ORES, add(overworld, placed, TIN_MAIN, TIN_SCATTER));
-        ctx.register(ADD_NICKEL_ORES, add(overworld, placed, NICKEL_MAIN, NICKEL_SCATTER));
+        ctx.register(ADD_TIN_ORES, add(overworld, placed, oreStep, TIN_MAIN, TIN_SCATTER));
+        ctx.register(ADD_NICKEL_ORES, add(overworld, placed, oreStep, NICKEL_MAIN, NICKEL_SCATTER));
+
+        HolderSet<Biome> desert = ctx.lookup(Registries.BIOME).getOrThrow(Tags.Biomes.IS_DESERT);
+
+        ctx.register(ADD_OIL_SPRING, add(and(overworld, desert), placed, lakeStep, OIL_SPRING));
     }
 
     @SafeVarargs
-    private static BiomeModifiers.AddFeaturesBiomeModifier add(HolderSet<Biome> biomes, HolderGetter<PlacedFeature> placed,
+    private static BiomeModifiers.AddFeaturesBiomeModifier add(HolderSet<Biome> biomes, HolderGetter<PlacedFeature> placed, GenerationStep.Decoration step,
                                                                ResourceKey<PlacedFeature>... keys) {
         List<Holder<PlacedFeature>> features = Arrays.stream(keys).<Holder<PlacedFeature>>map(placed::getOrThrow).toList();
-        return new BiomeModifiers.AddFeaturesBiomeModifier(biomes, HolderSet.direct(features), GenerationStep.Decoration.UNDERGROUND_ORES);
+        return new BiomeModifiers.AddFeaturesBiomeModifier(biomes, HolderSet.direct(features), step);
+    }
+
+    @SafeVarargs
+    private static <T> AndHolderSet<T> and(HolderSet<T>... sets) {
+        return new AndHolderSet<>(List.of(sets));
     }
 
     private static ResourceKey<ConfiguredFeature<?, ?>> cf(String name) {

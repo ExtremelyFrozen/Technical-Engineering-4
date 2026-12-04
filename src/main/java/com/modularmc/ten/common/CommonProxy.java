@@ -2,6 +2,7 @@ package com.modularmc.ten.common;
 
 import com.modularmc.ten.api.blockentity.CmMachineBlockEntity;
 import com.modularmc.ten.common.block.machine.BaseMachineBlock;
+import com.modularmc.ten.common.blockentity.SpringBlockEntity;
 import com.modularmc.ten.common.data.*;
 import com.modularmc.ten.common.item.EnergyUnitItem;
 import com.modularmc.ten.config.ConfigHolder;
@@ -83,7 +84,7 @@ public class CommonProxy {
                 }, block);
             }
         }
-        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, TENBlockEntities.SPRING.get(), (be, side) -> be.getFluidHandler(side));
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, TENBlockEntities.SPRING.get(), SpringBlockEntity::getFluidHandler);
         // Energy Module item capability
         event.registerItem(Capabilities.EnergyStorage.ITEM, (stack, ctx) -> {
             var data = com.modularmc.ten.component.EnergyUnitData.of(stack);

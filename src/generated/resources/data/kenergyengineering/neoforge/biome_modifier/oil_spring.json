@@ -1,0 +1,12 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": {
+    "type": "neoforge:and",
+    "values": [
+      "#minecraft:is_overworld",
+      "#c:is_desert"
+    ]
+  },
+  "features": "kenergyengineering:oil_spring",
+  "step": "lakes"
+}
