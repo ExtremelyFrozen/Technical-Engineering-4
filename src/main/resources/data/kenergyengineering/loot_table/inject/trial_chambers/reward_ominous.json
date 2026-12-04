@@ -6,12 +6,12 @@
       "entries": [
         {
           "type": "minecraft:empty",
-          "weight": 44
+          "weight": 9
         },
         {
           "type": "minecraft:item",
           "name": "kenergyengineering:relic_levelup",
-          "weight": 3
+          "weight": 1
         }
       ],
       "rolls": 1.0

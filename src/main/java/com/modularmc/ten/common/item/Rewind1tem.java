@@ -9,13 +9,18 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.TrialSpawnerBlock;
 import net.minecraft.world.level.block.VaultBlock;
+import net.minecraft.world.level.block.entity.TrialSpawnerBlockEntity;
+import net.minecraft.world.level.block.entity.trialspawner.TrialSpawner;
+import net.minecraft.world.level.block.entity.trialspawner.TrialSpawnerData;
+import net.minecraft.world.level.block.entity.trialspawner.TrialSpawnerState;
 import net.minecraft.world.level.block.entity.vault.VaultBlockEntity;
 import net.minecraft.world.level.block.entity.vault.VaultConfig;
 import net.minecraft.world.level.block.entity.vault.VaultServerData;
 
-public class VaultRester extends Item {
-    public VaultRester(Properties properties) {
+public class Rewind1tem extends TENBaseItem {
+    public Rewind1tem(Properties properties) {
         super(properties);
     }
 
@@ -24,15 +29,13 @@ public class VaultRester extends Item {
         Level level = context.getLevel();
         BlockPos blockpos = context.getClickedPos();
         //激活和未激活状态下可用，防止开启过程中使用出现问题
-        if (level.getBlockEntity(blockpos) instanceof VaultBlockEntity entity && level.getBlockState(blockpos).getValue(VaultBlock.STATE).ordinal() < 2){
-            if (level instanceof ServerLevel sLevel) {
-                VaultServerData data = entity.getServerData();
-                if (data != null) {
-                    data.getRewardedPlayers().clear();
-                    data.markChanged();
-                    VaultConfig config = entity.getConfig();
-                    entity.getSharedData().updateConnectedPlayersWithinRange(sLevel, blockpos, data, config, config.deactivationRange());
-                }
+        if (level.getBlockEntity(blockpos) instanceof TrialSpawnerBlockEntity entity && level.getBlockState(blockpos).getValue(TrialSpawnerBlock.STATE) == TrialSpawnerState.COOLDOWN){
+            if (level instanceof ServerLevel) {
+                TrialSpawner spawner = entity.getTrialSpawner();
+                TrialSpawnerData data = spawner.getData();
+                data.reset();
+                spawner.markUpdated();
+                context.getItemInHand().shrink(1);
             }else ParticleUtils.spawnParticlesOnBlockFaces(level, blockpos, ParticleTypes.WAX_OFF, UniformInt.of(3, 5));
             return InteractionResult.sidedSuccess(level.isClientSide);
 

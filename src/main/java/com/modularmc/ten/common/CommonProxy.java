@@ -34,6 +34,7 @@ public class CommonProxy {
         TENRecipeTypes.TYPES.register(modBus);
         TENRecipeConditions.CONDITIONS.register(modBus);
         TENDataComponents.DATA_COMPONENTS.register(modBus);
+        TENFeatures.FEATURE.register(modBus);
         modBus.register(CommonProxy.class);
 
         if (ModList.get().isLoaded("guideme")) {
