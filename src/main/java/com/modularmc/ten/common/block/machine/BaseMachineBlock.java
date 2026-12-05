@@ -26,6 +26,7 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
@@ -41,14 +42,25 @@ public class BaseMachineBlock extends Block implements EntityBlock, BlockUIMenuT
 
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
 
-    public BaseMachineBlock() {
-        this(Properties.of()
-                .mapColor(MapColor.METAL)
+    /**
+     * 机器方块统一属性：铁块级硬度、需要正确工具、工作时发光。
+     *
+     * <p>
+     * 注册处必须经 {@code .properties(BaseMachineBlock::applyMachineProperties)} 套用：
+     * Registrate 的 {@code block(name, factory)} 把自身默认 Properties 传进 {@code (Properties)}
+     * 构造，无参构造不会执行；漏套用则方块落到原版默认硬度 0（一碰即碎）。
+     */
+    public static BlockBehaviour.Properties applyMachineProperties(BlockBehaviour.Properties props) {
+        return props.mapColor(MapColor.METAL)
                 // 与铁块同硬度：机器不该被随手挖掉，线缆/管道在 CableBased 里另设低硬度
                 .strength(5, 6)
                 .requiresCorrectToolForDrops()
                 .sound(SoundType.STONE)
-                .lightLevel(state -> state.getValue(ACTIVE) ? 6 : 0));
+                .lightLevel(state -> state.getValue(ACTIVE) ? 6 : 0);
+    }
+
+    public BaseMachineBlock() {
+        this(applyMachineProperties(Properties.of()));
     }
 
     public BaseMachineBlock(Properties props) {

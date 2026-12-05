@@ -6,6 +6,7 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
@@ -27,16 +28,25 @@ public class DirectionalMachineBlock extends BaseMachineBlock {
             Direction.UP, Block.box(1, 13, 1, 15, 16, 15),
             Direction.DOWN, Block.box(1, 0, 1, 15, 3, 15));
 
-    public DirectionalMachineBlock() {
-        super(Properties.of()
-                .mapColor(MapColor.METAL)
+    /**
+     * 频道方块统一属性：与机器同硬度并带 noOcclusion（六向薄壳形状需要）。
+     *
+     * <p>
+     * 注册处必须经 {@code .properties(DirectionalMachineBlock::applyChannelProperties)} 套用，
+     * 原因同 {@link BaseMachineBlock#applyMachineProperties}。
+     */
+    public static BlockBehaviour.Properties applyChannelProperties(BlockBehaviour.Properties props) {
+        return props.mapColor(MapColor.METAL)
                 // 与 BaseMachineBlock 同口径：铁块硬度，避免机器被轻易破坏
                 .strength(5, 6)
                 .requiresCorrectToolForDrops()
                 .sound(SoundType.STONE)
                 .lightLevel(state -> state.getValue(ACTIVE) ? 6 : 0)
-                .noOcclusion());
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(ACTIVE, false));
+                .noOcclusion();
+    }
+
+    public DirectionalMachineBlock() {
+        this(applyChannelProperties(Properties.of()));
     }
 
     public DirectionalMachineBlock(Properties props) {

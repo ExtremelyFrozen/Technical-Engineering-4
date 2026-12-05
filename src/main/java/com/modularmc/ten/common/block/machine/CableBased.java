@@ -20,6 +20,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SimpleWaterloggedBlock;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -108,13 +109,23 @@ public class CableBased extends BaseMachineBlock implements SimpleWaterloggedBlo
         super(props);
     }
 
-    public CableBased() {
-        this(Properties.of()
-                .mapColor(MapColor.NONE)
+    /**
+     * 线缆/管道统一属性：低硬度、玻璃音、不遮挡不挡视。
+     *
+     * <p>
+     * 注册处必须经 {@code .properties(CableBased::applyCableProperties)} 套用，
+     * 原因同 {@link BaseMachineBlock#applyMachineProperties}。
+     */
+    public static BlockBehaviour.Properties applyCableProperties(BlockBehaviour.Properties props) {
+        return props.mapColor(MapColor.NONE)
                 .strength(1, 3)
                 .sound(SoundType.GLASS)
                 .noOcclusion()
-                .isViewBlocking((s, l, p) -> false));
+                .isViewBlocking((s, l, p) -> false);
+    }
+
+    public CableBased() {
+        this(applyCableProperties(Properties.of()));
     }
 
     @Override
