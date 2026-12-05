@@ -1,8 +1,10 @@
 package com.modularmc.ten.common.data;
 
+import com.modularmc.ten.common.block.machine.BaseMachineBlock;
 import com.modularmc.ten.common.block.machine.CableBased;
 import com.modularmc.ten.common.block.machine.CableTier;
 import com.modularmc.ten.common.block.machine.ChannelBlock;
+import com.modularmc.ten.common.block.machine.DirectionalMachineBlock;
 import com.modularmc.ten.common.block.machine.HorizontalMachineBlock;
 import com.modularmc.ten.common.item.CableBlockItem;
 
@@ -88,19 +90,22 @@ public class TENBlocks {
     public static final BlockEntry<ChannelBlock> CHANNEL_ENERGY = REGISTRATE
             .block("channel_energy", ChannelBlock::new)
             .lang("Energy Channel")
-            .tag(TENTags.MACHINES)
+            .properties(DirectionalMachineBlock::applyChannelProperties)
+            .tag(TENTags.MACHINES, BlockTags.MINEABLE_WITH_PICKAXE)
             .blockstate((ctx, prov) -> TENModels.channelBlockstate(prov, ctx.getEntry(), "channel_energy"))
             .item().model((ctx, prov) -> prov.blockItem(ctx::getEntry)).build().register();
     public static final BlockEntry<ChannelBlock> CHANNEL_ITEM = REGISTRATE
             .block("channel_item", ChannelBlock::new)
             .lang("Item Channel")
-            .tag(TENTags.MACHINES)
+            .properties(DirectionalMachineBlock::applyChannelProperties)
+            .tag(TENTags.MACHINES, BlockTags.MINEABLE_WITH_PICKAXE)
             .blockstate((ctx, prov) -> TENModels.channelBlockstate(prov, ctx.getEntry(), "channel_item"))
             .item().model((ctx, prov) -> prov.blockItem(ctx::getEntry)).build().register();
     public static final BlockEntry<ChannelBlock> CHANNEL_FLUID = REGISTRATE
             .block("channel_fluid", ChannelBlock::new)
             .lang("Fluid Channel")
-            .tag(TENTags.MACHINES)
+            .properties(DirectionalMachineBlock::applyChannelProperties)
+            .tag(TENTags.MACHINES, BlockTags.MINEABLE_WITH_PICKAXE)
             .blockstate((ctx, prov) -> TENModels.channelBlockstate(prov, ctx.getEntry(), "channel_fluid"))
             .item().model((ctx, prov) -> prov.blockItem(ctx::getEntry)).build().register();
 
@@ -161,7 +166,8 @@ public class TENBlocks {
         EN_NAMES.put(n, englishName);
         return REGISTRATE.block(n, HorizontalMachineBlock::new)
                 .lang(englishName)
-                .tag(TENTags.MACHINES)
+                .properties(BaseMachineBlock::applyMachineProperties)
+                .tag(TENTags.MACHINES, BlockTags.MINEABLE_WITH_PICKAXE)
                 .blockstate((ctx, prov) -> {
                     var normal = TENModels.machine(prov, n);
                     var active = TENModels.machineActive(prov, n);
@@ -192,7 +198,8 @@ public class TENBlocks {
         EN_NAMES.put(n, englishName);
         return REGISTRATE.block(n, HorizontalMachineBlock::new)
                 .lang(englishName)
-                .tag(TENTags.MACHINES)
+                .properties(BaseMachineBlock::applyMachineProperties)
+                .tag(TENTags.MACHINES, BlockTags.MINEABLE_WITH_PICKAXE)
                 .blockstate((ctx, prov) -> {
                     var normal = TENModels.engine(prov, n);
                     var active = TENModels.engineActive(prov, n);
@@ -232,8 +239,9 @@ public class TENBlocks {
         EN_NAMES.put(n, englishName);
         return REGISTRATE.block(n, CableBased::new)
                 .lang(englishName)
+                .properties(CableBased::applyCableProperties)
                 .blockstate((ctx, prov) -> TENModels.cableDynamic(prov, ctx.getEntry(), n))
-                .tag(TENTags.MACHINES)
+                .tag(TENTags.MACHINES, BlockTags.MINEABLE_WITH_PICKAXE)
                 .item(CableBlockItem::new).model((ctx, prov) -> prov.blockItem(ctx::getEntry)).build().register();
     }
 
@@ -242,7 +250,8 @@ public class TENBlocks {
         EN_NAMES.put(n, englishName);
         return REGISTRATE.block(n, HorizontalMachineBlock::new)
                 .lang(englishName)
-                .tag(TENTags.MACHINES)
+                .properties(BaseMachineBlock::applyMachineProperties)
+                .tag(TENTags.MACHINES, BlockTags.MINEABLE_WITH_PICKAXE)
                 .properties(p -> p.noOcclusion())
                 .blockstate((ctx, prov) -> TENModels.cellBlockstate(prov, ctx.getEntry(), n))
                 .item().model((ctx, prov) -> prov.blockItem(ctx::getEntry)).build().register();
