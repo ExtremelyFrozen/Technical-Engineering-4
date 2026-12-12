@@ -78,8 +78,8 @@ public class TENEmiPlugin implements EmiPlugin {
 
     @Override
     public void register(EmiRegistry registry) {
-        // 进度条按「显示用途」键转跳到本机器配方页：把机器方块物品交给 EMI 的 stack 查询。
-        MachineProgressShortcut.register(PROGRESS_USES_BINDER);
+        // 进度条按「显示用途」键或直接点击都能打开本机器配方页：把机器方块物品交给 EMI 的 stack 查询。
+        MachineProgressShortcut.register(PROGRESS_USES_BINDER, EmiProgressShortcutBinder::openUses);
         registry.addExclusionArea(ModularUIContainerScreen.class, TENEmiPlugin::addModularExclusionArea);
 
         var allRecipeEntries = registry.getRecipeManager().getRecipes();

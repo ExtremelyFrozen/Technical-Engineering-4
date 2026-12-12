@@ -853,10 +853,15 @@ GUI 走「末影箱模式」：频道目录、创建、接入、退出、删除�
   引擎燃料条给「已消耗 / 持续时间」（`progressDoneTicks` / `progressTotalTicks` /
   `fuelDoneTicks` / `fuelTotalTicks`）。加工条的两个读数都不除 `runSpeed`：进度每 tick 加 N，
   读数就一次跳 N，与进度条填充同源；燃料条按已耗 FE 占比折算；冷却剂消耗条仍显示剩余百分比。
-  快捷键不自己读键位，而是走 LDLib2 的两个 XEI 事件——JEI 的 `IGuiContainerHandler` 派发
+  进度条有两条入口、指向同一页：悬停时按 XEI 的「显示用途」键，或直接点击进度条。
+  按键不自己读键位，而是走 LDLib2 的两个 XEI 事件——JEI 的 `IGuiContainerHandler` 派发
   `clickableIngredient`、EMI 的 `addGenericStackProvider` 派发 `stackProvider`，两者都把事件交给
-  `ModularUI.getLastHoveredElement()`。`TENMachineBlockUIFactory` 把**机器方块自身的物品**绑到进度条上，
-  该物品已被登记为 JEI recipe catalyst / EMI workstation，按各自的「显示用途」键就打开本机配方页。
+  `ModularUI.getLastHoveredElement()`。点击由 `MachineProgressShortcut` 自己装一个 `UIEvents.CLICK`
+  监听器，按注册顺序问各 `ClickOpener`，第一个打开成功即 `stopPropagation()` 接管。
+  `TENMachineBlockUIFactory` 把**机器方块自身的物品**绑到进度条上，该物品已被登记为
+  JEI recipe catalyst / EMI workstation，所以两条入口都落在本机配方页：JEI 侧按「用途」语义组
+  `RecipeIngredientRole.INPUT` + `CATALYST` 双焦点调 `IRecipesGui.show`——`OUTPUT` 焦点是「合成
+  来源」，R 键就走那条路；EMI 侧调 `EmiApi.displayUses`。
   桥 `MachineProgressShortcut` 只认 `UIElement` 与 `ItemStack`，不含任何 XEI 类型；带类型的
   `JeiProgressShortcutBinder`（client 源集）与 `EmiProgressShortcutBinder`（main 源集）在各自插件
   初始化时注册，缺邻居时绑定表为空、`bind()` 是空操作。没有配方类别的机器按用途键只会看到该方块
