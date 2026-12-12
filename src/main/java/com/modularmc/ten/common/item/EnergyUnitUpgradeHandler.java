@@ -3,7 +3,7 @@ package com.modularmc.ten.common.item;
 import com.modularmc.ten.component.EnergyUnitData;
 
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
 
 import java.util.function.Supplier;
 
@@ -18,7 +18,7 @@ import java.util.function.Supplier;
  * <p>
  * 槽位上限恒为 1：组件本身在背包里可堆 64，但升级槽只认单张（与机器升级槽同一规则）。
  */
-public class EnergyUnitUpgradeHandler implements IItemHandler {
+public class EnergyUnitUpgradeHandler implements IItemHandlerModifiable {
 
     private final Supplier<ItemStack> unitStack;
 
@@ -71,6 +71,20 @@ public class EnergyUnitUpgradeHandler implements IItemHandler {
     @Override
     public int getSlotLimit(int slot) {
         return 1;
+    }
+
+    /**
+     * 供容器槽同步与 {@code SlotItemHandler#set} 使用：直接覆盖该槽内容，不做合并。
+     * 非白名单物品一律清空该槽，避免客户端塞进不合法的卡。
+     */
+    @Override
+    public void setStackInSlot(int slot, ItemStack stack) {
+        if (slot < 0 || slot >= getSlots()) return;
+        EnergyUnitData data = data();
+        ItemStack target = stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1);
+        if (!target.isEmpty() && !data.acceptsUpgrade(target)) target = ItemStack.EMPTY;
+        data.setUpgrade(slot, target);
+        data.save(unitStack.get());
     }
 
     @Override
