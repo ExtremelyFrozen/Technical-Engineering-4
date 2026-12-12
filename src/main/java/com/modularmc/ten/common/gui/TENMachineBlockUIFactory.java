@@ -427,6 +427,33 @@ public final class TENMachineBlockUIFactory {
      */
     public static void addUpgradeSlotsTab(UIElement root, CmMachineBlockEntity machine, UIState uiState,
                                           Player player) {
+        addUpgradeSlotsTab(root, uiState, machine.upgradeHandler.getSlots(),
+                index -> upgradeMenuSlot(machine, player, index),
+                open -> {
+                    // 展开态只存在于客户端 UIState，服务端容器要靠这次上报决定 quickMove 是否放行
+                    if (player.level().isClientSide()) {
+                        machine.rpcToServer("rpcSetUpgradePanelOpen", open ? 1 : 0);
+                    }
+                },
+                () -> {
+                    machine.rpcToServer("rpcSetUpgradePanelOpen", 1);
+                    machine.rpcToServer("rpcRequestUpgradeData");
+                });
+    }
+
+    /**
+     * 升级槽侧边 tab 的通用实现：右缘按钮 + 收起态隐藏的九宫格面板，
+     * 收起时把内容整体隐藏，只留按钮；开合动画与机器配置面板同构。
+     *
+     * <p>
+     * 物品槽由 {@code slotProvider} 按索引构造，调用方决定槽的接收规则
+     * （机器侧叠加展开态门控，便携式能量单元用普通 {@code SlotItemHandler}）。
+     * {@code reportOpen} / {@code onFullyOpen} 可为 null：服务器没有独立升级槽容器的界面
+     * （便携式能量单元走容器槽同步）无需任何上报。
+     */
+    public static void addUpgradeSlotsTab(UIElement root, UIState uiState, int slotCount,
+                                          java.util.function.IntFunction<Slot> slotProvider,
+                                          java.util.function.Consumer<Boolean> reportOpen, Runnable onFullyOpen) {
         var upgradeButton = textureElement(CONFIG_TAB_X, UPGRADE_TAB_Y, CONFIG_TAB_SIZE, CONFIG_TAB_SIZE,
                 fullTexture(TENConstants.ICON_UPGRADE, CONFIG_TAB_SIZE, CONFIG_TAB_SIZE),
                 () -> List.of(ComponentHelper.translated("kenergyengineering.info.bar_upgrade")),
@@ -463,7 +490,6 @@ public final class TENMachineBlockUIFactory {
         // 槽 zIndex=0、面板 zIndex=1；物品渲染 z = 1 + 0 + 32 = 33，与主 GUI 机器槽 z=32 同安全档。
         int slotBaseX = UPGRADE_CONTENT_INSET;
         int slotBaseY = UPGRADE_CONTENT_INSET;
-        int upgradeSlots = machine.upgradeHandler.getSlots();
         List<UIElement> upgradeContents = new ArrayList<>();
 
         upgradePanel.addEventListener(UIEvents.CLICK, event -> {
@@ -473,12 +499,12 @@ public final class TENMachineBlockUIFactory {
             }
         });
 
-        for (int i = 0; i < upgradeSlots; i++) {
+        for (int i = 0; i < slotCount; i++) {
             int col = i % UPGRADE_COLS;
             int row = i / UPGRADE_COLS;
             int sx = slotBaseX + col * (UPGRADE_SLOT_SIZE + UPGRADE_SLOT_GAP);
             int sy = slotBaseY + row * (UPGRADE_SLOT_SIZE + UPGRADE_SLOT_GAP);
-            ItemSlot slot = upgradePanelSlot(machine, player, i, sx, sy);
+            ItemSlot slot = upgradePanelSlot(slotProvider.apply(i), sx, sy);
             upgradePanel.addChild(slot);
             upgradeContents.add(slot);
         }
@@ -497,17 +523,17 @@ public final class TENMachineBlockUIFactory {
 
         // 与配置面板同构的动画状态机：-1 收起完成；0..目标宽 展开中；目标宽 展开完成（从 tab 左上角对角生长）
         int[] panelWidth = { uiState.isUpgradeOpen() ? -1 : 0 };
-        // 展开态上报幂等哨兵：-1 未上报，0 收起，1 展开；避免 TICK 每帧发包。
+        // 展开态上报幂等哨兵：-1 未上报，0 收起，1 展开；避免 TICK 每帧上报。
         // 首次执行随 GUI 构建上报初值（跨次打开记住的展开态也要让服务端知道）。
         int[] reportedOpen = { -1 };
-        // 升级面板展开完成时是否已请求过数据（每次打开重置）：rpcToServer 请求服务端推送全量升级数据
-        boolean[] upgradeDataRequested = { false };
+        // 展开完成时是否已通知过（每次打开重置）；可空，便携式能量单元不需要任何上报
+        boolean[] fullOpenReported = { false };
         Runnable syncUpgrade = () -> {
             boolean open = uiState.isUpgradeOpen();
             int desiredOpen = open ? 1 : 0;
-            if (player.level().isClientSide() && reportedOpen[0] != desiredOpen) {
+            if (reportOpen != null && reportedOpen[0] != desiredOpen) {
                 reportedOpen[0] = desiredOpen;
-                machine.rpcToServer("rpcSetUpgradePanelOpen", desiredOpen);
+                reportOpen.accept(open);
             }
             int w = panelWidth[0];
             if (open) {
@@ -532,17 +558,15 @@ public final class TENMachineBlockUIFactory {
                 for (UIElement content : upgradeContents) {
                     content.setDisplay(fullyOpen);
                 }
-                // 展开完成即请求全量升级数据（C→S，服务端 rpcToTracking 广播）：
-                // 客户端 upgradeHandler 不经 readTileData/更新包同步，
-                // 由本请求与服务端变化广播（rpcSyncUpgradeData）维持数据。
-                if (fullyOpen && !upgradeDataRequested[0]) {
-                    upgradeDataRequested[0] = true;
-                    // 面板全开时容器必已就绪，重发一次展开态，兜底 GUI 构建期的首次上报
-                    machine.rpcToServer("rpcSetUpgradePanelOpen", 1);
-                    machine.rpcToServer("rpcRequestUpgradeData");
+                // 展开完成即通知一次（机器侧据此请求全量升级数据，见 addUpgradeSlotsTab 的机器重载）
+                if (fullyOpen && !fullOpenReported[0]) {
+                    fullOpenReported[0] = true;
+                    if (onFullyOpen != null) {
+                        onFullyOpen.run();
+                    }
                 }
             } else {
-                upgradeDataRequested[0] = false;
+                fullOpenReported[0] = false;
                 for (UIElement content : upgradeContents) {
                     content.setDisplay(false);
                 }
@@ -725,23 +749,29 @@ public final class TENMachineBlockUIFactory {
     }
 
     /**
-     * 升级面板内 18×18 槽：升级槽专用底图 + quickMovePriority(1000) + 空槽 tooltip。
-     * mayPlace 叠加展开态门控：收起时把升级槽从快捷移动候选里剔除，物品不会被 Shift 进不可见的槽。
-     * 展开时优先由「升级槽先于机器槽注册」保证（见 buildMachineUI），priority 是客户端样式计算后的加成：
-     * 服务端 UI 树不跑 StyleEngine，slotStyle 的声明值在容器侧读不到。
+     * 机器侧升级槽的容器槽：叠加展开态门控，收起时把它从快捷移动候选里剔除，
+     * 物品不会被 Shift 进不可见的槽。门控只作用于服务端容器的 {@code quickMoveStack}
+     * （客户端只做点击预测，隐藏槽本来就点不到）。
      */
-    private static ItemSlot upgradePanelSlot(CmMachineBlockEntity machine, Player player, int index, int x, int y) {
-        SlotItemHandler slot = new SlotItemHandler(machine.upgradeHandler, index, 0, 0) {
+    private static Slot upgradeMenuSlot(CmMachineBlockEntity machine, Player player, int index) {
+        return new SlotItemHandler(machine.upgradeHandler, index, 0, 0) {
 
             @Override
             public boolean mayPlace(net.minecraft.world.item.ItemStack stack) {
-                // 客户端只做点击预测（隐藏槽本来就点不到），门控只作用于服务端容器的 quickMoveStack
                 if (!player.level().isClientSide() && !machine.isUpgradePanelOpenFor(player)) {
                     return false;
                 }
                 return super.mayPlace(stack);
             }
         };
+    }
+
+    /**
+     * 升级面板内 18×18 槽：升级槽专用底图 + quickMovePriority(1000) + 空槽 tooltip。
+     * 展开时优先由「升级槽先于机器槽注册」保证（见 buildMachineUI），priority 是客户端样式计算后的加成：
+     * 服务端 UI 树不跑 StyleEngine，slotStyle 的声明值在容器侧读不到。
+     */
+    private static ItemSlot upgradePanelSlot(Slot slot, int x, int y) {
         // 升级槽使用专用底图 UPGRADE_SLOT_BG。
         var itemSlot = itemSlot(slot, x, y, false, UPGRADE_SLOT_SIZE, fullTexture(TENConstants.UPGRADE_SLOT_BG, UPGRADE_SLOT_SIZE, UPGRADE_SLOT_SIZE));
         itemSlot.slotStyle(style -> style.quickMovePriority(1000));
@@ -1398,7 +1428,12 @@ public final class TENMachineBlockUIFactory {
         private boolean upgradePanelFullyOpen;
 
         public UIState(BlockUIMenuType.BlockUIHolder holder) {
-            this.key = holder.player.getUUID() + "@" + holder.pos.asLong();
+            this(holder.player.getUUID() + "@" + holder.pos.asLong());
+        }
+
+        /** 非方块界面（便携式能量单元等）用自造 key 复用同一套面板开合记忆。 */
+        public UIState(String key) {
+            this.key = key;
             Snapshot snapshot = CACHE.computeIfAbsent(key, ignored -> new Snapshot());
             this.selectedTransferMode = snapshot.selectedTransferMode;
             this.controlOpen = snapshot.controlOpen;

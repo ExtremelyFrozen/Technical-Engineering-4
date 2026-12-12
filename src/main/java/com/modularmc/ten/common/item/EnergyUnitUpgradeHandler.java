@@ -1,5 +1,7 @@
 package com.modularmc.ten.common.item;
 
+import com.modularmc.ten.common.item.upgrades.UpgradeCategory;
+import com.modularmc.ten.common.item.upgrades.UpgradeItem;
 import com.modularmc.ten.component.EnergyUnitData;
 
 import net.minecraft.world.item.ItemStack;
@@ -45,7 +47,7 @@ public class EnergyUnitUpgradeHandler implements IItemHandlerModifiable {
         if (stack.isEmpty()) return ItemStack.EMPTY;
         if (slot < 0 || slot >= getSlots()) return stack;
         EnergyUnitData data = data();
-        if (!data.acceptsUpgrade(stack)) return stack;
+        if (!canAcceptAt(data, slot, stack)) return stack;
         if (!data.getUpgrade(slot).isEmpty()) {
             // 槽位上限 1：任何已有卡都挡住后续插入，同款也不叠。
             return stack;
@@ -82,9 +84,27 @@ public class EnergyUnitUpgradeHandler implements IItemHandlerModifiable {
         if (slot < 0 || slot >= getSlots()) return;
         EnergyUnitData data = data();
         ItemStack target = stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1);
-        if (!target.isEmpty() && !data.acceptsUpgrade(target)) target = ItemStack.EMPTY;
+        if (!target.isEmpty() && !canAcceptAt(data, slot, target)) target = ItemStack.EMPTY;
         data.setUpgrade(slot, target);
         data.save(unitStack.get());
+    }
+
+    /**
+     * 该槽能不能放这张卡：先过白名单，再按机器侧同一规则拦第二张整合组件
+     * （TIER 整机只生效最高一档，多装只占槽位）；增益组件不设数量上限，可叠加。
+     */
+    private boolean canAcceptAt(EnergyUnitData data, int slot, ItemStack stack) {
+        if (!data.acceptsUpgrade(stack)) return false;
+        if (!(stack.getItem() instanceof UpgradeItem up)) return false;
+        if (up.category() != UpgradeCategory.TIER) return true;
+        for (int i = 0; i < EnergyUnitData.UPGRADE_SLOTS; i++) {
+            if (i == slot) continue;
+            ItemStack other = data.getUpgrade(i);
+            if (other.getItem() instanceof UpgradeItem installed && installed.category() == UpgradeCategory.TIER) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Override

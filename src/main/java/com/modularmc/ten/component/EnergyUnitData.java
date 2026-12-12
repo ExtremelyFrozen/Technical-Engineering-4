@@ -95,8 +95,9 @@ public class EnergyUnitData {
     }
 
     /**
-     * 当前容量：配置基准 × 全局倍率 k × 储能扩充倍率。
-     * 同族只取最高一张（槽位校验只允许一张），旧存档里多张时也不会乘性爆炸。
+     * 当前容量：配置基准 × 全局倍率 k × 储能扩充倍率。与方块侧口径一致：
+     * 整合组件取最高一档，储能扩充按 {@code 1 + Σ(倍率 − 1)} 线性叠加
+     * （5 张 ×8 = 36 倍），工程上等价于「每张只贡献增量」。
      */
     public int capacity() {
         double k = 1.0;
@@ -106,10 +107,10 @@ public class EnergyUnitData {
             if (up.category() == UpgradeCategory.TIER) {
                 k = Math.max(k, up.modifiers().power());
             } else if (up instanceof LevelupEnergyStorage) {
-                expand = Math.max(expand, up.modifiers().energyCapacity());
+                expand += up.modifiers().energyCapacity() - 1.0;
             }
         }
-        long total = Math.round(EnergyUnitItem.maxEnergy() * k * expand);
+        long total = Math.round(EnergyUnitItem.maxEnergy() * k * Math.max(1.0, expand));
         return (int) Math.min(total, Integer.MAX_VALUE);
     }
 

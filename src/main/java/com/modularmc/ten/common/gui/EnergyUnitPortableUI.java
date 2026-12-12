@@ -7,7 +7,6 @@ import com.modularmc.ten.component.EnergyUnitData;
 import com.modularmc.ten.utils.CompactNumber;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.SlotItemHandler;
 
@@ -18,7 +17,6 @@ import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.data.FillDirection;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.ItemSlot;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.event.HoverTooltips;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
@@ -29,7 +27,8 @@ import java.util.function.Supplier;
 
 /**
  * 便携式能量单元的配置界面：借用能量单元方块的面板尺寸与能量表素材，
- * <b>不含物品输入输出槽</b>，只保留能量表与 6 个升级槽（外加玩家背包，方便把卡拖进来）。
+ * <b>不含物品输入输出槽</b>；升级槽不放主面板，而是走与机器一致的右侧 tab 按钮，
+ * 点开才滑出 2×3 六槽面板（外加玩家背包，方便把卡拖进来）。
  *
  * <p>
  * 数据不缓存快照：所有读值都经 {@code liveStack} 现取手持栈，
@@ -38,17 +37,10 @@ import java.util.function.Supplier;
  */
 public final class EnergyUnitPortableUI {
 
-    private static final int WIDTH = 176;
-    private static final int HEIGHT = 166;
     private static final int GAUGE_X = 81;
     private static final int GAUGE_Y = 18;
     private static final int GAUGE_W = 14;
     private static final int GAUGE_H = 46;
-    private static final int SLOT_SIZE = 18;
-    private static final int SLOT_GAP = 2;
-    private static final int SLOT_COLS = 2;
-    private static final int SLOT_ORIGIN_X = 134;
-    private static final int SLOT_ORIGIN_Y = 18;
 
     private EnergyUnitPortableUI() {}
 
@@ -70,13 +62,10 @@ public final class EnergyUnitPortableUI {
                     layout.height(10);
                 }));
         root.addChild(energyGauge(liveStack));
-        for (int i = 0; i < EnergyUnitData.UPGRADE_SLOTS; i++) {
-            int col = i % SLOT_COLS;
-            int row = i / SLOT_COLS;
-            root.addChild(upgradeSlot(upgrades, i,
-                    SLOT_ORIGIN_X + col * (SLOT_SIZE + SLOT_GAP),
-                    SLOT_ORIGIN_Y + row * (SLOT_SIZE + SLOT_GAP)));
-        }
+        // 升级槽走右侧 tab：与机器同构的按钮 + 滑出面板；本界面靠容器槽同步，无服务端上报
+        var uiState = new TENMachineBlockUIFactory.UIState(holder.player.getUUID() + "@portable_energy_unit");
+        TENMachineBlockUIFactory.addUpgradeSlotsTab(root, uiState, EnergyUnitData.UPGRADE_SLOTS,
+                index -> new SlotItemHandler(upgrades, index, 0, 0), null, null);
         TENMachineBlockUIFactory.addPlayerInventory(root);
         return TENMachineBlockUIFactory.buildModularUI(root, holder.player);
     }
@@ -103,18 +92,6 @@ public final class EnergyUnitPortableUI {
                     null, null, null);
         });
         return gauge;
-    }
-
-    private static ItemSlot upgradeSlot(EnergyUnitUpgradeHandler upgrades, int index, int x, int y) {
-        Slot slot = new SlotItemHandler(upgrades, index, 0, 0);
-        var itemSlot = absolute(new ItemSlot(slot), x, y, SLOT_SIZE, SLOT_SIZE);
-        itemSlot.style(style -> style.backgroundTexture(
-                SpriteTexture.of(TENConstants.UPGRADE_SLOT_BG).setSprite(0, 0, SLOT_SIZE, SLOT_SIZE)));
-        itemSlot.slotStyle(style -> style
-                .slotOverlay(IGuiTexture.EMPTY)
-                .showSlotOverlayOnlyEmpty(false)
-                .isPlayerSlot(false));
-        return itemSlot;
     }
 
     private static <T extends UIElement> T absolute(T element, int x, int y, int width, int height) {
