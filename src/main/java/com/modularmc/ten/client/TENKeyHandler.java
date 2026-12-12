@@ -17,5 +17,8 @@ public class TENKeyHandler {
         if (TENKeybinds.TOGGLE_CHARGE.get().consumeClick()) {
             PacketDistributor.sendToServer(new ToggleEnergyUnitPayload());
         }
+        if (TENKeybinds.OPEN_UNIT.get().consumeClick()) {
+            PacketDistributor.sendToServer(new com.modularmc.ten.network.OpenEnergyUnitPayload());
+        }
     }
 }

@@ -66,7 +66,8 @@ public final class TENLangHandler {
         add(provider, "energy_capacity.charging_off", "Charging disabled", "全身充能已关闭");
         // 按键键名由游戏直接查表，不经 MOD_ID 前缀；必须用 addRaw，避免再叠加一层 kenergyengineering.。
         addRaw(provider, TEN.KEY_CATEGORY, "Kenergy Engineering Retechnicalized", "科能工程:再技术化");
-        addRaw(provider, TEN.KEY_TOGGLE_CHARGE, "Toggle Energy Module Charging", "切换能量模块充能");
+        addRaw(provider, TEN.KEY_TOGGLE_CHARGE, "Toggle Portable Energy Unit Charging", "切换便携式能量单元充能");
+        addRaw(provider, TEN.KEY_OPEN_UNIT, "Open Portable Device Config", "打开便携式设备配置界面");
     }
 
     private static void addChannel(RegistrateLangProvider provider) {
@@ -115,6 +116,9 @@ public final class TENLangHandler {
         add(provider, "upgrade_tip.run.speed", "Run speed %s", "运行速度 %s");
         add(provider, "upgrade_tip.run.duration", "Run duration %s", "运行耗时 %s");
         add(provider, "upgrade_tip.run.power", "Power %s", "运行功率 %s");
+        // 容量通道：卡片写整数倍率，实际容量还要再乘全局倍率 k。
+        add(provider, "upgrade_tip.storage.energy", "Energy capacity %s", "储能容量 %s");
+        add(provider, "upgrade_tip.storage.fluid", "Fluid capacity %s", "储液容量 %s");
         add(provider, "upgrade_slot", "Upgrade Slot", "升级槽位");
 
         // === 各升级标题（.0）与纯文本行 ===
@@ -150,6 +154,12 @@ public final class TENLangHandler {
         add(provider, "speed_levelup.0", "In machines:", "在机器中：");
         add(provider, "speed_levelup_2.0", "In machines:", "在机器中：");
         add(provider, "speed_levelup_3.0", "In machines:", "在机器中：");
+        add(provider, "energy_expand_levelup.0", "In machines:", "在机器中：");
+        add(provider, "energy_expand_levelup_2.0", "In machines:", "在机器中：");
+        add(provider, "energy_expand_levelup_3.0", "In machines:", "在机器中：");
+        add(provider, "fluid_expand_levelup.0", "In machines:", "在机器中：");
+        add(provider, "fluid_expand_levelup_2.0", "In machines:", "在机器中：");
+        add(provider, "fluid_expand_levelup_3.0", "In machines:", "在机器中：");
         add(provider, "stream_levelup.0", "In machines:", "在机器中：");
         add(provider, "stream_levelup.1", "Energy transfer upgrade, pending redesign", "能量传输升级，待重新定义");
         add(provider, "press_levelup.0", "In pulverizer:", "在粉碎机中：");
@@ -430,16 +440,16 @@ public final class TENLangHandler {
         addMachineToggle(provider, "enableCondenser", "Matter Condenser", "物质结晶器");
         addMachineToggle(provider, "enableFarmManager", "Farm Manager", "农场管理机");
 
-        addRaw(provider, "kenergyengineering.configuration.energyUnit", "Energy Module", "能量模块");
+        addRaw(provider, "kenergyengineering.configuration.energyUnit", "Portable Energy Unit", "便携式能量单元");
         addRaw(provider, "kenergyengineering.configuration.energyUnit.tooltip",
-                "Charging and output behaviour of Energy Modules.",
-                "能量模块的充电与输出行为。");
+                "Charging and output behaviour of Portable Energy Units.",
+                "便携式能量单元的充电与输出行为。");
         addRaw(provider, "kenergyengineering.configuration.energyUnit.maxEnergy", "Maximum energy", "最大能量");
         addRaw(provider, "kenergyengineering.configuration.energyUnit.maxEnergy.tooltip",
-                "Energy stored by one Energy Module (FE).", "单个能量模块可存储的能量上限（FE）。");
+                "Base energy stored by one Portable Energy Unit before upgrades (FE).", "单个便携式能量单元升级前的基准储能（FE）。");
         addRaw(provider, "kenergyengineering.configuration.energyUnit.chargeRate", "Charge rate (FE/t)", "充电速率（FE/t）");
         addRaw(provider, "kenergyengineering.configuration.energyUnit.chargeRate.tooltip",
-                "How fast an Energy Module charges inside a machine.", "能量模块在机器内被充电的速率。");
+                "How fast a Portable Energy Unit charges other items.", "便携式能量单元给其它物品充能的速率。");
         addRaw(provider, "kenergyengineering.configuration.energyUnit.inputRate", "Input rate (FE/t)", "输入速率（FE/t）");
         addRaw(provider, "kenergyengineering.configuration.energyUnit.inputRate.tooltip",
                 "Energy accepted per tick from outside.", "每 tick 可从外部接收的能量上限。");
@@ -448,7 +458,7 @@ public final class TENLangHandler {
                 "Energy emitted per tick to outside.", "每 tick 可向外部输出的能量上限。");
         addRaw(provider, "kenergyengineering.configuration.energyUnit.chargingDefault", "Charging mode by default", "默认充电模式");
         addRaw(provider, "kenergyengineering.configuration.energyUnit.chargingDefault.tooltip",
-                "Initial mode of a newly crafted Energy Module.", "新制作的能量模块的初始模式。");
+                "Initial mode of a newly crafted Portable Energy Unit.", "新制作的便携式能量单元的初始模式。");
 
         addRaw(provider, "kenergyengineering.configuration.farm", "Farm Manager", "农场管理机");
         addRaw(provider, "kenergyengineering.configuration.farm.tooltip",
@@ -497,7 +507,7 @@ public final class TENLangHandler {
         List<String> missing = new ArrayList<>();
         collectMissingKeys(TENConfig.COMMON_SPEC, missing);
         collectMissingKeys(TENConfig.CLIENT_SPEC, missing);
-        for (String key : new String[] { TEN.KEY_CATEGORY, TEN.KEY_TOGGLE_CHARGE }) {
+        for (String key : new String[] { TEN.KEY_CATEGORY, TEN.KEY_TOGGLE_CHARGE, TEN.KEY_OPEN_UNIT }) {
             if (!ZH_ENTRIES.containsKey(key)) missing.add(key);
         }
         if (!missing.isEmpty()) {

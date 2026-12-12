@@ -32,6 +32,8 @@ public class TEN {
      */
     public static final String KEY_CATEGORY = "key.categories." + MOD_ID;
     public static final String KEY_TOGGLE_CHARGE = "key." + MOD_ID + ".toggle_charge";
+    /** 打开便携式设备配置界面（便携式能量单元）。 */
+    public static final String KEY_OPEN_UNIT = "key." + MOD_ID + ".open_unit";
 
     @ApiStatus.Internal
     public static IEventBus tenModBus;
@@ -52,6 +54,7 @@ public class TEN {
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar(TEN.MOD_ID);
         ToggleEnergyUnitPayload.register(registrar);
+        com.modularmc.ten.network.OpenEnergyUnitPayload.register(registrar);
     }
 
     public static ResourceLocation id(String path) {
