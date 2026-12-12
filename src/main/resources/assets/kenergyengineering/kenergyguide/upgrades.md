@@ -9,6 +9,12 @@ item_ids:
 - kenergyengineering:range_levelup
 - kenergyengineering:augmented_levelup
 - kenergyengineering:relic_levelup
+- kenergyengineering:energy_expand_levelup
+- kenergyengineering:energy_expand_levelup_2
+- kenergyengineering:energy_expand_levelup_3
+- kenergyengineering:fluid_expand_levelup
+- kenergyengineering:fluid_expand_levelup_2
+- kenergyengineering:fluid_expand_levelup_3
 categories:
 - basics
 ---
@@ -48,6 +54,21 @@ categories:
 * **升级：光合供能抑制** `photosyn_levelup`：只压功率 -20%，并在露天、无雨、昼间时向本机注能；每机一张。
 * **升级：作用范围扩展** `range_levelup`：扩大范围机器的作用半径，或把范围面板的可调上限翻倍。
 * **升级：星辉能量传输** `stream_levelup`：当前无可观察效果，待重新定义。
+
+## 容量扩充（仓库上限）
+
+两族各三级，只抬仓库上限，不碰运行速度、耗时与耗电，因此不会让机器变快也不会更省电：
+
+* **升级：储能扩充** `energy_expand_levelup`：储能 ×2 / ×4 / ×8。
+* **升级：储液扩充** `fluid_expand_levelup`：流体容量 ×2 / ×4 / ×8。
+
+同一族三档只能装一张（换档要先取出旧卡），最终容量 = `基准容量 × 并行份数 × 全局倍率 k × 扩充倍率`。
+也就是说扩充卡会被整合组件再放大一次：装了 ×4 全域倍率与 III 档储能扩充，
+储能就是基准的 ×4 × ×8 = ×32。没有流体罐的机器装不了储液扩充，会直接被拒绝。
+
+**能量单元**（方块）与**便携式能量单元**（物品）只收这两族卡：整合组件给全局倍率，
+储能扩充给容量倍率。便携式能量单元的界面用快捷键 P 打开，里面只有能量表与 6 个升级槽，
+没有物品输入输出槽；充能开关仍用 V 键切换。
 
 运行速度只能是自然数（1、2、3……），所以提速卡给的是整数增量而不是百分比；
 「配方本身有多长」则由工序精简的耗时倍率负责。两者是独立通道，装在一起各自生效：

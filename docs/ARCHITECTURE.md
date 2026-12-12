@@ -443,8 +443,19 @@ FE / 流体 / 堆叠容量 = 基础容量 × B
 `powerMultiplier = Σpower`、`runSpeed = (1 + Σ速度增量) × 整合组件 k`、
 `durationMultiplier = 1 + Σ(耗时系数 − 1)`、`batchMultiplier = 整合组件 k`，
 并只对生效的卡调用 `effect()`（模式 marker、范围、光合标记）。
-容量侧由 `doBaseData()` 统一按 `理论B` 缩放：储能 `initialEnergyStorage × B`、
-流体罐 `initialCapacity × B`、输出槽上限 `64 × B`；`supportsBatch()=false` 的机器 B 恒为 1。
+容量侧由 `doBaseData()` 统一走 `scaledCapacity(基准, 扩充倍率)`：储能 `initialEnergyStorage × 并行份数 × k × 储能扩充`、
+流体罐 `initialCapacity × 并行份数 × k × 储液扩充`、输出槽上限 `64 × B`。
+支持并行的机器 k 已含在 `理论B` 里，不再重复乘；`supportsBatch()=false` 的机器（能量单元、熔炉）
+并行份数按 1、另行补乘一次 k，所以它们装整合组件同样抬高容量。容量用长整型结算后钳到 int 上限，
+避免 ×8 扩充叠 4 倍 k 溢出。`energyCapacityMultiplier / fluidCapacityMultiplier` 只由增益组件写入，
+`resetUpgradeEffects()` 里回落 1.0。
+
+便携式能量单元（物品）走 LDLib2 的手持物品界面：`EnergyUnitItem` 实现 `HeldItemUIMenuType.HeldItemUI`，
+服务端由 `OpenEnergyUnitPayload` 按主手/副手判定后 `openUI(player, hand)` 打开。
+界面不缓存 ItemStack 快照：能量表与升级槽处理器都经 `Supplier<ItemStack>` 现取手持栈，
+背包同步把槽里的对象换成新实例后仍连着真数据；升级槽是真实容器槽，
+服务端改卡即写回 `CUSTOM_DATA`（energy / charging / upgrades 三键整体重写），
+再由容器槽同步推回客户端。`item_ids` / 指南页与方块能量单元共用「整合组件 + 储能扩充」两族白名单。
 
 生产端另有两条：`EngineBlockEntity.tick()` 按 `P × m × s × B` 产出、按实际写入量扣燃料
 （缓冲满时不扣，避免「燃料烧掉电没发出」）。`m` 与 `T` 来自数据包配方见 2.8，
