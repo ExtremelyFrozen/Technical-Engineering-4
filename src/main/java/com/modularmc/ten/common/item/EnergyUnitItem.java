@@ -3,6 +3,7 @@ package com.modularmc.ten.common.item;
 import com.modularmc.ten.common.gui.EnergyUnitPortableUI;
 import com.modularmc.ten.component.EnergyUnitData;
 import com.modularmc.ten.config.ConfigHolder;
+import com.modularmc.ten.utils.CompactNumber;
 import com.modularmc.ten.utils.ComponentHelper;
 
 import net.minecraft.ChatFormatting;
@@ -89,7 +90,7 @@ public class EnergyUnitItem extends TENBaseItem implements HeldItemUIMenuType.He
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, context, tooltip, flag);
         EnergyUnitData data = EnergyUnitData.of(stack);
-        tooltip.add(Component.literal("FE: " + data.getEnergy() + " / " + data.capacity())
+        tooltip.add(Component.literal("FE: " + CompactNumber.format(data.getEnergy()) + " / " + CompactNumber.format(data.capacity()))
                 .withStyle(ChatFormatting.GOLD));
         tooltip.add(Component.literal(data.isCharging() ? "[充能中]" : "[已关闭]")
                 .withStyle(data.isCharging() ? ChatFormatting.GREEN : ChatFormatting.RED));

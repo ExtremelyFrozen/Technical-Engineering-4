@@ -1,6 +1,7 @@
 package com.modularmc.ten.common.item;
 
 import com.modularmc.ten.common.block.machine.CableTier;
+import com.modularmc.ten.utils.CompactNumber;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -36,18 +37,12 @@ public class CableBlockItem extends BlockItem {
 
     /**
      * {@code Integer.MAX_VALUE} 是「无限」档（星辉线缆），显示成数字没有意义。
-     * 其余按科技模组的习惯用 {@code k} / {@code M} 缩写，四档数值都能整除。
+     * 其余统一走 {@link CompactNumber} 的 K / M / G 缩写，与界面里的能量数值同一口径。
      */
     private static Component amount(int value) {
         if (value == Integer.MAX_VALUE) {
             return Component.translatable("kenergyengineering.cable.tooltip.infinite");
         }
-        if (value >= 1_000_000) {
-            return Component.literal((value / 1_000_000) + "M");
-        }
-        if (value >= 1_000) {
-            return Component.literal((value / 1_000) + "k");
-        }
-        return Component.literal(String.valueOf(value));
+        return Component.literal(CompactNumber.format(value));
     }
 }

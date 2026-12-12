@@ -4,6 +4,7 @@ import com.modularmc.ten.TENConstants;
 import com.modularmc.ten.common.item.EnergyUnitItem;
 import com.modularmc.ten.common.item.EnergyUnitUpgradeHandler;
 import com.modularmc.ten.component.EnergyUnitData;
+import com.modularmc.ten.utils.CompactNumber;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
@@ -98,7 +99,7 @@ public final class EnergyUnitPortableUI {
         gauge.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> {
             EnergyUnitData data = EnergyUnitData.of(liveStack.get());
             event.hoverTooltips = new HoverTooltips(
-                    List.of(Component.literal("FE: " + data.getEnergy() + " / " + data.capacity())),
+                    List.of(Component.literal("FE: " + CompactNumber.format(data.getEnergy()) + " / " + CompactNumber.format(data.capacity()))),
                     null, null, null);
         });
         return gauge;

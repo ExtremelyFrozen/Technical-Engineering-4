@@ -11,6 +11,7 @@ import com.modularmc.ten.api.transmission.energy.EnergyTransmitter;
 import com.modularmc.ten.api.transmission.energy.TransmitterEnergyStorage;
 import com.modularmc.ten.common.block.machine.CableTier;
 import com.modularmc.ten.common.gui.TENMachineBlockUIFactory;
+import com.modularmc.ten.utils.CompactNumber;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -281,7 +282,7 @@ public class CableBlockEntity extends CmBlockEntity implements ITransmitterProvi
     public ModularUI createUI(BlockUIMenuType.BlockUIHolder holder) {
         UIElement root = TENMachineBlockUIFactory.createRoot(TENConstants.LEGACY_SHEET);
         root.addChild(label(8, 8, "Energy Cable"));
-        root.addChild(label(8, 20, "Stored: " + transmitter.getNetworkEnergy() + " FE"));
+        root.addChild(label(8, 20, "Stored: " + CompactNumber.format(transmitter.getNetworkEnergy()) + " FE"));
         root.addChild(label(8, 32, "Rate: " + transferFor(getBlockState()) + " FE/t"));
         return TENMachineBlockUIFactory.buildModularUI(root, holder.player);
     }

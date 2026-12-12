@@ -882,7 +882,7 @@ public final class TENMachineBlockUIFactory {
     }
 
     private static ItemSlot itemSlot(Slot slot, int x, int y, boolean isPlayerSlot, int size, IGuiTexture background) {
-        var itemSlot = absolute(new ItemSlot(slot), x, y, size, size);
+        var itemSlot = absolute(new CompactCountItemSlot(slot), x, y, size, size);
         itemSlot.style(style -> style.backgroundTexture(background));
         itemSlot.slotStyle(style -> style
                 .slotOverlay(IGuiTexture.EMPTY)
