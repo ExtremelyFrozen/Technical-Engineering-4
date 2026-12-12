@@ -448,7 +448,7 @@ FE / 流体 / 堆叠容量 = 基础容量 × B
 支持并行的机器 k 已含在 `理论B` 里，不再重复乘；`supportsBatch()=false` 的机器（能量单元、熔炉）
 并行份数按 1、另行补乘一次 k，所以它们装整合组件同样抬高容量。容量用长整型结算后钳到 int 上限，
 避免 ×8 扩充叠 4 倍 k 溢出。`energyCapacityMultiplier / fluidCapacityMultiplier` 只由增益组件写入，
-`resetUpgradeEffects()` 里回落 1.0。
+按卡面倍率直接相加（2 张 ×8 = ×16，未装卡回落 1.0），`resetUpgradeEffects()` 里回落 1.0。
 
 便携式能量单元（物品）走 LDLib2 的手持物品界面：`EnergyUnitItem` 实现 `HeldItemUIMenuType.HeldItemUI`，
 服务端由 `OpenEnergyUnitPayload` 按主手/副手判定后 `openUI(player, hand)` 打开。

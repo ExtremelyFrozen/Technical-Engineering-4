@@ -1909,8 +1909,8 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         int speedAdd = 0;
         double duration = 1.0;
         int batch = 0;
-        double energyCapacity = 1.0;
-        double fluidCapacity = 1.0;
+        double energyCapacity = 0.0;
+        double fluidCapacity = 0.0;
 
         for (UpgradeItem up : applicable) {
             switch (up.category()) {
@@ -1926,8 +1926,10 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
                     speedAdd += e.speed();
                     duration += e.duration() - 1.0;
                     batch += e.batch();
-                    energyCapacity += e.energyCapacity() - 1.0;
-                    fluidCapacity += e.fluidCapacity() - 1.0;
+                    // 容量通道按卡面倍率直接相加（不取 −1 的增量）：两张 ×8 就是 ×16，
+                    // 而不是「每张只加 7」。其余三通道仍是 1 + Σ(倍率 − 1)。
+                    if (e.energyCapacity() != 1.0) energyCapacity += e.energyCapacity();
+                    if (e.fluidCapacity() != 1.0) fluidCapacity += e.fluidCapacity();
                     active.add(up);
                 }
             }
@@ -1960,10 +1962,10 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         batchMultiplier = tierK;
         if (batch > 0) applyBatchIncrease(batch);
 
-        // 容量通道：只记录扩充卡倍率，全局倍率 k 由 doBaseDataHeavy 的容量结算统一乘上，
+        // 容量通道：只记录扩充卡倍率之和（没装卡时回落 1），全局倍率 k 由 doBaseDataHeavy 的容量结算统一乘上，
         // 这样非并行设备（能量单元、熔炉）也能吃到 k，不会因为 supportsBatch 为 false 归零。
-        energyCapacityMultiplier = Math.max(0.1, energyCapacity);
-        fluidCapacityMultiplier = Math.max(0.1, fluidCapacity);
+        energyCapacityMultiplier = Math.max(1.0, energyCapacity);
+        fluidCapacityMultiplier = Math.max(1.0, fluidCapacity);
 
         // 模式 marker / 范围 / 光合标记等副作用
         for (UpgradeItem up : active) up.effect(this);
