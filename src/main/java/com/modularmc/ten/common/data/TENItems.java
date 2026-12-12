@@ -120,7 +120,7 @@ public class TENItems {
     }
 
     public static final ItemEntry<SpannerItem> SPANNER = tool("spanner", "Spanner", "扳手", SpannerItem::new, "item/spanner");
-    public static final ItemEntry<EnergyUnitItem> ENERGY_CAPACITY = tool("energy_capacity", "Energy Module", "能量模块", EnergyUnitItem::new, "item/energy_capacity");
+    public static final ItemEntry<EnergyUnitItem> ENERGY_CAPACITY = tool("energy_capacity", "Portable Energy Unit", "便携式能量单元", EnergyUnitItem::new, "item/energy_capacity");
     public static final ItemEntry<ChannelConnectorItem> CHANNEL_CONNECTOR = tool("channel_connector", "Channel Connector", "频道连接器", ChannelConnectorItem::new, "item/channel_connector");
     // Upgrades
     public static final ItemEntry<? extends UpgradeItem> AUGMENTED_LEVELUP = upgrade("augmented_levelup", "Upgrade: Augmented Kit", "升级：增强组件", p -> new LevelupAug());
@@ -152,6 +152,12 @@ public class TENItems {
     public static final ItemEntry<? extends UpgradeItem> SPEED_LEVELUP = upgrade("speed_levelup", "Upgrade: Overclock Circuit I", "升级：超频回路 I", p -> new LevelupSpeed(1));
     public static final ItemEntry<? extends UpgradeItem> SPEED_LEVELUP_2 = upgrade("speed_levelup_2", "Upgrade: Overclock Circuit II", "升级：超频回路 II", p -> new LevelupSpeed(2));
     public static final ItemEntry<? extends UpgradeItem> SPEED_LEVELUP_3 = upgrade("speed_levelup_3", "Upgrade: Overclock Circuit III", "升级：超频回路 III", p -> new LevelupSpeed(3));
+    public static final ItemEntry<? extends UpgradeItem> ENERGY_EXPAND_LEVELUP = upgrade("energy_expand_levelup", "Upgrade: Energy Storage Expansion I", "升级：储能扩充 I", p -> new com.modularmc.ten.common.item.upgrades.LevelupEnergyStorage(1));
+    public static final ItemEntry<? extends UpgradeItem> ENERGY_EXPAND_LEVELUP_2 = upgrade("energy_expand_levelup_2", "Upgrade: Energy Storage Expansion II", "升级：储能扩充 II", p -> new com.modularmc.ten.common.item.upgrades.LevelupEnergyStorage(2));
+    public static final ItemEntry<? extends UpgradeItem> ENERGY_EXPAND_LEVELUP_3 = upgrade("energy_expand_levelup_3", "Upgrade: Energy Storage Expansion III", "升级：储能扩充 III", p -> new com.modularmc.ten.common.item.upgrades.LevelupEnergyStorage(3));
+    public static final ItemEntry<? extends UpgradeItem> FLUID_EXPAND_LEVELUP = upgrade("fluid_expand_levelup", "Upgrade: Fluid Storage Expansion I", "升级：储液扩充 I", p -> new com.modularmc.ten.common.item.upgrades.LevelupFluidStorage(1));
+    public static final ItemEntry<? extends UpgradeItem> FLUID_EXPAND_LEVELUP_2 = upgrade("fluid_expand_levelup_2", "Upgrade: Fluid Storage Expansion II", "升级：储液扩充 II", p -> new com.modularmc.ten.common.item.upgrades.LevelupFluidStorage(2));
+    public static final ItemEntry<? extends UpgradeItem> FLUID_EXPAND_LEVELUP_3 = upgrade("fluid_expand_levelup_3", "Upgrade: Fluid Storage Expansion III", "升级：储液扩充 III", p -> new com.modularmc.ten.common.item.upgrades.LevelupFluidStorage(3));
 
     private static ItemEntry<Item> item(String name, String englishName, String cn) {
         ZH_NAMES.put(name, cn);

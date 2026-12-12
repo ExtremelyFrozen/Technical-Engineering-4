@@ -1,7 +1,7 @@
 package com.modularmc.ten.common.item.upgrades;
 
 /**
- * 升级对运行参数的声明式系数。四条通道各自独立，互不推导：
+ * 升级对运行参数的声明式系数。六条通道各自独立，互不推导：
  *
  * <ul>
  * <li>{@code power} — 运行功率倍率（FE/t 的强度），小数倍率；</li>
@@ -11,7 +11,10 @@ package com.modularmc.ten.common.item.upgrades;
  * <li>{@code duration} — 运行耗时倍率（配方本身的长度），小数倍率，1.0 表示不改。
  * 它缩短的是「配方总刻度」：{@code maxProgress = T × duration}，
  * 与速度通道的「每 tick 推进 N 格」互不干涉，两张卡同时装时 {@code 耗时 = T × duration ÷ N}；</li>
- * <li>{@code batch} — 并行运行增量（一个周期同时做几份）。</li>
+ * <li>{@code batch} — 并行运行增量（一个周期同时做几份）；</li>
+ * <li>{@code energyCapacity} / {@code fluidCapacity} — 储能 / 储液容量倍率。
+ * 容量不是运行参数，不参与任何耗时、耗电推导，只决定仓库上限，
+ * 单独成对通道以免和功率、速度混算。</li>
  * </ul>
  *
  * 速度之所以是整数增量而不是倍率：N 是玩家在进度条上直接读到的物理量，
@@ -30,13 +33,20 @@ package com.modularmc.ten.common.item.upgrades;
  * {@code Σbatch}（并行运行）分别线性汇总，再一次性落到机器上，
  * 所以同系列叠多张不会出现乘性爆炸。
  */
-public record UpgradeEffect(double power, int speed, double duration, int batch) {
+public record UpgradeEffect(double power, int speed, double duration, int batch,
+                            double energyCapacity, double fluidCapacity) {
 
-    public static final UpgradeEffect NONE = new UpgradeEffect(1.0, 0, 1.0, 0);
+    public static final UpgradeEffect NONE = new UpgradeEffect(1.0, 0, 1.0, 0, 1.0, 1.0);
+
+    /** 只管运行参数的写法：容量通道保持 1，避免每张运行卡都要写两个 1.0。 */
+    public UpgradeEffect(double power, int speed, double duration, int batch) {
+        this(power, speed, duration, batch, 1.0, 1.0);
+    }
 
     public UpgradeEffect {
-        if (!Double.isFinite(power) || power <= 0 || speed < 0 || !Double.isFinite(duration) || duration <= 0 || batch < 0) {
-            throw new IllegalArgumentException("Invalid upgrade effect: " + power + "/" + speed + "/" + duration + "/" + batch);
+        if (!Double.isFinite(power) || power <= 0 || speed < 0 || !Double.isFinite(duration) || duration <= 0 || batch < 0 || !Double.isFinite(energyCapacity) || energyCapacity <= 0 || !Double.isFinite(fluidCapacity) || fluidCapacity <= 0) {
+            throw new IllegalArgumentException(
+                    "Invalid upgrade effect: " + power + "/" + speed + "/" + duration + "/" + batch + "/" + energyCapacity + "/" + fluidCapacity);
         }
     }
 
@@ -78,5 +88,15 @@ public record UpgradeEffect(double power, int speed, double duration, int batch)
      */
     public static UpgradeEffect global(double k) {
         return new UpgradeEffect(k, 0, 1.0, 0);
+    }
+
+    /** 储能扩充：只抬能量容量，运行参数一律不动。 */
+    public static UpgradeEffect ofEnergyCapacity(double k) {
+        return new UpgradeEffect(1.0, 0, 1.0, 0, k, 1.0);
+    }
+
+    /** 储液扩充：只抬流体容量，运行参数一律不动。 */
+    public static UpgradeEffect ofFluidCapacity(double k) {
+        return new UpgradeEffect(1.0, 0, 1.0, 0, 1.0, k);
     }
 }

@@ -264,6 +264,13 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     /** Stream 升级兼容标记；当前能量传输不限速，该字段不改变运行行为。 */
     public boolean unlimitedEnergyTransfer = false;
 
+    /**
+     * 储能 / 储液扩充带来的容量倍率（未装对应扩充卡时恒 1.0）。
+     * 只进容量结算，不进任何耗时、耗电推导；全局倍率 k 另行乘在容量上。
+     */
+    public double energyCapacityMultiplier = 1.0;
+    public double fluidCapacityMultiplier = 1.0;
+
     // ───── Machine fields ─────
     public MachineEnergyStorage energyStorage;
     public int maxStorageEnergy;
@@ -990,6 +997,29 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         return (int) Math.min(result, Integer.MAX_VALUE);
     }
 
+    /**
+     * 仓库容量结算：基准容量 × 并行份数 × 全局倍率 × 扩充卡倍率。
+     *
+     * <p>
+     * 并行份数只对支持并行的机器生效（不支持时按 1）；全局倍率 k 对所有机器生效——
+     * 支持并行的机器 k 已包含在理论 B 里，这里不再重复乘，非并行设备（能量单元、熔炉）
+     * 补乘一次 k，所以它们装全局倍率同样抬高容量。两种情形下扩充卡倍率都再被 k 放大一次。
+     *
+     * <p>
+     * 用长整型结算后钳到 int 上限：×8 扩充叠 4 倍全局倍率在整数乘法上会溢出。
+     *
+     * @param base      设备构造时的基准容量（FE 或 mB）
+     * @param expansion 对应扩充卡的倍率，未装为 1.0
+     */
+    protected int scaledCapacity(int base, double expansion) {
+        if (base <= 0) return 0;
+        double k = Math.max(1.0, batchMultiplier);
+        double parallel = supportsBatch() ? getTheoreticalBatchSize() : 1.0;
+        double extraK = supportsBatch() ? 1.0 : k;
+        long scaled = Math.round(base * parallel * extraK * Math.max(0.1, expansion));
+        return (int) Math.min(scaled, Integer.MAX_VALUE);
+    }
+
     /** C→S：切换范围显示（服务端执行，sender 为 ofClient(player)）。 */
     @RPCMethod
     public void rpcToggleRangeVisible(RPCSender sender) {
@@ -1561,8 +1591,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         // ── 理论 B 并行运行数缩放储能：批量升级后每 tick 总能耗 fePerTick =
         // efficientIn × lockedB，储能不随 B 放大将导致扣能永久不足 → 全机停机。
         // 收发速率已不限流，因此这里只缩放容量 ──
-        int theoreticalB = getTheoreticalBatchSize();
-        int effectiveStorage = safeMultiply(initialEnergyStorage, theoreticalB);
+        int effectiveStorage = scaledCapacity(initialEnergyStorage, energyCapacityMultiplier);
 
         // setCapacity 会在存量超出新容量时截断；batch 只增不减，不缩容
         energyStorage.setCapacity(effectiveStorage);
@@ -1570,7 +1599,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
 
         // ── 流体容量并行运行数缩放：每 tank 按构造初始容量 × theoreticalB 独立缩放 ──
         for (var tank : tanks) {
-            int effectiveFluidCapacity = safeMultiply(tank.getInitialCapacity(), theoreticalB);
+            int effectiveFluidCapacity = scaledCapacity(tank.getInitialCapacity(), fluidCapacityMultiplier);
             tank.setCapacity(Math.max(effectiveFluidCapacity, tank.getFluidAmount()));
         }
 
@@ -1781,11 +1810,20 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         return true;
     }
 
+    /**
+     * 设备级升级白名单：默认全收，特定设备（能量单元）按族收窄。
+     * 放入拦截与效果结算共用这一判定，避免出现「装不进却生效」或相反的错位。
+     */
+    public boolean acceptsUpgrade(UpgradeItem item) {
+        return true;
+    }
+
     public boolean validUpgrade(int slot, ItemStack stack) {
         if (!supportsUpgradeSlots()) return false;
         if (slot < 0 || slot >= MAX_UPGRADE_SLOTS) return false;
         if (!(stack.getItem() instanceof UpgradeItem upgradeItem)) return false;
         if (!upgradeItem.canApply(this)) return false;
+        if (!acceptsUpgrade(upgradeItem)) return false;
 
         int sameKind = 0;
         int specializations = 0;
@@ -1828,6 +1866,9 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         runSpeed = 1;
         batchMultiplier = 1.0;
         batch = 0;
+        // 容量倍率属于「重算段」的输入，卸载卡后必须回落到 1，否则会残留上一轮的容量。
+        energyCapacityMultiplier = 1.0;
+        fluidCapacityMultiplier = 1.0;
         // 上限先回到设备自己的基础上限，再由范围升级逐张 ×2 抬高；写死硬上限会让升级失效。
         adjustRangeCap = Math.max(1, Math.min(ADJUST_RANGE_MAX, baseRangeCap()));
         photosynInstalled = false;
@@ -1855,6 +1896,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             ItemStack stack = upgradeHandler.getStackInSlot(i);
             if (!(stack.getItem() instanceof UpgradeItem up)) continue;
             if (!up.canApply(this)) continue;
+            if (!acceptsUpgrade(up)) continue;
             int count = seen.merge(up.getClass(), 1, Integer::sum);
             if (count > up.maxPerMachine()) continue;
             applicable.add(up);
@@ -1867,6 +1909,8 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         int speedAdd = 0;
         double duration = 1.0;
         int batch = 0;
+        double energyCapacity = 1.0;
+        double fluidCapacity = 1.0;
 
         for (UpgradeItem up : applicable) {
             switch (up.category()) {
@@ -1882,6 +1926,8 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
                     speedAdd += e.speed();
                     duration += e.duration() - 1.0;
                     batch += e.batch();
+                    energyCapacity += e.energyCapacity() - 1.0;
+                    fluidCapacity += e.fluidCapacity() - 1.0;
                     active.add(up);
                 }
             }
@@ -1913,6 +1959,11 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         // 第 8 条：全局倍率同时乘并行运行数 —— B = (1 + Σ并行增量) × k。
         batchMultiplier = tierK;
         if (batch > 0) applyBatchIncrease(batch);
+
+        // 容量通道：只记录扩充卡倍率，全局倍率 k 由 doBaseDataHeavy 的容量结算统一乘上，
+        // 这样非并行设备（能量单元、熔炉）也能吃到 k，不会因为 supportsBatch 为 false 归零。
+        energyCapacityMultiplier = Math.max(0.1, energyCapacity);
+        fluidCapacityMultiplier = Math.max(0.1, fluidCapacity);
 
         // 模式 marker / 范围 / 光合标记等副作用
         for (UpgradeItem up : active) up.effect(this);

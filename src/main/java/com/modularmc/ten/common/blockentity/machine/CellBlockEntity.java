@@ -109,6 +109,14 @@ public class CellBlockEntity extends CmMachineBlockEntity {
 
     @Override
     public boolean supportsUpgradeSlots() {
-        return false;
+        // 能量单元只吃「容量」这条线：整合组件给全局倍率，储能扩充当容量倍率。
+        // 并行、速度、耗时对纯储能方块没有意义，这些卡放进槽位只会白占。
+        return true;
+    }
+
+    @Override
+    public boolean acceptsUpgrade(com.modularmc.ten.common.item.upgrades.UpgradeItem item) {
+        if (item.category() == com.modularmc.ten.common.item.upgrades.UpgradeCategory.TIER) return true;
+        return item instanceof com.modularmc.ten.common.item.upgrades.LevelupEnergyStorage;
     }
 }

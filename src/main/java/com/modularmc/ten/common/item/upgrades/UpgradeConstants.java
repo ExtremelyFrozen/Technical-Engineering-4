@@ -39,6 +39,12 @@ public final class UpgradeConstants {
     // ── 增益组件·并行处理核心：只加并行运行数，功率与运行耗时都不动 ─────
     public static final int[] PARALLEL_BATCH = { 1, 2, 3 };
 
+    // ── 增益组件·储能扩充 / 储液扩充：只抬仓库上限，运行参数不动 ───────
+    /** 储能扩充三档：容量 ×2 / ×4 / ×8，再乘全局倍率。 */
+    public static final double[] ENERGY_CAPACITY_MULTIPLY = { 2.00, 4.00, 8.00 };
+    /** 储液扩充三档：容量 ×2 / ×4 / ×8，再乘全局倍率。 */
+    public static final double[] FLUID_CAPACITY_MULTIPLY = { 2.00, 4.00, 8.00 };
+
     // ── 光合供能抑制 ────────────────────────────────────────────────
     public static final double SYN_POWER = 0.80;
     /** FE/t injected when photosyn conditions are met. */

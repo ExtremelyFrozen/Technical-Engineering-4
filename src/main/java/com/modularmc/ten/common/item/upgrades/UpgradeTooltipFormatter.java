@@ -67,6 +67,16 @@ public final class UpgradeTooltipFormatter {
         if (!isOne(effect.duration())) addRunDuration(lines, effect.duration());
         if (!isOne(effect.power())) addRunPower(lines, effect.power());
         if (effect.batch() > 0) addBatchCount(lines, effect.batch());
+        // 容量通道与运行通道分开写：容量只影响仓库上限，不参与耗时、耗电。
+        if (!isOne(effect.energyCapacity())) addStorageCapacity(lines, true, effect.energyCapacity());
+        if (!isOne(effect.fluidCapacity())) addStorageCapacity(lines, false, effect.fluidCapacity());
+    }
+
+    /** 容量行写整数倍率（x2 / x4 / x8），与卡面声明一致；实际值还要再乘全局倍率。 */
+    private static void addStorageCapacity(List<Component> lines, boolean energy, double multiplier) {
+        String key = energy ? ".upgrade_tip.storage.energy" : ".upgrade_tip.storage.fluid";
+        lines.add(Component.translatable(TEN.MOD_ID + key, change(multiplier))
+                .withStyle(ChatFormatting.GOLD));
     }
 
     /** 卡面专有文本：光合注能、范围、药水等级等非数值维度。 */
@@ -163,6 +173,8 @@ public final class UpgradeTooltipFormatter {
         if (item instanceof LevelupFilter) return "filter_levelup";
         if (item instanceof LevelupOddGrowth) return "oddgrowth_levelup";
         if (item instanceof LevelupReseed) return "resprout_levelup";
+        if (item instanceof LevelupEnergyStorage) return "energy_expand_levelup";
+        if (item instanceof LevelupFluidStorage) return "fluid_expand_levelup";
         return item.getClass().getSimpleName();
     }
 
