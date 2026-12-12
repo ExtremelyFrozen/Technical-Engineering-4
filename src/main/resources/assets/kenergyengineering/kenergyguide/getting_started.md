@@ -6,7 +6,6 @@ navigation:
   position: 1010
 item_ids:
 - kenergyengineering:energy_cell
-- kenergyengineering:cable
 - kenergyengineering:spanner
 categories:
 - basics

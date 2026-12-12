@@ -4,8 +4,6 @@ navigation:
   title: 并行运行与停机
   icon: machine_pulverizer
   position: 1090
-item_ids:
-- kenergyengineering:machine_pulverizer
 categories:
 - machines
 ---

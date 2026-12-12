@@ -4,8 +4,6 @@ navigation:
   title: 面配置
   icon: spanner
   position: 1080
-item_ids:
-- kenergyengineering:spanner
 categories:
 - basics
 ---
