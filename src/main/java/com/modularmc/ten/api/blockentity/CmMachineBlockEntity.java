@@ -350,6 +350,9 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         } else {
             upgradeHandler.setValidator(this::validUpgrade);
         }
+        // 组件物品可堆叠到 64，但升级槽只认单张：槽位上限钉死 1，
+        // 手倒、漏斗/管道与快捷移动都按该上限截断。
+        upgradeHandler.setDynamicSlotLimit((slot, stack) -> 1);
         upgradeHandler.setChangeListener(this::onUpgradeChanged);
 
         if (energyStorage == null) {

@@ -12,6 +12,9 @@ import java.util.List;
 
 public abstract class UpgradeItem extends TENBaseItem {
 
+    /** 组件本身按 64 堆叠存放（背包里能摞一叠）；机器升级槽另行限为单槽 1 张。 */
+    public static final int UPGRADE_MAX_STACK = 64;
+
     double percent;
 
     private UpgradeCategory category = UpgradeCategory.MODIFIER;
@@ -23,12 +26,12 @@ public abstract class UpgradeItem extends TENBaseItem {
     private int variant = 1;
 
     public UpgradeItem(double per) {
-        super(new Properties().stacksTo(1));
+        super(new Properties().stacksTo(UPGRADE_MAX_STACK));
         percent = per;
     }
 
     public UpgradeItem(double per, Properties properties) {
-        super(properties.stacksTo(1));
+        super(properties.stacksTo(UPGRADE_MAX_STACK));
         percent = per;
     }
 
