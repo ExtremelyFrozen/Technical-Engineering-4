@@ -5,10 +5,7 @@ import com.modularmc.ten.common.data.TENBlocks;
 
 import com.modularmc.ten.common.data.TENFeatures;
 import com.modularmc.ten.common.data.TENFluids;
-import net.minecraft.core.Holder;
-import net.minecraft.core.HolderGetter;
-import net.minecraft.core.HolderSet;
-import net.minecraft.core.RegistrySetBuilder;
+import net.minecraft.core.*;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.data.worldgen.placement.PlacementUtils;
@@ -20,11 +17,13 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.VerticalAnchor;
+import net.minecraft.world.level.levelgen.blockpredicates.BlockPredicate;
 import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.LakeFeature;
 import net.minecraft.world.level.levelgen.feature.configurations.OreConfiguration;
 import net.minecraft.world.level.levelgen.feature.stateproviders.BlockStateProvider;
+import net.minecraft.world.level.levelgen.heightproviders.UniformHeight;
 import net.minecraft.world.level.levelgen.placement.*;
 import net.minecraft.world.level.levelgen.structure.templatesystem.TagMatchTest;
 import net.minecraft.world.level.material.Fluid;
@@ -76,10 +75,11 @@ public final class TENWorldGenGen {
     private static final ResourceKey<PlacedFeature> NICKEL_MAIN = pf("ore_nickel");
     private static final ResourceKey<PlacedFeature> NICKEL_SCATTER = pf("ore_nickel_scatter");
     private static final ResourceKey<PlacedFeature> OIL_SPRING = pf("oil_spring");
+    private static final ResourceKey<PlacedFeature> OIL_SPRING_UN = pf("oil_spring_underground");
 
     private static final ResourceKey<BiomeModifier> ADD_TIN_ORES = bm("add_tin_ores");
     private static final ResourceKey<BiomeModifier> ADD_NICKEL_ORES = bm("add_nickel_ores");
-    private static final ResourceKey<BiomeModifier> ADD_OIL_SPRING = bm("oil_spring");
+    private static final ResourceKey<BiomeModifier> ADD_OIL_SPRING = bm("add_oil_spring");
 
     /**
      * 交给 {@link net.neoforged.neoforge.common.data.DatapackBuiltinEntriesProvider} 的补丁构建器。
@@ -131,8 +131,18 @@ public final class TENWorldGenGen {
                 CountPlacement.of(NICKEL_SCATTER_COUNT), InSquarePlacement.spread(),
                 HeightRangePlacement.uniform(WORLD_FLOOR, NICKEL_SCATTER_CEIL), BiomeFilter.biome());
         PlacementUtils.register(ctx, OIL_SPRING, configured.getOrThrow(OIL_SPRING_CF),
-            RarityFilter.onAverageOnceEvery(10), InSquarePlacement.spread(),
+            RarityFilter.onAverageOnceEvery(50), InSquarePlacement.spread(),
             HeightmapPlacement.onHeightmap(Heightmap.Types.WORLD_SURFACE_WG), BiomeFilter.biome());
+        PlacementUtils.register(ctx, OIL_SPRING_UN, configured.getOrThrow(OIL_SPRING_CF),
+            RarityFilter.onAverageOnceEvery(50), InSquarePlacement.spread(),
+            HeightRangePlacement.uniform(WORLD_FLOOR, VerticalAnchor.belowTop(0)),
+            HeightRangePlacement.of(UniformHeight.of(VerticalAnchor.absolute(0), VerticalAnchor.top())),
+            EnvironmentScanPlacement.scanningFor(
+                Direction.DOWN,
+                BlockPredicate.allOf(BlockPredicate.not(BlockPredicate.ONLY_IN_AIR_PREDICATE), BlockPredicate.insideWorld(new BlockPos(0, -5, 0))),
+                32
+            ),
+            SurfaceRelativeThresholdFilter.of(Heightmap.Types.OCEAN_FLOOR_WG, Integer.MIN_VALUE, -5),   HeightmapPlacement.onHeightmap(Heightmap.Types.OCEAN_FLOOR_WG), BiomeFilter.biome());
     }
 
     // ── biome modifier ────────────────────────────────────────────
@@ -147,7 +157,7 @@ public final class TENWorldGenGen {
 
         HolderSet<Biome> desert = ctx.lookup(Registries.BIOME).getOrThrow(Tags.Biomes.IS_DESERT);
 
-        ctx.register(ADD_OIL_SPRING, add(and(overworld, desert), placed, lakeStep, OIL_SPRING));
+        ctx.register(ADD_OIL_SPRING, add(and(overworld, desert), placed, lakeStep, OIL_SPRING, OIL_SPRING_UN));
     }
 
     @SafeVarargs

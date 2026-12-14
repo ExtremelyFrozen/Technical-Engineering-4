@@ -86,7 +86,7 @@ public class TENItems {
     public static final ItemEntry<Item> ROYAL_JELLY = texturedItem("royal_jelly", "Royal Jelly", "蜂王浆", "item/royal_jelly");
     public static final ItemEntry<Item> SPICY_JELLY = texturedItem("spicy_jelly", "Spicy Jelly", "香辣蜂王浆", "item/spicy_jelly");
 
-    public static final ItemEntry<Item> PARAFFIN = burnableItem("paraffin", "Paraffin", "石蜡", "item/paraffin", 200, HoneycombItem::new);
+    public static final ItemEntry<Item> PARAFFIN = specialItem("paraffin", "Paraffin", "石蜡", "item/paraffin", HoneycombItem::new);
     public static final ItemEntry<Item> BITUMEN = texturedItem("bitumen", "Bitumen", "沥青", "item/spicy_jelly");
 
     // === Moulds ===
@@ -176,17 +176,6 @@ public class TENItems {
 
     private static <T extends UpgradeItem> ItemEntry<T> upgrade(String name, String englishName, String cn, NonNullFunction<Item.Properties, T> factory) {
         return specialItem(name, englishName, cn, "item/upgrade/" + name, factory);
-    }
-
-    @SafeVarargs
-    private static <T extends Item> ItemEntry<T> burnableItem(String name, String englishName, String cn, String texturePath, int tick, NonNullFunction<Item.Properties, T> factory, TagKey<Item>... tags) {
-        ZH_NAMES.put(name, cn);
-        EN_NAMES.put(name, englishName);
-        return REGISTRATE.item(name, factory)
-            .lang(englishName).burnTime(tick)
-            .model((ctx, prov) -> prov.generated(ctx::getEntry, prov.modLoc(texturePath)))
-            .tag(tags)
-            .register();
     }
 
     @SafeVarargs

@@ -11,7 +11,7 @@ import java.util.function.Supplier;
 public class TENFeatures {
     public static final DeferredRegister<Feature<?>> FEATURE = DeferredRegister.create(Registries.FEATURE, TEN.MOD_ID);
 
-    public static final Supplier<SpringLakeFeature> SpingLake = FEATURE.register("spring_lake", () -> new SpringLakeFeature(SpringLakeFeature.Configuration.CODEC, TENBlocks.OIL_SPRING.get()));
+    public static final Supplier<SpringLakeFeature> SpingLake = FEATURE.register("oil_spring_lake", () -> new SpringLakeFeature(SpringLakeFeature.Configuration.CODEC, TENBlocks.OIL_SPRING.get()));
 
     private TENFeatures() {
     }

@@ -1,17 +1,16 @@
 package com.modularmc.ten.common.features;
 
+import com.modularmc.ten.common.block.SpringBlock;
 import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.WorldGenLevel;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.LakeFeature;
 import org.jetbrains.annotations.NotNull;
 
 public class SpringLakeFeature extends LakeFeature {
-    private final Block block;
-    public SpringLakeFeature(Codec<Configuration> codec, Block block) {
+    private final SpringBlock block;
+    public SpringLakeFeature(Codec<Configuration> codec, SpringBlock block) {
         super(codec);
         this.block = block;
     }
@@ -19,11 +18,11 @@ public class SpringLakeFeature extends LakeFeature {
     @Override
     public boolean place(@NotNull FeaturePlaceContext<Configuration> context) {
         boolean place = super.place(context);
-        findSolidUnderLake(context.level(), context.origin().offset(8, 0, 8));
+        if (place) placeSpring(context.level(), context.origin().offset(8, 0, 8));
         return place;
     }
 
-    private void findSolidUnderLake(WorldGenLevel level, BlockPos center) {
+    private void placeSpring(WorldGenLevel level, BlockPos center) {
         int maxHorizontalRadius = 4;
         int maxDownSearch = 8;
 
@@ -34,8 +33,8 @@ public class SpringLakeFeature extends LakeFeature {
                 for (int down = 0; down < maxDownSearch; down++) {
                     if (!level.getFluidState(pos.below(down)).isEmpty()) {
                         if (level.getBlockState(pos.below(down + 1)).isSolid()) {
-                            BlockState state = block.defaultBlockState();
-                            level.setBlock(pos.below(down + 1), state, 2);
+                            level.setBlock(pos.below(down + 1), block.defaultBlockState(), 2);
+                            level.setBlock(pos, block.getFluid().defaultFluidState().createLegacyBlock(), 2);
                             return;
                         }
                     }

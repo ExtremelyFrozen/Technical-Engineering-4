@@ -1,5 +1,5 @@
 {
-  "type": "kenergyengineering:spring_lake",
+  "type": "kenergyengineering:oil_spring_lake",
   "config": {
     "barrier": {
       "type": "minecraft:simple_state_provider",

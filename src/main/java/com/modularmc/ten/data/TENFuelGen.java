@@ -72,6 +72,7 @@ public record TENFuelGen(PackOutput output) implements DataProvider {
             float multiplier = fuel.rate;
             futures.add(DataProvider.saveStable(cache, fluidJson(fuel, duration, multiplier), path(dir, fuel)));
         }
+
         return CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new));
     }
 

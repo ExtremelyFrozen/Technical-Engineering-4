@@ -7,6 +7,9 @@
       "#c:is_desert"
     ]
   },
-  "features": "kenergyengineering:oil_spring",
+  "features": [
+    "kenergyengineering:oil_spring",
+    "kenergyengineering:oil_spring_underground"
+  ],
   "step": "lakes"
 }

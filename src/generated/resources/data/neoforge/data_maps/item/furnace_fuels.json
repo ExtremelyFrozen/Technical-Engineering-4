@@ -2,6 +2,9 @@
   "values": {
     "kenergyengineering:paraffin": {
       "burn_time": 200
+    },
+    "kenergyengineering:paraffin_block": {
+      "burn_time": 2000
     }
   }
 }
