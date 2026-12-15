@@ -144,6 +144,11 @@ public class TENBlockEntities {
             .validBlocks(TENBlocks.CELL)
             .register();
 
+    public static final BlockEntityEntry<FluidCellBlockEntity> FLUID_CELL = REGISTRATE
+            .blockEntity("fluid_cell", FluidCellBlockEntity::new)
+            .validBlocks(TENBlocks.FLUID_CELL)
+            .register();
+
     public static final BlockEntityEntry<CreativeCellBlockEntity> CREATIVE_CELL = REGISTRATE
             .blockEntity("creative_energy_cell", CreativeCellBlockEntity::new)
             .validBlocks(TENBlocks.CREATIVE_CELL)

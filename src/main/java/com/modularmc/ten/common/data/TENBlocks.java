@@ -51,7 +51,7 @@ public class TENBlocks {
     public static final BlockEntry<Block> CHLORIUM_BLOCK = storage("chlorium_block", "Block of Chlorium", "叶绿块", 5);
     public static final BlockEntry<Block> RAW_TIN_BLOCK = rawStorage("raw_tin_block", "Raw Tin Block", "粗锡块", 3);
     public static final BlockEntry<Block> RAW_NICKEL_BLOCK = rawStorage("raw_nickel_block", "Raw Nickel Block", "粗镍块", 4);
-    public static final BlockEntry<Block> PARAFFIN_BLOCK = special("paraffin_block", "Block of Paraffin", "石蜡块", 1, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).requiresCorrectToolForDrops().sound(SoundType.COBWEB).friction(0.999F));
+    public static final BlockEntry<Block> PARAFFIN_BLOCK = special("paraffin_block", "Block of Paraffin", "石蜡块", 1, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).requiresCorrectToolForDrops().sound(SoundType.CORAL_BLOCK).friction(0.999F));
     public static final BlockEntry<Block> BITUMEN_BLOCK = special("bitumen_block", "Block of Bitumen", "沥青块", 1, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).requiresCorrectToolForDrops().sound(SoundType.STONE).speedFactor(1.25f));
     public static final BlockEntry<Block> BITUMEN_ROAD = special("bitumen_road", "Bitumen Road", "沥青路面", 1, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).requiresCorrectToolForDrops().sound(SoundType.STONE).speedFactor(1.25f));
 
@@ -98,7 +98,9 @@ public class TENBlocks {
 
     // === Cell ===
     public static final BlockEntry<HorizontalMachineBlock> CELL = cell("energy_cell", "Energy Cell", "能量单元");
+    public static final BlockEntry<HorizontalMachineBlock> FLUID_CELL = cell("fluid_cell", "Fluid Cell", "流体单元");
     public static final BlockEntry<HorizontalMachineBlock> CREATIVE_CELL = cell("creative_energy_cell", "Creative Energy Cell", "创造能量单元");
+    //public static final BlockEntry<HorizontalMachineBlock> CREATIVE_FLUID_CELL = cell("creative_fluid_cell", "Creative Fluid Cell", "创造流体单元");
 
     // === Channels ===
     // 频道是共享存储的接入点：主动输入由 AbstractChannelBlockEntity 实现（拉进 sharedStorage），

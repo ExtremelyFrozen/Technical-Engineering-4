@@ -211,7 +211,7 @@ public final class TENMachineBlockUIFactory {
         // NOTE: 改 CONFIG_PANEL_WIDTH/HEIGHT 需同步 syncSidebar/syncUpgrade 两套动画逻辑（宽高按比例同步对角生长，见 panelHeightFor）。
         var configButton = textureElement(CONFIG_TAB_X, configTabY, CONFIG_TAB_SIZE, CONFIG_TAB_SIZE,
                 fullTexture(TENConstants.ICON_CONFIG, CONFIG_TAB_SIZE, CONFIG_TAB_SIZE),
-                () -> controlTooltip(),
+            TENMachineBlockUIFactory::controlTooltip,
                 () -> {
                     // 互斥：开配置面板先关升级面板
                     uiState.setUpgradeOpen(false);
@@ -267,17 +267,17 @@ public final class TENMachineBlockUIFactory {
         // 未悬停已选 y=28 / 悬停已选 y=42；syncTexture（TICK）实时刷新，hover 由 element.isHover() 取
         var modeIconTex = TENConstants.CONFIG_MODE_BUTTONS;
         var energyModeButton = textureElement(overlayOriginX + 2, overlayOriginY + 59, 14, 14,
-                IGuiTexture.EMPTY, () -> energyModeTooltip(), () -> uiState.setSelectedTransferMode(0), null, null)
+                IGuiTexture.EMPTY, TENMachineBlockUIFactory::energyModeTooltip, () -> uiState.setSelectedTransferMode(0), null, null)
                 .style(style -> style.zIndex(1));
         syncTexture(energyModeButton, () -> sprite(modeIconTex, 14,
                 (uiState.getSelectedTransferMode() == 0 ? 2 : 0) * 14 + (energyModeButton.isHover() ? 14 : 0), 14, 14));
         var itemModeButton = textureElement(overlayOriginX + 18, overlayOriginY + 59, 14, 14,
-                IGuiTexture.EMPTY, () -> itemModeTooltip(), () -> uiState.setSelectedTransferMode(1), null, null)
+                IGuiTexture.EMPTY, TENMachineBlockUIFactory::itemModeTooltip, () -> uiState.setSelectedTransferMode(1), null, null)
                 .style(style -> style.zIndex(1));
         syncTexture(itemModeButton, () -> sprite(modeIconTex, 28,
                 (uiState.getSelectedTransferMode() == 1 ? 2 : 0) * 14 + (itemModeButton.isHover() ? 14 : 0), 14, 14));
         var fluidModeButton = textureElement(overlayOriginX + 34, overlayOriginY + 59, 14, 14,
-                IGuiTexture.EMPTY, () -> fluidModeTooltip(), () -> uiState.setSelectedTransferMode(2), null, null)
+                IGuiTexture.EMPTY, TENMachineBlockUIFactory::fluidModeTooltip, () -> uiState.setSelectedTransferMode(2), null, null)
                 .style(style -> style.zIndex(1));
         syncTexture(fluidModeButton, () -> sprite(modeIconTex, 0,
                 (uiState.getSelectedTransferMode() == 2 ? 2 : 0) * 14 + (fluidModeButton.isHover() ? 14 : 0), 14, 14));
@@ -291,7 +291,7 @@ public final class TENMachineBlockUIFactory {
         // close 热区（IGuiTexture.EMPTY，无图元可对齐）：钉面板右上角 10×10，同升级面板 close 锚法，
         // 不越出面板上缘（像素扫描确认 legacy 纹理右上区仅棋盘格空位，无 X 图元，故不进纹理像素坐标系）
         var closeButton = textureElement(CONFIG_PANEL_LEFT_X + CONFIG_PANEL_WIDTH - 14, configTabY, 10, 10, IGuiTexture.EMPTY,
-                () -> controlTooltip(), () -> uiState.setControlOpen(false), null, null)
+            TENMachineBlockUIFactory::controlTooltip, () -> uiState.setControlOpen(false), null, null)
                 .style(style -> style.zIndex(1));
 
         root.addChild(configPanel);
@@ -448,8 +448,6 @@ public final class TENMachineBlockUIFactory {
         // NOTE: 同 zIndex 时按 addChild 索引降序排序、倒序绘制——切片（先 add，index 小）先画、
         // 槽（后 add，index 大）后画，故槽底图/物品绘制在面板切片之上（painter 顶层）。
         // 物品渲染 z = 面板 zIndex(1) + 槽 zIndex(0) + 32 = 33，与主 GUI 机器槽 z=32 同安全档。
-        int slotBaseX = UPGRADE_CONTENT_INSET;
-        int slotBaseY = UPGRADE_CONTENT_INSET;
         int upgradeSlots = machine.upgradeHandler.getSlots();
         List<UIElement> upgradeContents = new ArrayList<>();
 
@@ -465,8 +463,8 @@ public final class TENMachineBlockUIFactory {
         for (int i = 0; i < upgradeSlots; i++) {
             int col = i % UPGRADE_COLS;
             int row = i / UPGRADE_COLS;
-            int sx = slotBaseX + col * (UPGRADE_SLOT_SIZE + UPGRADE_SLOT_GAP);
-            int sy = slotBaseY + row * (UPGRADE_SLOT_SIZE + UPGRADE_SLOT_GAP);
+            int sx = UPGRADE_CONTENT_INSET + col * (UPGRADE_SLOT_SIZE + UPGRADE_SLOT_GAP);
+            int sy = UPGRADE_CONTENT_INSET + row * (UPGRADE_SLOT_SIZE + UPGRADE_SLOT_GAP);
             ItemSlot slot = upgradePanelSlot(machine, player, i, sx, sy);
             upgradePanel.addChild(slot);
             upgradeContents.add(slot);
@@ -853,10 +851,10 @@ public final class TENMachineBlockUIFactory {
         return itemSlot(slot, x, y, false, size, background);
     }
 
-    /**
-     * 升级槽专用底图（modular/slots/upgrade_slot.png 18×18）+ quickMovePriority(1000)。
-     * 空槽显示 upgrade_slot 本地化 tooltip；非空保留原生物品 tooltip（不覆写事件）。
-     * 旧版叠加 textureElement 拦截鼠标导致不可交互，已移除。
+    /*
+      升级槽专用底图（modular/slots/upgrade_slot.png 18×18）+ quickMovePriority(1000)。
+      空槽显示 upgrade_slot 本地化 tooltip；非空保留原生物品 tooltip（不覆写事件）。
+      旧版叠加 textureElement 拦截鼠标导致不可交互，已移除。
      */
     /** 空升级槽本地化 tooltip（kenergyengineering.upgrade_slot）。 */
     private static Component emptyUpgradeSlotTooltip() {
@@ -1132,7 +1130,7 @@ public final class TENMachineBlockUIFactory {
         progress.barBackground.style(style -> style.backgroundTexture(IGuiTexture.EMPTY));
         progress.label.setDisplay(false);
         progress.progressBarStyle(style -> style.fillDirection(FillDirection.LEFT_TO_RIGHT).interpolate(true).interpolateStep(0.1f));
-        progress.bindDataSource(SupplierDataSource.of(() -> (float) cooler.getCoolantPercent()));
+        progress.bindDataSource(SupplierDataSource.of(() -> cooler.getCoolantPercent()));
         progress.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> event.hoverTooltips = new HoverTooltips(List.of(
                 ComponentHelper.translated("kenergyengineering.info.coolant_progress"),
                 ComponentHelper.make((int) (cooler.getCoolantPercent() * 100) + "%")), null, null, null));

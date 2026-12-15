@@ -85,7 +85,7 @@ public class EngineFluidFuelCategory implements IRecipeCategory<EngineFluidFuelD
         var slot = builder.addSlot(RecipeIngredientRole.INPUT, INPUT_SLOT_X, INPUT_SLOT_Y)
                 .setBackground(inputSlot, -1, -1)
                 .setOverlay(fluidSlotOverlay, -1, -1)
-                .setFluidRenderer(1000, true, 16, 48)
+                .setFluidRenderer(100, true, 16, 48)
                 .addFluidStack(fluid.getFluid(), 100);
 
         slot.addRichTooltipCallback((view, tooltip) -> {

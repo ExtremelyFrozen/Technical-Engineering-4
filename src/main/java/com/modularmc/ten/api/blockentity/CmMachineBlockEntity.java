@@ -4,6 +4,9 @@ import com.modularmc.ten.api.capability.MachineEnergyStorage;
 import com.modularmc.ten.api.capability.MachineFluidTank;
 import com.modularmc.ten.api.capability.MachineItemHandler;
 import com.modularmc.ten.api.option.*;
+import com.modularmc.ten.common.block.machine.BaseMachineBlock;
+import com.modularmc.ten.common.block.machine.DirectionalMachineBlock;
+import com.modularmc.ten.common.block.machine.HorizontalMachineBlock;
 import com.modularmc.ten.common.blockentity.PipeBlockEntity;
 import com.modularmc.ten.common.blockentity.TransferNetworks;
 import com.modularmc.ten.common.data.TENTags;
@@ -18,15 +21,19 @@ import lombok.Getter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Containers;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -430,9 +437,9 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             // 否则破坏 setBlock(air) 后 setActive(false) 会把旧 state 写回，
             // 吞掉破坏（方块变成未连接态而非掉落）
             if (isRemoved()) return;
-            if (state.hasProperty(com.modularmc.ten.common.block.machine.BaseMachineBlock.ACTIVE) && state.getValue(com.modularmc.ten.common.block.machine.BaseMachineBlock.ACTIVE) != a) {
+            if (state.hasProperty(BaseMachineBlock.ACTIVE) && state.getValue(BaseMachineBlock.ACTIVE) != a) {
                 level.setBlock(worldPosition,
-                        state.setValue(com.modularmc.ten.common.block.machine.BaseMachineBlock.ACTIVE, a), Block.UPDATE_ALL);
+                        state.setValue(BaseMachineBlock.ACTIVE, a), Block.UPDATE_ALL);
             }
         }
         markDirty();
@@ -445,12 +452,12 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         facingVal = value;
         if (level != null) {
             BlockState state = getBlockState();
-            if (state.hasProperty(com.modularmc.ten.common.block.machine.HorizontalMachineBlock.FACING) && direction.getAxis().isHorizontal()) {
+            if (state.hasProperty(HorizontalMachineBlock.FACING) && direction.getAxis().isHorizontal()) {
                 level.setBlock(worldPosition,
-                        state.setValue(com.modularmc.ten.common.block.machine.HorizontalMachineBlock.FACING, direction), Block.UPDATE_ALL);
-            } else if (state.hasProperty(com.modularmc.ten.common.block.machine.DirectionalMachineBlock.FACING)) {
+                        state.setValue(HorizontalMachineBlock.FACING, direction), Block.UPDATE_ALL);
+            } else if (state.hasProperty(DirectionalMachineBlock.FACING)) {
                 level.setBlock(worldPosition,
-                        state.setValue(com.modularmc.ten.common.block.machine.DirectionalMachineBlock.FACING, direction), Block.UPDATE_ALL);
+                        state.setValue(DirectionalMachineBlock.FACING, direction), Block.UPDATE_ALL);
             }
         }
         markDirty();
@@ -463,13 +470,13 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
      */
     public Direction getFacing() {
         BlockState state = getBlockState();
-        if (state.hasProperty(com.modularmc.ten.common.block.machine.HorizontalMachineBlock.FACING)) {
-            Direction d = state.getValue(com.modularmc.ten.common.block.machine.HorizontalMachineBlock.FACING);
+        if (state.hasProperty(HorizontalMachineBlock.FACING)) {
+            Direction d = state.getValue(HorizontalMachineBlock.FACING);
             facingVal = d.get3DDataValue();
             return d;
         }
-        if (state.hasProperty(com.modularmc.ten.common.block.machine.DirectionalMachineBlock.FACING)) {
-            Direction d = state.getValue(com.modularmc.ten.common.block.machine.DirectionalMachineBlock.FACING);
+        if (state.hasProperty(DirectionalMachineBlock.FACING)) {
+            Direction d = state.getValue(DirectionalMachineBlock.FACING);
             facingVal = d.get3DDataValue();
             return d;
         }
@@ -643,7 +650,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
 
     /** 能量主动输入是否有意义：普通机器取电、能量单元充电；引擎是纯电源，灌电只会来回搬运。 */
     private boolean canPullEnergy() {
-        return machineType().getEnergyFlow() != IMachineType.EnergyFlow.OUTPUT;
+        return IMachineType.canInPut.contains(machineType().getEnergyFlow());
     }
 
     /** 是否存在可进（{@code output=false}）/ 可出（{@code output=true}）的物品槽。 */
@@ -813,6 +820,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             case IMachineType.EnergyDemand.SUFFICIENT -> energyStorage.getEnergyStored() >= checkFe;
             case IMachineType.EnergyDemand.NOT_FULL -> energyStorage.getEnergyStored() + checkFe <= maxStorageEnergy;
             case IMachineType.EnergyDemand.ALWAYS -> true;
+            case IMachineType.EnergyDemand.NEVER -> false;
         };
     }
 
@@ -986,9 +994,9 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     }
 
     /** 工作盒的世界绝对坐标 AABB（方块边界），供范围线框预览；与实际遍历逐格一致。 */
-    public net.minecraft.world.phys.AABB adjustedRangeBox() {
+    public AABB adjustedRangeBox() {
         var bounds = adjustedBounds();
-        return new net.minecraft.world.phys.AABB(
+        return new AABB(
                 bounds.min().getX(), bounds.min().getY(), bounds.min().getZ(),
                 bounds.max().getX() + 1, bounds.max().getY() + 1, bounds.max().getZ() + 1);
     }
@@ -1068,15 +1076,15 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         // 开关关闭时移除全部附魔组件（时运/精准等不生效），保留工具本体；开启时原样返回
         if (!useEnchantments) {
             ItemStack copy = tool.copy();
-            copy.set(net.minecraft.core.component.DataComponents.ENCHANTMENTS,
-                    net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY);
+            copy.set(DataComponents.ENCHANTMENTS,
+                    ItemEnchantments.EMPTY);
             return copy;
         }
         return tool;
     }
 
-    public List<net.minecraft.world.phys.AABB> getRangeBoxes() {
-        return java.util.Collections.emptyList();
+    public List<AABB> getRangeBoxes() {
+        return Collections.emptyList();
     }
 
     /**
@@ -1104,7 +1112,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     }
 
     public final boolean canExternalExtract() {
-        return machineType().getEnergyFlow() != IMachineType.EnergyFlow.INPUT;
+        return IMachineType.canOutPut.contains(machineType().getEnergyFlow());
     }
 
     /**
@@ -1714,7 +1722,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             } else if (!invTag.isEmpty() && savedSize > 0 && savedSize < itemHandler.getSlots()) {
                 // 扩容迁移（如 MobRip 1→13 槽）：旧档逐槽读入前 savedSize 槽，
                 // 不直接 deserializeNBT——NeoForge 按旧 Size 重建数组会缩回旧槽数复发越界。
-                var list = invTag.getList("Items", net.minecraft.nbt.Tag.TAG_COMPOUND);
+                var list = invTag.getList("Items", Tag.TAG_COMPOUND);
                 for (int i = 0; i < savedSize && i < list.size(); i++) {
                     itemHandler.setStackInSlot(i, MachineItemHandler.readStack(list.getCompound(i), registries));
                 }

@@ -42,6 +42,7 @@ public enum MachineType implements IMachineType{
 
     // Storage
     CELL         (Category.STORAGE, EnergyFlow.BOTH, EnergyDemand.ALWAYS),
+    FLUID_CELL         (Category.STORAGE, EnergyFlow.NONE, EnergyDemand.NEVER),
     CREATIVE_CELL(Category.STORAGE, EnergyFlow.BOTH, EnergyDemand.ALWAYS);
 
     private final Category category;
