@@ -1,6 +1,6 @@
 # 兼容层标签化可行性审计
 
-对 `TENCompatGen` 的 229 条兼容配方做静态审计：哪些仍以具体物品作输入、能否改成 `c:` 标签、改后是否引入歧义。
+对 `KERCompatGen` 的 229 条兼容配方做静态审计：哪些仍以具体物品作输入、能否改成 `c:` 标签、改后是否引入歧义。
 判据与 `RecipeSignature#claim`、`FormsCombinedRecipe#matches` 对齐，不靠人工印象。
 
 **数据源**：`src/generated/resources/data/kenergyengineering/recipe/compat/**`（229 条）、
@@ -18,9 +18,9 @@
 3. **8 类改法有歧义，禁止**（§4）。它们要么与现有配方撞同一输入签名（生成期直接失败），
    要么把输入扩张到语义不同的一组物品。
 4. 审计顺带查出**19 对既有的运行期重叠**（§5）：同一输入有两条粉碎机配方同时匹配，`findRecipe` 任取一条。
-   这些不是改标签造成的，是手写原生配方与标签化兼容行互相覆盖；现有 `claim`/`TENRecipeAudit` 只看「同签名」，
+   这些不是改标签造成的，是手写原生配方与标签化兼容行互相覆盖；现有 `claim`/`KERRecipeAudit` 只看「同签名」，
    查不出这种 tag↔static 交叉，所以一直没人发现。
-5. 手改 `TENCompatGen` 表行不持久：`inject.js` 会用转换器结果整体替换 `ALLOYS`/`GRIND`/`PRESS` 数组体。
+5. 手改 `KERCompatGen` 表行不持久：`inject.js` 会用转换器结果整体替换 `ALLOYS`/`GRIND`/`PRESS` 数组体。
    规则要落在 `convert.js`（§6）。
 
 ---
@@ -32,7 +32,7 @@
 
 | 项 | 落地方式 |
 |---|---|
-| 煤、木炭、焦炭（§2 第 1-3 组） | `TENCompatGen.GRIND_SPLIT` 九条，条件成对互斥：EIO 优先、Mek 兜底、IE 走黑染料与焦炭粉 |
+| 煤、木炭、焦炭（§2 第 1-3 组） | `KERCompatGen.GRIND_SPLIT` 九条，条件成对互斥：EIO 优先、Mek 兜底、IE 走黑染料与焦炭粉 |
 | 砂岩、红砂岩（§2 第 6-7 组） | 同上四条；EIO 版红砂岩改出红沙；EIO 与 IE 二选一（IE 在时用带硝石的那版） |
 | 黏土块、石英块（4A/5A） | 保留 EIO 版，IE 同名行进 `droppedRows` |
 | 圆石、苔石圆石、深板岩圆石（8-10 组） | EIO 三条保留在 `GRIND`，原生兜底三条（`gravel`/`mossy_cobblestone`/`cobbled_deepslate`）带 `not(mod_loaded(enderio))` |
@@ -93,7 +93,7 @@
 两条实现约定：
 
 - 感应炉的锭输入统一走 `matIngot("iron")` / `matIngot("copper")`，不要写 `c:ingots/iron`。
-  这两种材料本模组有粉形态、`c:mats/X` 已由 `TENMaterialTagGen` 生成，用 `c:ingots/X` 会与表内其他
+  这两种材料本模组有粉形态、`c:mats/X` 已由 `KERMaterialTagGen` 生成，用 `c:ingots/X` 会与表内其他
   合金行的「锭或粉皆可入」拼写不一致（`convert.js#effectiveKey` 就是为了抹平这个差异才存在）。
 - `minecraft:slime_ball` 用 `c:slimeballs`，不要用 `c:slime_balls`。两个别名都真实存在，
   `ALLOYS` 表已经统一用前者。
@@ -119,7 +119,7 @@
    所以运行期标签必然存在。可以直接改，但要接受「条件里没写、靠模组依赖保证」这个隐式前提，
    或者在行门控里补 `enderio`，让条件自解释。
 2. **`c:clay` / `c:storage_blocks/glowstone` / `c:storage_blocks/amethyst`**：这三个标签只有一家邻居定义，
-   而使用者是另一家。解法是在本模组做一份可选成员定义（与 `TENMaterialTagGen` 同一路数，
+   而使用者是另一家。解法是在本模组做一份可选成员定义（与 `KERMaterialTagGen` 同一路数，
    `{"id": "…#c:…", "required": false}` 或直接 `{"id": "minecraft:clay_ball", "required": false}`），
    让标签在任意组合下都非空。注意 `c:storage_blocks/glowstone` 在 NeoForge 1.21.1 的原版标签集里**并不存在**，
    只有沉浸工程定义它——这一点与直觉相反，别拿常规标签表推断。
@@ -201,14 +201,14 @@ compat/immersiveengineering/pulverizer/stone <-> pulverizer/cobblestone       �
    本来就不一致，转换器逐条导入，没有跨来源的等价判定（它只按「输入签名」去重，而两家输入一个是静态、
    一个是标签，签名不同）。
 
-`TENRecipeAudit` 查不出这一类：它按 `RecipeSignature.ofInputs` 分组，`tag:c:x` 与
+`KERRecipeAudit` 查不出这一类：它按 `RecipeSignature.ofInputs` 分组，`tag:c:x` 与
 `static:minecraft:y` 是不同 key，永远落不进同一组。
 
 ---
 
 ## 6. 落地注意
 
-1. **改在转换器里，不要只改生成的表**。`inject.js` 无条件替换三张表的数组体，手工改 `TENCompatGen.java`
+1. **改在转换器里，不要只改生成的表**。`inject.js` 无条件替换三张表的数组体，手工改 `KERCompatGen.java`
    下一轮 `convert.js && inject.js` 就被打回。最小改法是在 `convert.js#inputOf` 之后加一步
    「静态物品 → 单成员 `c:` 标签」升级，复用 `common.js#tagIndex` 的反查。
 2. **自动升级必须带冲突自检**。同一规则套到 `minecraft:quartz_block` 会升级成 `c:storage_blocks/quartz`
@@ -216,10 +216,10 @@ compat/immersiveengineering/pulverizer/stone <-> pulverizer/cobblestone       �
    也纳入基准，要么维护一份排除名单。前者更稳。
 3. **`machine()` 会自动补 `not(tag_empty)`**：换成标签后，配方对「标签为空」敏感。§2 那些标签都由
    原版/NeoForge 或本行门控的模组提供，行为不变；§3 必须先解决标签归属。
-4. **JEI 标签名**。`TENTagLangGen` 只为本模组引用/注册的标签出键，`c:eggs`、`c:charcoal`、`c:clay`、
+4. **JEI 标签名**。`KERTagLangGen` 只为本模组引用/注册的标签出键，`c:eggs`、`c:charcoal`、`c:clay`、
    `c:nether_stars`、`c:dusts/prismarine`、`c:crops/*` 都不在里面。改成标签后 JEI 会退化成
    `#c:eggs` 裸 id，需要在这里补中英文条目（键格式 `tag.item.c.eggs`）。
-5. **`c:mats/X` 的边界**。EVO 的 7 种合金不在 `TENMaterialTagGen.NEIGHBOUR_MATS` 里，
+5. **`c:mats/X` 的边界**。EVO 的 7 种合金不在 `KERMaterialTagGen.NEIGHBOUR_MATS` 里，
    所以 `matIngot()` 对它们会退化成 `c:ingots/X`。如果希望它们也「锭或粉皆可入」，
    要把这几个 id 加进 `NEIGHBOUR_MATS`，同时确认 EIO 侧确实有对应 `c:dusts/X`。
 
@@ -232,5 +232,5 @@ compat/immersiveengineering/pulverizer/stone <-> pulverizer/cobblestone       �
    `pulverizer/blaze.json`、`bone_meal.json` 与 EIO 行二选一，`coal` 三条按「煤 ↦ 煤粉、焦炭 ↦ 焦炭粉、
    木炭 ↦ 黑染料」拆开（EIO 的 `minecraft:coals` 就该退回 `c:dusts/coal` 这类单义标签）。
 2. 在 `convert.js` 加「单成员标签升级 + 改后签名自检」，跑一轮 `convert → inject → runData`。
-3. 补 `TENTagLangGen` 的标签键，再补 §3 的自建标签定义，把余下 16 项收掉。
-4. 把「tag↔static 交叉」加进 `check.js` 与 `TENRecipeAudit`，否则同类问题还会再长出来。
+3. 补 `KERTagLangGen` 的标签键，再补 §3 的自建标签定义，把余下 16 项收掉。
+4. 把「tag↔static 交叉」加进 `check.js` 与 `KERRecipeAudit`，否则同类问题还会再长出来。
