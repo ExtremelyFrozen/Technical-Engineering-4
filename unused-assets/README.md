@@ -18,10 +18,10 @@
 ## 判定方法
 
 1. 解析所有模型 JSON 的 `textures` / `parent` / `model` 字段
-2. 扫描 Java 源码里的纹理路径字符串（含 `TENConstants` 的 `TEN.id(...)`）
+2. 扫描 Java 源码里的纹理路径字符串（含 `KERConstants` 的 `KER.id(...)`）
 3. 两者都未命中的判为孤立
 
 ## 一个已知的误判
 
-流体纹理走 `TEN.id("block/" + name)` 动态拼接，静态扫描认不出来，会误报为孤立。
+流体纹理走 `KER.id("block/" + name)` 动态拼接，静态扫描认不出来，会误报为孤立。
 `textures/block/liquid_*_flowing.png` 这 5 个文件仍在使用，**不要移动**。

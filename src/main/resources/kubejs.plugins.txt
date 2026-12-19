@@ -1,1 +1,1 @@
-com.modularmc.ten.integration.kubejs.TENKubeJSPlugin
+com.modularmc.kenergy.integration.kubejs.KERKubeJSPlugin

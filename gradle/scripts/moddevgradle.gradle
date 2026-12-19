@@ -99,7 +99,7 @@ neoForge {
             // "REGISTRYDUMP"：注册表内容。
             systemProperty 'forge.logging.markers', 'REGISTRIES'
             // 开发环境启用本模组类的断言。
-            jvmArgument('-ea:com.modularmc.ten...')
+            jvmArgument('-ea:com.modularmc.kenergy...')
 
             // 控制台日志级别；级别说明见：
             // https://stackoverflow.com/questions/2031163/when-to-use-the-different-log-levels

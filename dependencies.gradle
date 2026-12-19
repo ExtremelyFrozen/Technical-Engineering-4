@@ -1,3 +1,8 @@
+// 轻装客户端开关：-PdevSkipCompatMods=true 时不把「无用之物 + 万象担架」与「星辉魔法 + ObserverLib」
+// 挂进 dev 运行期，供 run_client_trimmed.bat 使用。默认 false，正常 dev 运行与打包产物不受影响；
+// 只影响本地运行配置，compileOnly 的 API 引用与 jar 内容都不变。
+def skipCompatMods = providers.gradleProperty("devSkipCompatMods").map { it.toBoolean() }.getOrElse(false)
+
 dependencies {
     compileOnly(libs.jetbrains.annotations)
 
@@ -129,7 +134,7 @@ dependencies {
 
     // Mod Menu (NeoForge Edition) —— 只为 dev 侧打开配置界面（compat.disabledSources /
     // compat.providerPriority 需要实测改值生效）。它的 Config 按钮与 NeoForge 自带 Mods 界面
-    // 读的是同一个扩展点 IConfigScreenFactory，因此本模组在 TENClientSetup 里注册
+    // 读的是同一个扩展点 IConfigScreenFactory，因此本模组在 KERClientSetup 里注册
     // ConfigurationScreen::new 才是关键，本模组不把它当依赖。
     // Better ModList 未选：1.21.1 fileId 无法核实，且配置界面额外依赖 config-screen。
     // 当前 Mod Menu 版本为 MIT，无声明前置。
@@ -137,14 +142,20 @@ dependencies {
 
     // 万象担架 + 硬前置无用之物：dev 侧复现掉落物吸收与通配模具兼容。
     // 无用之物 2.4.6.5 与万象担架 1.6.3 配套；两者都要求 AE2 19.2+（dev 已就绪）。
-    localRuntime(forge.uselessmod)
-    localRuntime(forge.uselessstretcher)
+    // 万象担架硬依赖无用之物，摘的时候必须成对摘，只摘一个会在启动时直接报缺前置。
+    if (!skipCompatMods) {
+        localRuntime(forge.uselessmod)
+        localRuntime(forge.uselessstretcher)
+    }
 
     // 星辉魔法：为水晶石矿石的 player_nearby 掉落条件提供开发运行环境。
     // ObserverLib 是它的硬前置；Curios 已由上面的 forge.curios 提供，排除 POM 里的
     // Maven 坐标以免 dev 类路径上出现两份 Curios。
-    localRuntime(forge.astralsorcery) {
-        exclude group: "top.theillusivec4.curios", module: "curios-neoforge"
+    // 轻装客户端里星辉与 ObserverLib 一起摘：ObserverLib 只服务星辉，留着只会多一层 mixin。
+    if (!skipCompatMods) {
+        localRuntime(forge.astralsorcery) {
+            exclude group: "top.theillusivec4.curios", module: "curios-neoforge"
+        }
+        localRuntime(forge.observerlib)
     }
-    localRuntime(forge.observerlib)
 }

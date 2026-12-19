@@ -52,7 +52,7 @@
 - 未装 GuideME 时模组正常加载且不出现指南物品；指南不依赖 AE2。
 - 2026-10-31 内容根 folder 由 `ae2guide` 改为独立的 `kenergyguide`（同 folder 会被 GuideME
   按跨命名空间合并成同一册）。需复验：不再出现在 AE2 手册目录树里，指南书直接打开到「开始」页。
-- 2026-11-01 起始页改为不手写（吃 GuideME 缺省 `<ns>:index.md`）：旧写法 `TEN.id("index")`
+- 2026-11-01 起始页改为不手写（吃 GuideME 缺省 `<ns>:index.md`）：旧写法 `KER.id("index")`
   少扩展名，页面 map 取不到 → 书打开空白。folder 隔离把这条一直存在的缺陷从「借 AE2 目录树
   可见」变成「唯一入口」，所以看起来像改坏了。需复验同一项：首页可进 + 9 个子页可点。
 
@@ -92,7 +92,7 @@
   （此前就是这里对不上）；材料缺席（如没有锌）时黄铜行也应消失。
 - 需复验新增内容：粗矿块→粉 9(+40%×9) 与锭→粉对邻居材料可用；感应炉按
   3 铜 + 1 锡 → 4 青铜（黄铜/因瓦/电子/康铜同理），输入只认 `c:ingots/*` 标签。
-- 需复验日志：`TENRecipeAudit` 在本次加载不输出「机器配方歧义」；`tools/compat/check.js` 退出码 0。
+- 需复验日志：`KERRecipeAudit` 在本次加载不输出「机器配方歧义」；`tools/compat/check.js` 退出码 0。
 - 未做：`runGameTestServer` / 单元测试跑不了（`net.neoforged:testframework` 拉不到），
   条件求值与配置读取时序目前只有静态取证，须以实机为准。
 
@@ -109,7 +109,7 @@
   本轮没有启用它；若要让白名单真正生效需另做决策。
 
 ### 配置界面与 Mod Menu 实机验证 — P2 🧪
-- 2026-11-01 `TENClientSetup` 注册 `IConfigScreenFactory` → `ConfigurationScreen::new`，
+- 2026-11-01 `KERClientSetup` 注册 `IConfigScreenFactory` → `ConfigurationScreen::new`，
   开发运行期加入 Mod Menu (NeoForge Edition) `1393224:7312908`（1.21.1-1.0.2，MIT，无声明前置）。
   Better ModList 未选：CF 上标到 1.21.1 的 fileId 无法核实，且其配置界面另需 config-screen 库。
 - 需复验：主菜单 Mods → 科能工程 → Config 能打开，`compat.disabledSources` /
@@ -119,7 +119,7 @@
 
 ### 合金配比、mats 聚合与模具标签实机复验 — P2 🧪
 - 2026-11-01 感应炉默认配比按 ATO 的 `crafting/<alloy>/alloy_blending_from_dust.json`（青铜/黄铜 3+1→4、
-  因瓦 2+1→3、电子/康铜 1+1→2），输入写 `c:mats/<材料>`；`TENMaterialTagGen.NEIGHBOUR_MATS`
+  因瓦 2+1→3、电子/康铜 1+1→2），输入写 `c:mats/<材料>`；`KERMaterialTagGen.NEIGHBOUR_MATS`
   给邻居材料与五种合金也生成聚合标签（成员是对 `#c:ingots/X` / `#c:dusts/X` 的可选引用）。
   模具侧只保留 `c:moulds`，`c:moulds/shape` 子标签与其语言键删除。
 - 需复验：感应炉同时接受铜粉与铜锭参与合青铜；JEI 该页显示 `c:mats/copper x3` + `c:mats/tin x1 → 4 青铜锭`；
@@ -129,7 +129,7 @@
   删掉的 `c:moulds/shape` 不影响任何配方匹配（若出现某台机器拒收模具，说明还有隐藏的按分类标签读取点）。
 - 需复验冷却剂页：与熔炉桥接、引擎燃料页同组出现在 JEI 的 KER 模组分页里，
   冷却器方块作为催化剂可点开该页（类别与催化剂现在共用 `buildAuxCategories()` 一份清单）。
-- 未做：EMI 侧仍没有冷却剂页（`TENEmiPlugin` 只登记机器/熔炉/引擎），与 dev 环境禁用 EMI 一致。
+- 未做：EMI 侧仍没有冷却剂页（`KEREmiPlugin` 只登记机器/熔炉/引擎），与 dev 环境禁用 EMI 一致。
 
 ### 合金扩容与耗时尺规实机复验 — P2 🧪
 - 2026-11-01 感应炉合金从 5 种扩到 **11 种**（新增钢、蓝金/enderium、荧石金/lumium、信号金/signalum
@@ -183,7 +183,7 @@
   装 AE2 不装 Mekanism 时 `energized_crystal_dust` 应照常出现（门控已放宽）。
 
 ### 机器 enable* 开关没有消费点 — P2 ⬜
-- `TENConfig.MachineConfig` 的 12 个 `enableX`（熔炼机/粉碎机/压缩机/精炼机/感应炉/灵能处理器/
+- `KERConfig.MachineConfig` 的 12 个 `enableX`（熔炼机/粉碎机/压缩机/精炼机/感应炉/灵能处理器/
   信标/生物啃噬器/采矿场/祛魔机/物质结晶器/农场管理器）只被 `ConfigHolder.enableMachine()` 读取，
   而后者在 `src/main` 与 `src/client` 里**没有任何调用点**——改这些开关当前不产生任何效果。
 - 需要决策：(a) 接到机器可用性（放置/工作/配方显示）上；(b) 删掉这 12 项与 `enableMachine()`；
@@ -201,7 +201,7 @@
   后续按实际变更维护，不做无差别同步。
 
 ### 线缆 GUI 文案与代码数值不一致 — P2 ⬜
-- `TENLangHandler` 的 `cable.0` / `cable_quartz.0` / `cable_azure.0` / `cable_star.0` 仍写
+- `KERLangHandler` 的 `cable.0` / `cable_quartz.0` / `cable_azure.0` / `cable_star.0` 仍写
   1 kFE / 10 kFE / 100 kFE / 无限 FE；
 - `CableBlockEntity.capacityFor/transferFor` 实际为 1k / 20k / 50k / MAX 缓冲、200 / 1k / 4k / 200k FE/t。
 - 统一文案或改数值前，以代码为准；`docs/ARCHITECTURE.md` 已按实际值记录。

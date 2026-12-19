@@ -73,7 +73,7 @@
     "red_sandstone_immersiveengineering"
   ],
   "droppedRows": {
-    "_comment": "不导入的邻居条目（键 = 来源/机器/行名）。两类：①素材全是原版/通用标签，本模组已转正为原生配方；②同一输入有多家提供，改由 TENCompatGen.GRIND_SPLIT 按组合条件分流。",
+    "_comment": "不导入的邻居条目（键 = 来源/机器/行名）。两类：①素材全是原版/通用标签，本模组已转正为原生配方；②同一输入有多家提供，改由 KERCompatGen.GRIND_SPLIT 按组合条件分流。",
     "enderio/pulverizer/blaze_powder": "转正：recipe/pulverizer/blaze.json（烈焰粉 4、120t）",
     "enderio/pulverizer/bone_block": "转正：recipe/pulverizer/bone_block.json（素材全原版）",
     "enderio/pulverizer/cobweb": "转正：recipe/pulverizer/cobweb.json（素材全原版）",

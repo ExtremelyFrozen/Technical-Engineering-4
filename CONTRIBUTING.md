@@ -30,10 +30,10 @@
 Technical-Engineering 4 是一个 **NeoForge 1.21.1** 科技模组，继承自 TE3 的玩法理念，使用现代化的注册和数据生成流程。
 
 - **Mod ID**: `kenergyengineering`
-- **包根**: `com.modularmc.ten`
+- **包根**: `com.modularmc.kenergy`
 - **语言**: Java 21（部分工具脚本使用 Kotlin）
 - **构建系统**: Gradle + ModDevGradle
-- **注册框架**: Registrate（通过自定义 `TENRegistrate` 封装）
+- **注册框架**: Registrate（通过自定义 `KERRegistrate` 封装）
 - **代码简化**: Lombok（仅少量 @Getter/@Setter，不强制）
 - **代码格式化**: Spotless（Eclipse 格式化配置）
 
@@ -49,7 +49,7 @@ Technical-Engineering 4 是一个 **NeoForge 1.21.1** 科技模组，继承自 T
 | NeoForge | 21.1.243 |
 | Java | 21 |
 | Gradle | ModDevGradle 2.0.141 |
-| Registrate | MC1.21-1.3.0+67（通过 `TENRegistrate` 封装） |
+| Registrate | MC1.21-1.3.0+67（通过 `KERRegistrate` 封装） |
 | Parchment | 2024.11.17（可选的映射层） |
 | Lombok | 1.18.38 |
 | Spotless | 8.4.0 |
@@ -86,17 +86,17 @@ Technical-Engineering 4 是一个 **NeoForge 1.21.1** 科技模组，继承自 T
 
 ```
 src/main/java/com/modularmc/ten/
-├── TEN.java                        # Mod 主入口
-├── TENConstants.java               # 常量定义
+├── KER.java                        # Mod 主入口
+├── KERConstants.java               # 常量定义
 ├── api/
 │   ├── blockentity/                # BlockEntity 抽象体系（CmBlockEntity → CmMachineBlockEntity → 处理/效果/范围/配方/引擎）+ IUpgradableMachine
 │   ├── capability/                 # 能力（Capability）封装（能量/物品/流体）
 │   ├── option/                     # 机器配置选项（面配置/机器类型/红石模式/冷却剂）
 │   ├── recipe/                     # 配方 API（FormsCombinedRecipe 体系）
-│   ├── registry/registrate/        # TENRegistrate（Registrate 自定义子类）
+│   ├── registry/registrate/        # KERRegistrate（Registrate 自定义子类）
 │   ├── transmission/               # 线缆/管道传输网络（能量+物品，冻结维护）
 │   └── wrapper/                    # 包装器
-├── client/                         # main 源集内的 client 侧类（TENKeybinds/TENKeyHandler，@EventBusSubscriber(Dist.CLIENT) 防护）
+├── client/                         # main 源集内的 client 侧类（KERKeybinds/KERKeyHandler，@EventBusSubscriber(Dist.CLIENT) 防护）
 ├── common/
 │   ├── block/                      # 方块类
 │   │   └── machine/                # 机器方块继承体系
@@ -104,30 +104,30 @@ src/main/java/com/modularmc/ten/
 │   │   ├── channel/                # 频道 BE（物品/流体/能量共享存储）
 │   │   └── machine/                # 各机器 BE 实现
 │   ├── channel/                    # 频道系统（ChannelKey/ChannelRegistry/SharedStorage）
-│   ├── data/                       # 注册声明（TENBlocks, TENItems, TENBlockEntities 等）
-│   ├── gui/                        # 机器 UI 工厂（TENMachineBlockUIFactory 等）
+│   ├── data/                       # 注册声明（KERBlocks, KERItems, KERBlockEntities 等）
+│   ├── gui/                        # 机器 UI 工厂（KERMachineBlockUIFactory 等）
 │   ├── item/                       # 物品
 │   │   └── upgrades/               # 升级组件物品
 │   └── registry/                   # 注册入口
-│       └── Registration.java       # TENRegistrate 单例
+│       └── Registration.java       # KERRegistrate 单例
 ├── config/                         # 配置
 ├── core/
 │   └── mixin/                      # Mixin
 │       └── dev/                    # 开发环境专用 mixin
 ├── data/                           # 数据生成编排
 │   ├── DataGenerators.java         # GatherDataEvent 订阅
-│   ├── TENDataGen.java             # DataGen 初始化
+│   ├── KERDataGen.java             # DataGen 初始化
 │   └── lang/                       # 语言提供器
-│       └── TENLangHandler.java     # 中英文翻译入口
+│       └── KERLangHandler.java     # 中英文翻译入口
 ├── integration/                    # 模组集成（main 源集：EMI/XEI；JEI/Jade 在 src/client 源集）
 │   ├── emi/                        # EMI 配方集成
-│   └── xei/                        # JEI/EMI 共享绘制组件（TENRecipeWidget）
+│   └── xei/                        # JEI/EMI 共享绘制组件（KERRecipeWidget）
 └── utils/                          # 工具类
 ```
 
 `src/generated/resources/` 包含 Registrate 自动产出的资源文件——**不要手动编辑**。
 
-`src/client/java/`（独立源集）存放 client-only 代码：客户端初始化（TENClientSetup）、渲染器（RangeDisplayBER）、JEI/Jade 集成。`src/test/java/` 为 GameTest（网络逻辑与机器 UI）。网络包位于顶层 `network/`（CustomPacketPayload）。
+`src/client/java/`（独立源集）存放 client-only 代码：客户端初始化（KERClientSetup）、渲染器（RangeDisplayBER）、JEI/Jade 集成。`src/test/java/` 为 GameTest（网络逻辑与机器 UI）。网络包位于顶层 `network/`（CustomPacketPayload）。
 
 ---
 
@@ -163,7 +163,7 @@ CI 会执行 `spotlessCheck`，未格式化的代码将被拒绝。
 | 方法 | camelCase | `updateConnections()`, `getStateForPlacement()` |
 | 字段 | camelCase | `currentTab`, `CORE_SHAPE` |
 | 常量/static final | UPPER_SNAKE_CASE | `ZH_NAMES`, `GUI_HANDLER` |
-| 包 | 全小写 | `com.modularmc.ten.common.block.machine` |
+| 包 | 全小写 | `com.modularmc.kenergy.common.block.machine` |
 | 注册名 | snake_case | `machine_smelter`, `tin_ingot` |
 
 ### 注释惯例
@@ -180,14 +180,14 @@ CI 会执行 `spotlessCheck`，未格式化的代码将被拒绝。
 
 ### Registrate 注册
 
-所有方块、物品、方块实体、流体均通过 `TENRegistrate` 注册。  
-注册入口在 `com.modularmc.ten.common.registry.Registration`：
+所有方块、物品、方块实体、流体均通过 `KERRegistrate` 注册。  
+注册入口在 `com.modularmc.kenergy.common.registry.Registration`：
 
 ```java
-public static final TENRegistrate REGISTRATE = TENRegistrate.create(TEN.MOD_ID, false);
+public static final KERRegistrate REGISTRATE = KERRegistrate.create(KER.MOD_ID, false);
 ```
 
-**方块注册模式**（在 `TENBlocks` 中）：
+**方块注册模式**（在 `KERBlocks` 中）：
 
 ```java
 // 简单方块 —— 使用 private helper 方法
@@ -201,20 +201,20 @@ public static final BlockEntry<HorizontalMachineBlock> MACHINE_SMELTER =
 public static final BlockEntry<HorizontalMachineBlock> CELL = REGISTRATE
         .block("energy_cell", HorizontalMachineBlock::new)
         .lang("Energy Cell")
-        .blockstate((ctx, prov) -> TENModels.energyCellBlockstate(prov, ctx.getEntry()))
+        .blockstate((ctx, prov) -> KERModels.energyCellBlockstate(prov, ctx.getEntry()))
         .item().model((ctx, prov) -> prov.blockItem(ctx::getEntry)).build()
         .register();
 ```
 
 **关键规则**：
 
-1. **始终使用 `REGISTRATE` 静态导入**：`import static com.modularmc.ten.common.registry.Registration.REGISTRATE;`
+1. **始终使用 `REGISTRATE` 静态导入**：`import static com.modularmc.kenergy.common.registry.Registration.REGISTRATE;`
 2. **英文名**通过 `.lang()` 设置，**中文名**存入 `ZH_NAMES` LinkedHashMap（DataGen 自动提取）。
 3. **方块同时附着物品**：通过 `.item()` 链生成物品形式；不想生成物品时不要调用 `.item()`。
 4. **自定义模型**通过 `.blockstate()` 和 `.item().model()` 设置。
 5. **`register()` 调用必须在链末尾**，否则条目不会被提交。
 
-**Helper 方法职责**（在 `TENBlocks`、`TENItems` 中）：
+**Helper 方法职责**（在 `KERBlocks`、`KERItems` 中）：
 
 - `ore()` — 矿石方块（需铁镐及以上，不同的 MapColor）
 - `storage()` / `rawStorage()` — 存储方块
@@ -253,12 +253,12 @@ Block
 
 ### BlockEntity 约定
 
-BlockEntity 通过 `TENBlockEntities` 注册：
+BlockEntity 通过 `KERBlockEntities` 注册：
 
 ```java
 public static final BlockEntityEntry<FurnaceBlockEntity> FURNACE = REGISTRATE
         .blockEntity("machine_smelter", FurnaceBlockEntity::new)
-        .validBlocks(TENBlocks.MACHINE_SMELTER)
+        .validBlocks(KERBlocks.MACHINE_SMELTER)
         .register();
 ```
 
@@ -269,9 +269,9 @@ public static final BlockEntityEntry<FurnaceBlockEntity> FURNACE = REGISTRATE
 
 ### 数据生成（DataGen）
 
-#### 模型（TENModels）
+#### 模型（KERModels）
 
-模型 helper 位于 `com.modularmc.ten.common.data.TENModels`：
+模型 helper 位于 `com.modularmc.kenergy.common.data.KERModels`：
 
 | 方法 | 用途 |
 |---|---|
@@ -286,17 +286,17 @@ public static final BlockEntityEntry<FurnaceBlockEntity> FURNACE = REGISTRATE
 
 - **英文**由 Registrate 的 `.lang()` 自动生成。
 - **中文**在 DataGenerators 的 `LanguageProvider` 中产出：
-  1. 从 `TENBlocks.ZH_NAMES`、`TENItems.ZH_NAMES`、`TENFluids.ZH_NAMES` 提取方块/物品/流体翻译。
-  2. 从 `TENLangHandler.ZH_ENTRIES` 提取额外键（频道、升级说明、机器介绍、进度等）。
+  1. 从 `KERBlocks.ZH_NAMES`、`KERItems.ZH_NAMES`、`KERFluids.ZH_NAMES` 提取方块/物品/流体翻译。
+  2. 从 `KERLangHandler.ZH_ENTRIES` 提取额外键（频道、升级说明、机器介绍、进度等）。
   3. 从手写 `zh_cn.json` 文件补全（存在时加载，不存在的键跳过）。
 - 中文翻译键覆盖英文，**不要在中文化 JSON 中放置英文 fallback**。
 
 #### DataGen 注册
 
-在 `TENDataGen.init()` 中注册额外的 DataGen Provider：
+在 `KERDataGen.init()` 中注册额外的 DataGen Provider：
 
 ```java
-REGISTRATE.addDataGenerator(ProviderType.LANG, TENLangHandler::init);
+REGISTRATE.addDataGenerator(ProviderType.LANG, KERLangHandler::init);
 ```
 
 不要创建新的 `GatherDataEvent` 订阅者——在已有 `DataGenerators` 类中扩展即可。
@@ -319,23 +319,23 @@ python tools/gen_upgrade_textures.py --preview   # 生成四张 PNG，并在 bui
 - **英文**通过 `.lang("English Name")` 直接在注册链中设置。
 - **中文**：
   - 方块/物品/流体：在静态 `ZH_NAMES` LinkedHashMap 中添加条目（`put("注册名", "中文")`）。
-  - 非注册条目（频道键、GUI 文本、进度等）：在 `TENLangHandler` 的对应 `addXxx()` 方法中添加。
-  - `TENLangHandler` 中的 `add(provider, suffix, en, cn)` 方法自动补全 `kenergyengineering.` 前缀。
+  - 非注册条目（频道键、GUI 文本、进度等）：在 `KERLangHandler` 的对应 `addXxx()` 方法中添加。
+  - `KERLangHandler` 中的 `add(provider, suffix, en, cn)` 方法自动补全 `kenergyengineering.` 前缀。
   - `addRaw(provider, fullKey, en, cn)` 用于完整键。
 - 新增中文条目时，同时提供英文原文作为第二个参数。
 - 确保中文字符串文件的编码为 **UTF-8**。
 
-**新增配置项必须同时补本地化。** `TENConfig` 里每个 `define*` 在配置界面上占一行，NeoForge 按
+**新增配置项必须同时补本地化。** `KERConfig` 里每个 `define*` 在配置界面上占一行，NeoForge 按
 `<modid>.configuration.<路径>` 查表；键不存在就直接显示键名。所以加完配置项后要在
-`TENLangHandler.addConfig` 补上组名（新建 `push` 分组时）与 `kenergyengineering.configuration.<路径>`，
+`KERLangHandler.addConfig` 补上组名（新建 `push` 分组时）与 `kenergyengineering.configuration.<路径>`，
 叶子项再加一条 `.tooltip`。`verifyTranslationKeys()` 会在 datagen 末尾遍历 `COMMON_SPEC` 与
 `CLIENT_SPEC`，缺键直接抛异常并列出清单——跑一次 `./gradlew runData` 就知道漏了哪条。
 
 **按键绑定用完整键，不要走 `add()`。** 游戏原样查 `KeyMapping` 里那个字符串，`add()` 会多补一层
 `kenergyengineering.`，界面上就显示原始键名（4.0.2 的 `key.categories.kenergyengineering` 即此）。
-键名常量定义在 `TEN.KEY_CATEGORY` 与 `TEN.KEY_TOGGLE_CHARGE`——放 `TEN` 而不是 `client.TENKeybinds`，
-是因为 datagen 侧的 `TENLangHandler` 在服务端也会被方法引用加载，不能引用带 `KeyMapping` 的客户端类。
-语言条目用 `addRaw` 写完整键；新增按键时把常量加进 `TEN`，`verifyTranslationKeys()` 会一并校验。
+键名常量定义在 `KER.KEY_CATEGORY` 与 `KER.KEY_TOGGLE_CHARGE`——放 `KER` 而不是 `client.KERKeybinds`，
+是因为 datagen 侧的 `KERLangHandler` 在服务端也会被方法引用加载，不能引用带 `KeyMapping` 的客户端类。
+语言条目用 `addRaw` 写完整键；新增按键时把常量加进 `KER`，`verifyTranslationKeys()` 会一并校验。
 
 ---
 
@@ -386,7 +386,7 @@ forge.jei
 提交 PR 前，对照以下清单检查：
 
 ### 正确性
-- [ ] 新方块/物品是否已在 `TENBlocks` / `TENItems` 中注册并调用了 `register()`？
+- [ ] 新方块/物品是否已在 `KERBlocks` / `KERItems` 中注册并调用了 `register()`？
 - [ ] 中文名是否已加入对应的 `ZH_NAMES` / `ZH_ENTRIES`？
 - [ ] BlockEntity 是否已注册且 `validBlocks` 正确指向对应方块？
 - [ ] 新机器的方块类是否位于正确的继承层级？
@@ -396,7 +396,7 @@ forge.jei
 - [ ] 运行 `./gradlew spotlessApply` 后无 diff？(`./gradlew spotlessCheck`)
 - [ ] import 顺序正确（com.modularmc → net → java → javax → #）？
 - [ ] 新增依赖没有硬编码版本号？
-- [ ] 无 `System.out` / `printStackTrace`（使用 `TEN.LOGGER`）？
+- [ ] 无 `System.out` / `printStackTrace`（使用 `KER.LOGGER`）？
 
 ### 资源
 - [ ] DataGen 是否覆盖了新方块的 blockstate 和模型？
