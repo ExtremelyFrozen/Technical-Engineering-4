@@ -181,8 +181,8 @@ class PipeFilterContractTest {
         @Test
         void plainPipeAllowsEverything() throws Exception {
             var src = readSource(PIPE_SRC);
-            String body = methodBody(src, "private boolean isItemAllowed");
-            assertTrue(body.contains("if (!isFiltered()) {\n            return true;\n        }") ||
+            String body = methodBody(src, "\n    public boolean isItemAllowed");
+            assertTrue(body.contains("if (!isFiltered()) {`n            return true;`n        }") ||
                             body.contains("return true;"),
                     "RED: non-filtered pipe must allow all items");
         }
@@ -190,7 +190,7 @@ class PipeFilterContractTest {
         @Test
         void whitelistAllowsMatchedBlacklistAllowsUnmatched() throws Exception {
             var src = readSource(PIPE_SRC);
-            String body = methodBody(src, "private boolean isItemAllowed");
+            String body = methodBody(src, "\n    public boolean isItemAllowed");
             assertTrue(body.contains("isWhitelist() ? matched : !matched"),
                     "RED: whitelist → matched allows, blacklist → unmatched allows");
             assertTrue(body.contains("ItemStack.isSameItemSameComponents(filter, stack)"),
@@ -200,7 +200,7 @@ class PipeFilterContractTest {
         @Test
         void emptyFilterMarkersAreIgnored() throws Exception {
             var src = readSource(PIPE_SRC);
-            String body = methodBody(src, "private boolean isItemAllowed");
+            String body = methodBody(src, "\n    public boolean isItemAllowed");
             assertTrue(body.contains("!filter.isEmpty()"),
                     "RED: empty marker slots must be skipped in matching");
         }

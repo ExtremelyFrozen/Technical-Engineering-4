@@ -1,12 +1,19 @@
 package com.modularmc.ten.common.block.machine;
 
-import com.modularmc.ten.api.blockentity.CmMachineBlockEntity;
-import com.modularmc.ten.api.capability.CapabilityAdapters;
-import com.modularmc.ten.common.blockentity.CableBlockEntity;
+import com.modularmc.ten.api.transmission.ConnectionType;
+import com.modularmc.ten.api.transmission.ITransmitterProvider;
+import com.modularmc.ten.api.transmission.Transmitter;
 import com.modularmc.ten.common.blockentity.PipeBlockEntity;
+import com.modularmc.ten.common.item.SpannerItem;
+import com.modularmc.ten.utils.ComponentHelper;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -22,6 +29,7 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -169,39 +177,47 @@ public class CableBased extends HorizontalMachineBlock implements SimpleWaterlog
         return shape;
     }
 
+    /**
+     * 由 BE 的传输节点权威连接位驱动外观刷新。
+     * 连接位由 {@link ITransmitterProvider#refreshRenderState()} 写入 BlockState（仅 UPDATE_CLIENTS）。
+     */
     public void updateConnections(Level level, BlockPos pos) {
-        BlockState state = level.getBlockState(pos);
-        for (Direction dir : Direction.values()) {
-            state = state.setValue(CONNECTION.get(dir), getConnectionType(level, pos, dir));
+        if (level.isClientSide()) {
+            return;
         }
-        level.setBlock(pos, state, 3);
+        if (level.getBlockEntity(pos) instanceof ITransmitterProvider provider) {
+            provider.refreshRenderState();
+        }
     }
 
-    protected int getConnectionType(Level level, BlockPos pos, Direction dir) {
-        BlockPos neighbor = pos.relative(dir);
-        BlockEntity be = level.getBlockEntity(pos);
-        BlockEntity neighborBe = level.getBlockEntity(neighbor);
-
-        if (be == null || neighborBe == null) return 0;
-
-        boolean isPipe = be instanceof PipeBlockEntity;
-        boolean isCable = be instanceof CableBlockEntity;
-        if (isPipe && neighborBe instanceof PipeBlockEntity) {
-            return 1;
+    /**
+     * 扳手调边：对设备边在 PULL/NORMAL 间切换（抽入/普通），对管道间边在 NONE/NORMAL 间切换（断开/连接）。
+     * 非扳手交互回落到 BaseMachineBlock 原有流程（过滤管道潜行右键开 GUI 等）。
+     */
+    @Override
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (stack.getItem() instanceof SpannerItem && !player.isShiftKeyDown()) {
+            if (level.getBlockEntity(pos) instanceof ITransmitterProvider provider && !level.isClientSide()) {
+                Direction side = hit.getDirection();
+                Transmitter<?, ?, ?> transmitter = provider.getTransmitter();
+                ConnectionType old = transmitter.getConnectionTypeRaw(side);
+                boolean neighborIsTransmitter = level.getBlockEntity(pos.relative(side)) instanceof ITransmitterProvider;
+                ConnectionType next;
+                if (neighborIsTransmitter) {
+                    next = old == ConnectionType.NONE ? ConnectionType.NORMAL : ConnectionType.NONE;
+                } else {
+                    next = old == ConnectionType.PULL ? ConnectionType.NORMAL : ConnectionType.PULL;
+                }
+                transmitter.setConnectionTypeRaw(side, next);
+                transmitter.onModeChange(side);
+                provider.refreshRenderState();
+                player.sendSystemMessage(Component.translatable(ComponentHelper.getKey(
+                        "connection_mode." + next.getSerializedName())));
+                return InteractionResult.CONSUME;
+            }
+            return InteractionResult.SUCCESS;
         }
-        if (isCable && neighborBe instanceof CableBlockEntity) {
-            return 1;
-        }
-        if (isPipe && CapabilityAdapters.getItems(level, neighbor, dir.getOpposite()) != null) {
-            return 2;
-        }
-        if (isCable && CapabilityAdapters.getEnergy(level, neighbor, dir.getOpposite()) != null) {
-            return 2;
-        }
-        if (neighborBe instanceof CmMachineBlockEntity) {
-            return 2;
-        }
-        return 0;
+        return super.useItemOn(stack, state, level, pos, player, hand, hit);
     }
 
     @Override
@@ -226,7 +242,7 @@ public class CableBased extends HorizontalMachineBlock implements SimpleWaterlog
     public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
         super.onPlace(state, level, pos, oldState, movedByPiston);
         if (!level.isClientSide()) {
-            updateConnections(level, pos);
+            refreshTransmitter(level, pos);
         }
     }
 
@@ -234,7 +250,14 @@ public class CableBased extends HorizontalMachineBlock implements SimpleWaterlog
     public void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock, net.minecraft.world.level.redstone.Orientation orientation, boolean moved) {
         super.neighborChanged(state, level, pos, neighborBlock, orientation, moved);
         if (!level.isClientSide()) {
-            updateConnections(level, pos);
+            refreshTransmitter(level, pos);
+        }
+    }
+
+    private static void refreshTransmitter(Level level, BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof ITransmitterProvider provider) {
+            provider.getTransmitter().refreshConnections();
+            provider.refreshRenderState();
         }
     }
 }

@@ -50,10 +50,10 @@ public class PipeJadeProvider implements IBlockComponentProvider {
             ChatFormatting color = whitelist ? ChatFormatting.GREEN : ChatFormatting.RED;
             tooltip.add(ComponentHelper.translated(ComponentHelper.getKey(modeKey)).withStyle(color));
         }
-        // 2. 传输速率（化繁为简：所有管道统一 64 物品/tick，PipeBlockEntity 权威常量）
+        // 2. 传输速率（1.21.1 网络模型：每 5 tick 搬运 1 件）
         tooltip.add(Component.translatable(ComponentHelper.getKey("pipe.jade.io_rate"), PipeBlockEntity.TRANSFER_RATE)
                 .withStyle(ComponentHelper.GREEN));
-        // 2b. 抽入点面（扳手配置的主动拉取连接端；无则不显示）
+        // 2b. 抽入点面（扳手切到 PULL 的设备连接端；无则不显示）
         List<String> pullSides = new ArrayList<>();
         for (Direction d : Direction.values()) {
             if (pipe.isPullSide(d)) {
@@ -64,11 +64,6 @@ public class PipeJadeProvider implements IBlockComponentProvider {
             tooltip.add(Component.translatable(ComponentHelper.getKey("pipe.jade.pull_side"), String.join(", ", pullSides))
                     .withStyle(ChatFormatting.AQUA));
         }
-        // 3. 管道缓冲状态（逐级传递中间态：管道内当前持有的物品与数量；空则不显示）
-        ItemStack buf = pipe.getBuffer();
-        if (!buf.isEmpty()) {
-            tooltip.add(Component.translatable(ComponentHelper.getKey("pipe.jade.buffer"), buf.getHoverName(), buf.getCount())
-                    .withStyle(ChatFormatting.GRAY));
-        }
+        // 3. 1.21.1 网络无管内缓冲（即时 source→sink），不再显示 Buffer 行
     }
 }

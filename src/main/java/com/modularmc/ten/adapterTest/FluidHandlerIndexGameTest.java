@@ -24,7 +24,6 @@ import java.util.function.IntFunction;
  * operate on the specified tank only, support transaction rollback/commit,
  * and that read methods are not blocked by write permissions.
  */
-@net.neoforged.testframework.annotation.TestHolder(value = "kenergyengineering:fluid_handler_index_test")
 public class FluidHandlerIndexGameTest {
 
     private int passed = 0;

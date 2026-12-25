@@ -43,22 +43,10 @@ public class SpannerItem extends TENBaseItem {
             return dismantled ? InteractionResult.CONSUME : InteractionResult.PASS;
         }
 
-        // ── Right-click (no sneak): pipe connection-end config / rotate ──
-        if (level.getBlockEntity(pos) instanceof PipeBlockEntity pipe) {
-            // 管道连接端配置：被点击的面（管道面向容器的连接端）切换为抽入点（主动拉取）；
-            // 未配置的面为被动 IO（管道不主动拉，仅作推送目标）。
-            Direction side = context.getClickedFace();
-            if (level.isClientSide()) {
-                return InteractionResult.SUCCESS;
-            }
-            boolean pull = pipe.togglePullSide(side);
-            if (context.getPlayer() != null) {
-                context.getPlayer().sendSystemMessage(
-                        Component.translatable(ComponentHelper.getKey(
-                                pull ? "pipe.pull_side.enabled" : "pipe.pull_side.disabled"),
-                                Component.translatable(ComponentHelper.getKey("pipe.pull_side." + side.getName()))));
-            }
-            return InteractionResult.CONSUME;
+        // ── Right-click (no sneak): 传输节点连接模式由 CableBased.useItemOn 处理 ──
+        if (level.getBlockEntity(pos) instanceof com.modularmc.ten.api.transmission.ITransmitterProvider) {
+            // 回落到方块自身的 useItemOn（避免在此重复切换/触发机器旋转），由 CableBased 统一切 PULL/PUSH/NONE
+            return InteractionResult.PASS;
         }
         if (!state.is(TENTags.MACHINES)) {
             return InteractionResult.PASS;

@@ -47,6 +47,11 @@ public class TEN {
         CommonProxy.init(modBus);
 
         modBus.addListener(TEN::registerPayloads);
+
+        // GameTest 服务端（gradle adapterTestServer，TEST=true）启用测试框架收集注解测试
+        if ("true".equals(System.getenv("TEST"))) {
+            com.modularmc.ten.dev.TENDevTestBootstrap.init(modBus, container);
+        }
     }
 
     private static void onCommonSetup(FMLCommonSetupEvent event) {

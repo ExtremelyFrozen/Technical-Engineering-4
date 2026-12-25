@@ -60,10 +60,21 @@ public final class TENLangHandler {
 
     // ── Common ──────────────────────────────────────────────────────
     private static void addCommon() {
-        add("cable.0", "Transfer: 500 FE", "传输能量: 500 FE");
-        add("cable_quartz.0", "Transfer: 5 kFE", "传输能量: 5 kFE");
-        add("cable_azure.0", "Transfer: 50 kFE", "传输能量: 50 kFE");
-        add("cable_star.0", "Transfer: 500 kFE", "传输能量: 500 kFE");
+        add("cable.0", "Transfer: 200 FE/t", "传输速率: 200 FE/t");
+        add("cable.1", "Buffer: 1,000 FE", "能量缓冲: 1,000 FE");
+        add("cable_quartz.0", "Transfer: 1,000 FE/t", "传输速率: 1,000 FE/t");
+        add("cable_quartz.1", "Buffer: 20,000 FE", "能量缓冲: 20,000 FE");
+        add("cable_azure.0", "Transfer: 4,000 FE/t", "传输速率: 4,000 FE/t");
+        add("cable_azure.1", "Buffer: 50,000 FE", "能量缓冲: 50,000 FE");
+        add("cable_star.0", "Transfer: 200,000 FE/t", "传输速率: 200,000 FE/t");
+        add("cable_star.1", "Buffer: Infinite", "能量缓冲: 无限");
+        // 扳手切换连接模式的动作栏反馈（设备边：输出/输入；管道间边：连接/断开）
+        add("connection_mode.none", "Disconnected", "断开");
+        add("connection_mode.normal", "Connected", "连接");
+        add("connection_mode.push", "Output only", "仅输出");
+        add("connection_mode.pull", "Output (pull)", "输出（主动抽取）");
+        add("connection_mode.device_normal", "Input", "输入");
+        add("connection_mode.pipe_normal", "Connected", "连接");
         add("not_consumed", "Not consumed", "不消耗");
         add("shift", "Press [SHIFT] to see more", "按住 [SHIFT] 查看更多信息");
         add("info.too_much_upgrades", "This machine has too many upgrades!", "这台机器的升级组件太多了！");
@@ -94,7 +105,8 @@ public final class TENLangHandler {
     private static void addPipeJade() {
         // Jade 集成：管道状态 tooltip（PipeJadeProvider）——过滤模式复用 pipe.filter.*；
         // 统一传输速率 64/tick + 管道缓冲状态
-        add("pipe.jade.io_rate", "IO Rate: %s items/tick", "IO 速率: %s 物品/tick");
+        // 1.21.1 网络模型：每 5 tick 搬运 1 件（无管内缓冲）
+        add("pipe.jade.io_rate", "Transfer: %s item / 5 ticks", "传输速率: %s 物品/5 tick");
         add("pipe.jade.buffer", "Buffer: %s x%s", "缓冲: %s x%s");
         add("pipe.jade.pull_side", "Pull: %s", "抽入: %s");
         // 扳手配置管道连接端为抽入点（管道主动拉取）的反馈消息

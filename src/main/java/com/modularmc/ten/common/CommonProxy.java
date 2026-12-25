@@ -73,6 +73,10 @@ public class CommonProxy {
                 // Item capability — IItemHandler → ResourceHandler<ItemResource> adapter
                 event.registerBlock(Capabilities.Item.BLOCK, (level, pos, state, blockEntity, ctx) -> {
                     Direction side = ctx instanceof Direction d ? d : null;
+                    if (blockEntity instanceof com.modularmc.ten.common.blockentity.PipeBlockEntity pipe) {
+                        // 管道：外部插入经 ItemNetwork 路由到可达受端（抽出恒空）
+                        return new ItemHandlerResourceAdapter(pipe.getTransportHandler(side));
+                    }
                     if (blockEntity instanceof com.modularmc.ten.api.blockentity.CmMachineBlockEntity machine) {
                         var itemHandler = machine.getItemHandler(side);
                         return itemHandler != null ? new ItemHandlerResourceAdapter(itemHandler) : null;

@@ -152,13 +152,14 @@ class PipeJadeContractTest {
         }
 
         @Test
-        void readsBufferState() throws Exception {
+        void bufferLineRemovedForNetworkModel() throws Exception {
             var src = readClientSource(PROVIDER_SRC);
             String body = methodBody(src, "public void appendTooltip");
-            assertTrue(body.contains("pipe.getBuffer()"),
-                    "RED: provider must read pipe buffer via getBuffer()");
-            assertTrue(body.contains("pipe.jade.buffer"),
-                    "RED: buffer line must use pipe.jade.buffer lang key");
+            // 1.21.1 网络模型无管内缓冲：provider 不再读取 getBuffer/pipe.jade.buffer
+            assertFalse(body.contains("pipe.getBuffer()"),
+                    "network model has no in-pipe buffer; provider must not read getBuffer()");
+            assertFalse(body.contains("pipe.jade.buffer"),
+                    "buffer line must be removed from Jade tooltip");
         }
     }
 
@@ -178,8 +179,8 @@ class PipeJadeContractTest {
                     "RED: isWhitelist() must be public");
             assertTrue(src.contains("public boolean isBlacklist()"),
                     "RED: isBlacklist() must be public");
-            assertTrue(src.contains("public static final int TRANSFER_RATE = 64"),
-                    "RED: TRANSFER_RATE constant must be public (unified 64/tick)");
+            assertTrue(src.contains("public static final int TRANSFER_RATE = 1"),
+                    "TRANSFER_RATE constant must be public (network model: 1 item / 5 ticks)");
             assertTrue(src.contains("public boolean isPullSide"),
                     "RED: isPullSide must be public (cross-package provider access)");
         }
@@ -254,8 +255,8 @@ class PipeJadeContractTest {
                     "RED: en_us.json must contain pipe.jade.buffer");
             assertTrue(zh.contains("\"kenergyengineering.pipe.jade.buffer\""),
                     "RED: zh_cn.json must contain pipe.jade.buffer");
-            assertTrue(zh.contains("\"kenergyengineering.pipe.jade.io_rate\": \"IO 速率: %s 物品/tick\""),
-                    "RED: zh_cn.json must contain Chinese IO rate message");
+            assertTrue(zh.contains("\"kenergyengineering.pipe.jade.io_rate\": \"传输速率: %s 物品/5 tick\""),
+                    "zh_cn.json must contain Chinese IO rate message for network model");
         }
     }
 }

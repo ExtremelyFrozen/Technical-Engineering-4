@@ -138,78 +138,74 @@ class P3NetworkContractTest {
 
         @Test
         void cableUsesBfsNetworkTraversal() throws Exception {
-            var src = readMainSource(NETWORKS_SRC);
-            // collectConnected must use BFS (queue-based)
+            // 1.21.1 传输网络：TransmitterNetworkRegistry 组网使用 BFS + visited 去重
+            var src = readMainSource("com/modularmc/ten/api/transmission/TransmitterNetworkRegistry.java");
             assertTrue(src.contains("ArrayDeque<BlockPos>"),
-                    "P3-T3: TransferNetworks.collectConnected must use BFS queue");
-            assertTrue(src.contains("visited.add(current)") || src.contains("visited.add(next)"),
+                    "P3-T3: TransmitterNetworkRegistry must use BFS queue");
+            assertTrue(src.contains("visited.add(pos)"),
                     "P3-T3: BFS must use visited set to prevent cycles");
         }
 
         @Test
-        void cableRedistributeChecksCanExtractForSources() throws Exception {
-            var src = readMainSource(CABLE_SRC);
-            // Sources are filtered by canExtract(), which delegates through
-            // canExternalExtract() for CmMachineBlockEntity
-            assertTrue(src.contains("cap.canExtract()"),
-                    "P3-T3: Cable must filter sources by cap.canExtract()");
+        void cableChecksCanExtractForSources() throws Exception {
+            var src = readMainSource("com/modularmc/ten/api/transmission/energy/EnergyNetwork.java");
+            // 源边仅 PULL 模式，且按 canExtract() 过滤
+            assertTrue(src.contains("src.canExtract()"),
+                    "P3-T3: EnergyNetwork must filter sources by canExtract()");
+            assertTrue(src.contains("getConnectionTypeRaw(d) != ConnectionType.PULL"),
+                    "P3-T3: EnergyNetwork only pulls from explicit PULL faces");
         }
 
         @Test
-        void cableRedistributeChecksCanReceiveForSinks() throws Exception {
-            var src = readMainSource(CABLE_SRC);
+        void cableChecksCanReceiveForSinks() throws Exception {
+            var src = readMainSource("com/modularmc/ten/api/transmission/energy/EnergyNetwork.java");
             assertTrue(src.contains("cap.canReceive()"),
-                    "P3-T3: Cable must filter sinks by cap.canReceive()");
+                    "P3-T3: EnergyNetwork must filter sinks by canReceive()");
         }
 
         @Test
-        void cableRateLimitedByTransferFor() throws Exception {
+        void cableRateLimitedByNetworkThroughput() throws Exception {
+            var src = readMainSource("com/modularmc/ten/api/transmission/energy/EnergyNetwork.java");
+            assertTrue(src.contains("netThroughput()"),
+                    "P3-T3: EnergyNetwork must limit transfer by network throughput (min of members)");
+            var storageSrc = readMainSource("com/modularmc/ten/api/transmission/energy/TransmitterEnergyStorage.java");
+            assertTrue(storageSrc.contains("transmitter.getThroughput()"),
+                    "P3-T3: face storage must cap receive/extract by node throughput");
+        }
+
+        @Test
+        void cableBufferHeldByNetwork() throws Exception {
+            var src = readMainSource("com/modularmc/ten/api/transmission/energy/EnergyNetwork.java");
+            assertTrue(src.contains("buffer -= totalSent"),
+                    "P3-T3: EnergyNetwork buffer must be held by network and drained to sinks");
+            var transmitterSrc = readMainSource("com/modularmc/ten/api/transmission/energy/EnergyTransmitter.java");
+            assertTrue(transmitterSrc.contains("public long getNetworkEnergy()"),
+                    "P3-T3: EnergyTransmitter must expose network-level buffer");
+        }
+
+        @Test
+        void cableJoinsTransmitterNetworkRegistry() throws Exception {
             var src = readMainSource(CABLE_SRC);
-            // redistribute uses transferFor(state) to limit rate
-            assertTrue(src.contains("transferFor(getBlockState())"),
-                    "P3-T3: Cable must use transferFor() to limit redistribution rate");
+            assertTrue(src.contains("TransmitterNetworkRegistry.join(transmitter)"),
+                    "P3-T3: CableBlockEntity must join TransmitterNetworkRegistry");
+            assertTrue(src.contains("implements ITransmitterProvider"),
+                    "P3-T3: CableBlockEntity must implement ITransmitterProvider");
         }
 
         @Test
-        void cableBufferDrainsToSinks() throws Exception {
-            var src = readMainSource(CABLE_SRC);
-            assertTrue(src.contains("drainNetwork"),
-                    "P3-T3: Cable must drain buffer to sinks via drainNetwork");
+        void cableTransferRatesMatch1211Tiers() throws Exception {
+            var src = readMainSource("com/modularmc/ten/common/block/machine/CableTier.java");
+            assertTrue(src.contains("new Tier(1_000, 200)"), "cable: 1,000 buffer / 200 FE/t");
+            assertTrue(src.contains("new Tier(20_000, 1_000)"), "cable_quartz: 20,000 buffer / 1,000 FE/t");
+            assertTrue(src.contains("new Tier(50_000, 4_000)"), "cable_azure: 50,000 buffer / 4,000 FE/t");
+            assertTrue(src.contains("new Tier(Integer.MAX_VALUE, 200_000)"), "cable_star: MAX buffer / 200,000 FE/t");
         }
 
         @Test
-        void cableIsNetworkRootForRedistribution() throws Exception {
-            var src = readMainSource(CABLE_SRC);
-            assertTrue(src.contains("isNetworkRoot()"),
-                    "P3-T3: Cable must check isNetworkRoot() before redistributing");
-        }
-
-        @Test
-        void cableTransferRatesPositive() throws Exception {
-            var src = readMainSource(
-                    "com/modularmc/ten/common/blockentity/CableBlockEntity.java");
-            // transferFor() must return positive rates for all cable types
-            int methodIdx = src.indexOf("private static int transferFor");
-            assertTrue(methodIdx >= 0, "transferFor method must exist");
-            String methodBody = src.substring(methodIdx, methodIdx + 500);
-            // Each cable type must return a positive rate
-            assertTrue(methodBody.contains("return 500_000"),
-                    "cable_star must return 500_000");
-            assertTrue(methodBody.contains("return 50_000"),
-                    "cable_azure must return 50_000");
-            assertTrue(methodBody.contains("return 5_000"),
-                    "cable_quartz must return 5_000");
-            assertTrue(methodBody.contains("return 500;"),
-                    "default cable must return 500");
-        }
-
-        @Test
-        void cableSkipsSelfInSinkDistribution() throws Exception {
-            var src = readMainSource(CABLE_SRC);
-            // When distributing to sinks, skip the source position itself.
-            // This check is in redistribute() which builds activeSinks list.
-            assertTrue(src.contains("!sinkEntry.getKey().equals(sourcePos)"),
-                    "P3-T3: Cable must skip source position when building sink list");
+        void networkSkipsOwnMembersAsAcceptors() throws Exception {
+            var src = readMainSource("com/modularmc/ten/api/transmission/energy/EnergyNetwork.java");
+            assertTrue(src.contains("positionedTransmitters.containsKey(target)"),
+                    "P3-T3: network must skip member positions when collecting acceptors");
         }
 
         @Test
@@ -303,23 +299,31 @@ class P3NetworkContractTest {
         }
 
         @Test
-        void hopTransferRetainedForPipe() throws Exception {
-            // 管道逐级传递：每根管道 tick 独立执行 pushBuffer/pullFromContainers（无网络 root 撮合）
+        void pipeTransferGoesThroughItemNetwork() throws Exception {
+            // 1.21.1 网络模型：管道接入 ItemNetwork，由网络统一执行 source→sink 搬运
             var pipeSrc = readMainSource("com/modularmc/ten/common/blockentity/PipeBlockEntity.java");
-            assertTrue(pipeSrc.contains("pushBuffer()") && pipeSrc.contains("pullFromContainers()"),
-                    "P3-T4: Pipe tick must call pushBuffer/pullFromContainers for hop-by-hop transfer");
-            assertTrue(pipeSrc.contains("TransferNetworks.insertItem"),
-                    "P3-T4: Pipe must use TransferNetworks.insertItem for insert execution");
+            assertTrue(pipeSrc.contains("new ItemTransmitter(this)"),
+                    "P3-T4: Pipe must own an ItemTransmitter node");
+            assertTrue(pipeSrc.contains("TransmitterNetworkRegistry.join(transmitter)"),
+                    "P3-T4: Pipe must join TransmitterNetworkRegistry");
+            var itemNetSrc = readMainSource("com/modularmc/ten/api/transmission/item/ItemNetwork.java");
+            assertTrue(itemNetSrc.contains("TransferUtil.moveItems(source, sink, 1"),
+                    "P3-T4: ItemNetwork must move 1 item via TransferUtil");
+            assertTrue(itemNetSrc.contains("ConnectionType.PULL"),
+                    "P3-T4: source edge must require explicit PULL mode");
         }
 
         @Test
-        void transferRateGuardsHop() throws Exception {
-            // 逐级传递限量守卫：每 tick 传输量 ≤ TRANSFER_RATE（64），缓冲容量 ≤ BUFFER_CAPACITY
+        void transferRateGuardsNetworkPhase() throws Exception {
+            // 全网 5 tick 全局相位 + 每次 1 件；无管内缓冲容量概念
             var pipeSrc = readMainSource("com/modularmc/ten/common/blockentity/PipeBlockEntity.java");
-            assertTrue(pipeSrc.contains("TRANSFER_RATE"),
-                    "P3-T4: pipe must cap per-tick transfer by TRANSFER_RATE (64)");
-            assertTrue(pipeSrc.contains("BUFFER_CAPACITY - buffer.getCount()"),
-                    "P3-T4: pipe pull must respect buffer capacity remaining space");
+            assertTrue(pipeSrc.contains("NETWORK_TICK_INTERVAL = 5"),
+                    "P3-T4: pipe network tick interval must be 5");
+            assertTrue(!pipeSrc.contains("BUFFER_CAPACITY - buffer.getCount()"),
+                    "P3-T4: hop buffer capacity guard must be removed");
+            var itemNetSrc = readMainSource("com/modularmc/ten/api/transmission/item/ItemNetwork.java");
+            assertTrue(itemNetSrc.contains("level.getGameTime() % 5 != 0"),
+                    "P3-T4: ItemNetwork must run on global 5-tick phase");
         }
 
         @Test
@@ -540,13 +544,15 @@ class P3NetworkContractTest {
         }
 
         @Test
-        void cableGetEnergyReturnsRawStorage() throws Exception {
+        void cableGetEnergyReturnsFaceGatedAdapter() throws Exception {
             var cableSrc = readMainSource(
                     "com/modularmc/ten/common/blockentity/CableBlockEntity.java");
-            // Cable.getEnergy(side) should return the raw storage, not a wrapped version
-            // This is because cables are buffers and should always be accessible
-            assertTrue(cableSrc.contains("return storage"),
-                    "P3-T6: Cable.getEnergy must return raw storage");
+            // 1.21.1 传输网络：按面返回 TransmitterEnergyStorage（PULL/PUSH 模式门控 + 吞吐限流）
+            assertTrue(cableSrc.contains("new TransmitterEnergyStorage(transmitter, side)"),
+                    "P3-T6: Cable.getEnergy must return TransmitterEnergyStorage(transmitter, side)");
+            var storageSrc = readMainSource("com/modularmc/ten/api/transmission/energy/TransmitterEnergyStorage.java");
+            assertTrue(storageSrc.contains("isPullOrNormal()") && storageSrc.contains("isPushOrNormal()"),
+                    "P3-T6: face storage must gate receive/extract by edge connection mode");
         }
 
         @Test

@@ -2,13 +2,23 @@ package com.modularmc.ten.common.blockentity;
 
 import com.modularmc.ten.TENConstants;
 import com.modularmc.ten.api.blockentity.CmBlockEntity;
-import com.modularmc.ten.api.capability.MachineEnergyStorage;
+import com.modularmc.ten.api.transmission.ConnectionType;
+import com.modularmc.ten.api.transmission.ITransmitterProvider;
+import com.modularmc.ten.api.transmission.TransmitterNetworkRegistry;
+import com.modularmc.ten.api.transmission.energy.EnergyNetwork;
+import com.modularmc.ten.api.transmission.energy.EnergyTransmitter;
+import com.modularmc.ten.api.transmission.energy.TransmitterEnergyStorage;
+import com.modularmc.ten.common.block.machine.BaseMachineBlock;
+import com.modularmc.ten.common.block.machine.CableBased;
+import com.modularmc.ten.common.block.machine.CableTier;
 import com.modularmc.ten.common.gui.TENMachineBlockUIFactory;
 import com.modularmc.ten.utils.SafeOperationHelper;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
@@ -19,26 +29,32 @@ import com.lowdragmc.lowdraglib2.gui.factory.BlockUIMenuType;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
+import com.mojang.serialization.Codec;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+/**
+ * 能量线缆方块实体：接入 1.21.1 传输网络模型。
+ * <p>
+ * 能量归属网络级缓冲（容量=成员容量之和、吞吐=成员最小值），本地 buffer 仅 orphan 兜底；
+ * 连接模式由 {@link EnergyTransmitter} 权威管理（NORMAL/PULL/PUSH），
+ * 外观连接位在服务端由 {@link #refreshRenderState()} 写入 BlockState 六向 CONNECTION 属性。
+ */
+public class CableBlockEntity extends CmBlockEntity implements ITransmitterProvider {
 
-public class CableBlockEntity extends CmBlockEntity {
+    private static final String TRANSMITTER_KEY = "transmitter";
 
-    public MachineEnergyStorage storage;
+    public final EnergyTransmitter transmitter;
+    private boolean chunkUnloading;
 
     public CableBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
-        this.storage = new MachineEnergyStorage(capacityFor(state), transferFor(state), transferFor(state));
-        this.storage.setChangeListener(this::markDirty);
+        CableTier.Tier tier = CableTier.of(state.getBlock());
+        this.transmitter = new EnergyTransmitter(this, tier.capacity(), tier.throughput());
     }
 
+    /** 对外能量能力：按面门控的 TransmitterEnergyStorage（收发分别受 PULL/PUSH 模式与吞吐限流）。 */
     public IEnergyStorage getEnergy(Direction side) {
-        return storage;
+        return new TransmitterEnergyStorage(transmitter, side);
     }
 
     public boolean hasUi() {
@@ -46,153 +62,123 @@ public class CableBlockEntity extends CmBlockEntity {
     }
 
     @Override
+    public EnergyTransmitter getTransmitter() {
+        return transmitter;
+    }
+
+    @Override
+    public boolean isInvalid() {
+        return isRemoved();
+    }
+
+    @Override
+    public void notifyChanges() {
+        markDirty();
+        refreshRenderState();
+    }
+
+    @Override
+    protected void onPlaced() {
+        if (level != null && !level.isClientSide()) {
+            transmitter.refreshConnections();
+            TransmitterNetworkRegistry.join(transmitter);
+        }
+    }
+
+    @Override
     protected void tick() {
-        if (level == null || level.isClientSide() || getAliveTime() % 5 != 0) {
+        if (level == null || level.isClientSide()) {
             return;
         }
-        if (!isNetworkRoot()) {
+        EnergyNetwork net = transmitter.getNetwork();
+        boolean active = net != null && net.getLastMoved() > 0;
+        setActive(active);
+    }
+
+    @Override
+    public void refreshRenderState() {
+        if (level == null || level.isClientSide()) {
             return;
         }
-        int moved = redistribute();
-        setActive(moved > 0);
+        BlockState current = getBlockState();
+        BlockState next = current;
+        for (Direction d : Direction.values()) {
+            int conn = 0;
+            if ((transmitter.getTransmitterConnections() & (1 << d.ordinal())) != 0) {
+                conn = 1;
+            } else if ((transmitter.getAcceptorConnections() & (1 << d.ordinal())) != 0) {
+                conn = 2;
+            }
+            next = next.setValue(CableBased.CONNECTION.get(d), conn);
+        }
+        EnergyNetwork net = transmitter.getNetwork();
+        boolean active = net != null && net.getLastMoved() > 0;
+        if (next.hasProperty(BaseMachineBlock.ACTIVE)) {
+            next = next.setValue(BaseMachineBlock.ACTIVE, active);
+        }
+        if (next != current) {
+            // 仅同步客户端，避免 setBlock(3) 触发邻居更新→再次刷新连接的递归
+            level.setBlock(worldPosition, next, Block.UPDATE_CLIENTS);
+        }
     }
 
-    private boolean isNetworkRoot() {
-        Set<BlockPos> network = TransferNetworks.collectConnected(level, worldPosition,
-                (lvl, pos) -> lvl.getBlockEntity(pos) instanceof CableBlockEntity);
-        return TransferNetworks.isRoot(network, worldPosition);
+    private void setActive(boolean active) {
+        if (level == null) {
+            return;
+        }
+        BlockState state = getBlockState();
+        if (state.hasProperty(BaseMachineBlock.ACTIVE) && state.getValue(BaseMachineBlock.ACTIVE) != active) {
+            level.setBlock(worldPosition, state.setValue(BaseMachineBlock.ACTIVE, active), Block.UPDATE_CLIENTS);
+        }
     }
 
-    private int redistribute() {
-        Set<BlockPos> network = TransferNetworks.collectConnected(level, worldPosition,
-                (lvl, pos) -> lvl.getBlockEntity(pos) instanceof CableBlockEntity);
-        if (network.isEmpty()) return 0;
-
-        int rate = transferFor(getBlockState());
-        int moved = 0;
-
-        // Phase 1: Collect all sources and sinks with their positions
-        Map<BlockPos, IEnergyStorage> sources = new HashMap<>();
-        Map<BlockPos, IEnergyStorage> sinks = new HashMap<>();
-
-        for (BlockPos cablePos : network) {
-            for (Direction dir : Direction.values()) {
-                BlockPos neighbor = cablePos.relative(dir);
-                if (level.getBlockEntity(neighbor) instanceof CableBlockEntity) continue;
-                IEnergyStorage cap = TransferNetworks.getEnergy(level, neighbor, dir.getOpposite());
-                if (cap == null) continue;
-                if (cap.canExtract()) sources.put(neighbor, cap);
-                if (cap.canReceive()) sinks.put(neighbor, cap);
-            }
-        }
-
-        // Collect cable buffer storages
-        List<IEnergyStorage> cableBuffers = new ArrayList<>();
-        for (BlockPos pos : network) {
-            if (level.getBlockEntity(pos) instanceof CableBlockEntity cable) {
-                cableBuffers.add(cable.storage);
-            }
-        }
-
-        // Phase 2: Atomically distribute from each source to sinks+buffers
-        // Uses simulate-then-execute via CableEnergyDistribution to prevent
-        // TOCTOU energy loss: energy is only extracted from source AFTER
-        // verifying sinks and buffers can accept it.
-        for (var sourceEntry : sources.entrySet()) {
-            IEnergyStorage source = sourceEntry.getValue();
-            BlockPos sourcePos = sourceEntry.getKey();
-
-            // Build sink list for this source (skip self-position)
-            List<IEnergyStorage> activeSinks = new ArrayList<>();
-            for (var sinkEntry : sinks.entrySet()) {
-                if (!sinkEntry.getKey().equals(sourcePos)) {
-                    activeSinks.add(sinkEntry.getValue());
-                }
-            }
-
-            moved += CableEnergyDistribution.distributeFromSource(
-                    source, activeSinks, cableBuffers, rate);
-        }
-
-        // Phase 3: Cable buffer -> sinks (energy left in buffer from previous cycles)
-        // Uses per-sink simulate→execute to ensure atomic drain
-        for (var sinkEntry : sinks.entrySet()) {
-            int bufferAvailable = drainNetwork(network, rate, true);
-            if (bufferAvailable <= 0) continue;
-            int accepted = sinkEntry.getValue().receiveEnergy(bufferAvailable, true);
-            if (accepted <= 0) continue;
-            int toMove = Math.min(bufferAvailable, accepted);
-            if (toMove <= 0) continue;
-            int actualDrained = drainNetwork(network, toMove, false);
-            if (actualDrained > 0) {
-                // We pre-simulated the sink accept, so execute should succeed
-                int received = sinkEntry.getValue().receiveEnergy(actualDrained, false);
-                moved += received;
-            }
-        }
-
-        return moved;
+    @Override
+    public void onChunkUnloaded() {
+        super.onChunkUnloaded();
+        chunkUnloading = true;
     }
 
-    private int drainNetwork(Set<BlockPos> network, int amount, boolean simulate) {
-        int remaining = amount;
-        for (BlockPos pos : network) {
-            if (!(level.getBlockEntity(pos) instanceof CableBlockEntity cable)) {
-                continue;
-            }
-            int extracted = cable.storage.extractEnergy(remaining, simulate);
-            remaining -= extracted;
-            if (remaining <= 0) {
-                break;
-            }
+    @Override
+    public void setRemoved() {
+        if (level != null && !level.isClientSide() && !chunkUnloading) {
+            transmitter.setNetwork(null, false);
+            TransmitterNetworkRegistry.remove(transmitter);
         }
-        return amount - remaining;
+        super.setRemoved();
+    }
+
+    @Override
+    public void clearRemoved() {
+        super.clearRemoved();
+        chunkUnloading = false;
+        if (level != null && !level.isClientSide()) {
+            // 区块重新加载/方块恢复：重新入网（延迟到 level tick 处理）
+            TransmitterNetworkRegistry.join(transmitter);
+        }
+    }
+
+    @Override
+    protected void readTileData(ValueInput input) {
+        input.read(TRANSMITTER_KEY, CompoundTag.CODEC).ifPresent(transmitter::read);
+        transmitter.setBuffer(input.read("energy", Codec.LONG).orElse(0L));
+    }
+
+    @Override
+    protected void writeTileData(ValueOutput output) {
+        output.store(TRANSMITTER_KEY, CompoundTag.CODEC, transmitter.write(new CompoundTag()));
+        output.store("energy", Codec.LONG, transmitter.getBuffer());
     }
 
     public ModularUI createUI(BlockUIMenuType.BlockUIHolder holder) {
         UIElement root = TENMachineBlockUIFactory.createRoot(TENConstants.GUI_HANDLER);
         root.addChild(label(8, 8, "Energy Cable"));
-        root.addChild(label(8, 20, "Stored: " + storage.getEnergyStored() + " FE"));
-        root.addChild(label(8, 32, "Rate: " + transferFor(getBlockState()) + " FE/t"));
+        EnergyNetwork net = transmitter.getNetwork();
+        long stored = net != null ? net.getBuffer() : transmitter.getBuffer();
+        long cap = net != null ? net.getCapacity() : transmitter.getCapacity();
+        long rate = net != null ? net.netThroughput() : transmitter.getThroughput();
+        root.addChild(label(8, 20, "Stored: " + stored + " / " + cap + " FE"));
+        root.addChild(label(8, 32, "Rate: " + rate + " FE/t"));
         return TENMachineBlockUIFactory.buildModularUI(root, holder.player);
-    }
-
-    @Override
-    protected void readTileData(ValueInput input) {
-        storage.setEnergy(input.getIntOr("energy", 0));
-    }
-
-    @Override
-    protected void writeTileData(ValueOutput output) {
-        output.putInt("energy", storage.getEnergyStored());
-    }
-
-    private static int capacityFor(BlockState state) {
-        String name = SafeOperationHelper.regNameOf(state.getBlock());
-        if ("cable_star".equals(name)) {
-            return Integer.MAX_VALUE;
-        }
-        if ("cable_azure".equals(name)) {
-            return 50_000;
-        }
-        if ("cable_quartz".equals(name)) {
-            return 20_000;
-        }
-        return 1_000;
-    }
-
-    private static int transferFor(BlockState state) {
-        String name = SafeOperationHelper.regNameOf(state.getBlock());
-        if ("cable_star".equals(name)) {
-            return 500_000;
-        }
-        if ("cable_azure".equals(name)) {
-            return 50_000;
-        }
-        if ("cable_quartz".equals(name)) {
-            return 5_000;
-        }
-        return 500;
     }
 
     private static Label label(int x, int y, String text) {
@@ -204,15 +190,5 @@ public class CableBlockEntity extends CmBlockEntity {
             layout.top(y);
         });
         return label;
-    }
-
-    private void setActive(boolean active) {
-        if (level == null) {
-            return;
-        }
-        BlockState state = getBlockState();
-        if (state.hasProperty(com.modularmc.ten.common.block.machine.BaseMachineBlock.ACTIVE) && state.getValue(com.modularmc.ten.common.block.machine.BaseMachineBlock.ACTIVE) != active) {
-            level.setBlock(worldPosition, state.setValue(com.modularmc.ten.common.block.machine.BaseMachineBlock.ACTIVE, active), 3);
-        }
     }
 }
