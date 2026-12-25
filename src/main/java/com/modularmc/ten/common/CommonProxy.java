@@ -39,6 +39,8 @@ public class CommonProxy {
         // Recipe serializer/type DeferredRegisters (kept in TENRecipeTypes)
         TENRecipeTypes.SERIALIZERS.register(modBus);
         TENRecipeTypes.TYPES.register(modBus);
+        // 自定义配方条件（compat_enabled / provider_priority），compat 配方在加载期按条件过滤
+        TENRecipeConditions.CONDITIONS.register(modBus);
         modBus.register(CommonProxy.class);
 
         // Register NeoForge game bus listener for recipe sync (OnDatapackSyncEvent).

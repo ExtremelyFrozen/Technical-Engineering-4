@@ -1,8 +1,14 @@
 package com.modularmc.ten.config;
 
+import com.modularmc.ten.TEN;
+
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * NeoForge ModConfigSpec definitions for TEN (Kenergy Engineering).
@@ -21,6 +27,8 @@ public final class TENConfig {
     public static final MachineConfig MACHINE;
     public static final EnergyUnitConfig ENERGY_UNIT;
     public static final FarmConfig FARM;
+    /** 邻居兼容层开关（compat 配方加载期过滤、材料归属优先级）。 */
+    public static final CompatConfig COMPAT;
 
     // ── CLIENT spec (te4-client.toml) ─────────────────────────────────
 
@@ -32,6 +40,7 @@ public final class TENConfig {
         MACHINE = new MachineConfig(commonBuilder);
         ENERGY_UNIT = new EnergyUnitConfig(commonBuilder);
         FARM = new FarmConfig(commonBuilder);
+        COMPAT = new CompatConfig(commonBuilder);
         COMMON_SPEC = commonBuilder.build();
 
         var clientBuilder = new ModConfigSpec.Builder();
@@ -304,6 +313,99 @@ public final class TENConfig {
 
         public boolean showCableHUD() {
             return showCableHUD.get();
+        }
+    }
+
+    /**
+     * 邻居兼容层开关（1.21.1 {@code KERConfig.CompatConfig} 移植）。
+     * 按来源模组关闭：列出的来源其 compat 配方在加载期整体消失，JEI 也不会显示。
+     * <p>
+     * {@code providerPriority} 是同一材料被多个模组提供时的归属顺序，由
+     * {@code kenergyengineering:provider_priority} 条件在加载期求值。
+     */
+    public static final class CompatConfig {
+
+        /**
+         * 可关闭的兼容来源，与 {@code TENCompatGen} 的表行一一对应。
+         * 不在表内的 id 会被 validator 拒绝，{@code TENCompatGen} 生成表行时也拿它做断言。
+         */
+        public static final List<String> KNOWN_SOURCES = List.of(
+                "enderio", "enderio_evolution", "mekanism", "immersiveengineering",
+                "alltheores", "allthemodium", "neoecoae", "ae2", "ae2cs",
+                "extendedae", "extendedae_plus", "data_energistics", "industrialforegoing");
+
+        /** 材料归属的默认顺序：本模组优先，其后是自带矿石资产的 ECO，再按「内容更贴近我们 / 更通用」排，原版垫底。 */
+        private static final List<String> DEFAULT_PROVIDER_PRIORITY = List.of(
+                "kenergyengineering", "neoecoae", "enderio_evolution", "enderio", "mekanism",
+                "immersiveengineering", "alltheores", "allthemodium", "minecraft");
+
+        public final ModConfigSpec.ConfigValue<List<? extends String>> disabledSources;
+        public final ModConfigSpec.ConfigValue<List<? extends String>> providerPriority;
+
+        CompatConfig(ModConfigSpec.Builder builder) {
+            builder.push("compat").comment("Neighbour-mod compat recipe toggles")
+                    .translation(key("compat"));
+            disabledSources = builder
+                    .comment("Compat sources to switch off. Empty = all on.",
+                            "Valid values: " + String.join(", ", KNOWN_SOURCES) + ".",
+                            "A switched-off source loses its compat recipes and stops owning shared",
+                            "materials, so the ore chain falls through to the next provider.")
+                    .translation(key("compat.disabledSources"))
+                    // defineListAllowEmpty 必须提供 newElementSupplier，配置界面才能新增条目。
+                    .defineListAllowEmpty("disabledSources", List.of(), () -> "",
+                            s -> s instanceof String str && KNOWN_SOURCES.contains(str));
+            providerPriority = builder
+                    .comment("Which mod owns an item when several mods ship the same material,",
+                            "best first. Only consulted where the data ships one variant per provider,",
+                            "i.e. the pulverizer ore chain. Candidates missing from this list keep",
+                            "their order from the data and lose to anything listed.")
+                    .translation(key("compat.providerPriority"))
+                    .defineList("providerPriority", DEFAULT_PROVIDER_PRIORITY, () -> "", s -> s instanceof String);
+            builder.pop();
+        }
+
+        /**
+         * 该来源的兼容配方是否启用。表行的 source 可能是 {@code "a,b"} 形式，
+         * 任一来源被关闭就整条消失。
+         */
+        public boolean enabled(String source) {
+            var disabled = read(disabledSources, () -> List.<String>of());
+            for (String s : source.split(",")) {
+                if (disabled.contains(s)) return false;
+            }
+            return true;
+        }
+
+        /**
+         * 从 candidates 里按 {@code providerPriority} 挑第一个已加载的模组，决定这一份内容归属谁。
+         * 不在列表里的候选排在末尾并保持数据里的顺序；一个都没加载时返回 {@code null}。
+         */
+        public String firstProvider(List<String> candidates) {
+            var order = read(providerPriority, () -> DEFAULT_PROVIDER_PRIORITY);
+            List<String> sorted = new ArrayList<>(candidates);
+            sorted.sort(Comparator.comparingInt(mod -> providerRank(order, mod)));
+            for (var mod : sorted) {
+                // 关掉的来源不贡献 compat 配方，也不参与共享材料归属，两个开关语义一致
+                if (enabled(mod) && ModList.get().isLoaded(mod)) return mod;
+            }
+            return null;
+        }
+
+        private static int providerRank(List<? extends String> order, String mod) {
+            int index = order.indexOf(mod);
+            return index < 0 ? Integer.MAX_VALUE : index;
+        }
+
+        /**
+         * 配方条件在数据包加载期求值，早于配置求值的场景不能让 {@code get()} 抛
+         * "Cannot get config value before config is loaded" 把整批配方带走，因此未加载时退到默认值。
+         */
+        private static <T> T read(ModConfigSpec.ConfigValue<T> value, Supplier<T> fallback) {
+            return COMMON_SPEC.isLoaded() ? value.get() : fallback.get();
+        }
+
+        private static String key(String path) {
+            return TEN.MOD_ID + ".configuration." + path;
         }
     }
 }

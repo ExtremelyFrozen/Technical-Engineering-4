@@ -10,8 +10,11 @@ import com.modularmc.ten.data.lang.TENLangHandler;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.data.DatapackBuiltinEntriesProvider;
 import net.neoforged.neoforge.common.data.LanguageProvider;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
+
+import java.util.Set;
 
 /**
  * Data generator entry point for all auto-generated assets and data.
@@ -96,6 +99,13 @@ public class DataGenerators {
         generator.addProvider(true, new TENVanillaPackGen(output));
         // Engine fuel recipes — datapack source of truth for extractor/metalizer/biomass fuels
         generator.addProvider(true, new TENFuelGen(output));
+        // Neighbour mod compat recipes (EnderIO / AE2 / etc.), condition-gated at load time
+        generator.addProvider(true, new TENCompatGen(output));
+        // Material aggregate tags (c:mats/<material>) used by induction furnace compat recipes
+        generator.addProvider(true, new TENMaterialTagGen(output));
+        // Overworld tin & nickel ore generation (configured/placed feature + biome modifier)
+        generator.addProvider(true, new DatapackBuiltinEntriesProvider(
+                output, event.getLookupProvider(), TENWorldGenGen.BUILDER, Set.of(TEN.MOD_ID)));
 
         // Model/blockstate provider — generates all blockstates, block models, and item models
         generator.addProvider(true, new TENModelProvider(output, TEN.MOD_ID));
