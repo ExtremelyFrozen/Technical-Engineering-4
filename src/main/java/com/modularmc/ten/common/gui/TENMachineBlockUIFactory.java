@@ -217,15 +217,13 @@ public final class TENMachineBlockUIFactory {
             int y = panelY + 4 + row * 14;
             boolean locked = machine.isAdjustRowLocked(index);
             if (!machine.hidesAdjustRowButton(index)) {
-                if (!locked) {
-                    var plus = adjustValueButton(machine, index, 1, panelX + 5, y);
-                    var minus = adjustValueButton(machine, index, -1, panelX + 47, y);
-                    root.addChild(plus);
-                    root.addChild(minus);
-                    contents.add(plus);
-                    contents.add(minus);
-                }
-                // 只读行即便不摘按钮也不给点：服务端 rpcAdjustRange 另有同一条拒绝
+                var plus = adjustValueButton(machine, index, 1, panelX + 5, y);
+                var minus = adjustValueButton(machine, index, -1, panelX + 47, y);
+                root.addChild(plus);
+                root.addChild(minus);
+                contents.add(plus);
+                contents.add(minus);
+                // 只读行（如信标 Y 轴）按钮保留原样但点了没反应；服务端 rpcAdjustRange 另有同一条拒绝
             }
             var name = new Label();
             name.textStyle(style -> style.textColor(0xFFFFFFFF).textShadow(false).fontSize(7));
