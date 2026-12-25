@@ -833,14 +833,14 @@ class UpgradeTooltipAndFeatureContractTest {
                 "src/main/java/com/modularmc/ten/api/blockentity/CmMachineBlockEntity.java");
             var content = Files.readString(sourceFile.toPath());
 
-            int doBaseIdx = content.indexOf("public void doBaseData()");
-            assertTrue(doBaseIdx >= 0);
+            int doBaseIdx = content.indexOf("private void doBaseDataHeavy()");
+            assertTrue(doBaseIdx >= 0, "doBaseDataHeavy must exist after idle split");
 
             String doBaseBody = content.substring(doBaseIdx,
-                content.indexOf("public void", doBaseIdx + 20));
+                content.indexOf("private void doBaseDataFast()", doBaseIdx));
             String unlimitedSection = doBaseBody.substring(
                 doBaseBody.indexOf("hasUnlimitedEnergyTransfer"),
-                doBaseBody.indexOf("Write to ldlib2"));
+                doBaseBody.indexOf("// 流体容量"));
 
             // Must set mirror fields
             assertTrue(unlimitedSection.contains("maxReceiveEnergy"),

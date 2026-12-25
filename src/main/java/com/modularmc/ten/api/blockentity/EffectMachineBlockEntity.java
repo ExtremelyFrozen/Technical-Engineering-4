@@ -25,6 +25,8 @@ public abstract class EffectMachineBlockEntity extends CmMachineBlockEntity {
 
     @Override
     public void tick() {
+        // 待机精简路径：只跑光合注能 / 主动 IO / 输入指纹。
+        if (idleTick()) return;
         doBaseData();
         process();
     }
@@ -37,7 +39,8 @@ public abstract class EffectMachineBlockEntity extends CmMachineBlockEntity {
         // 即使 conditionStart() == false（无任务），有光向本机补能也应允许注入。
         tryInjectPhotosynEnergy();
 
-        if (conditionStart() && signalAllowRun() && energyAllowRun()) {
+        boolean start = conditionStart();
+        if (start && signalAllowRun() && energyAllowRun()) {
             setActive(true);
 
             // ── New cycle: lock batch and maxProgress when no lock exists ──
@@ -107,7 +110,16 @@ public abstract class EffectMachineBlockEntity extends CmMachineBlockEntity {
             }
         } else {
             setActive(false);
-            // 条件/无配方不满足时保留当前运行态progress，等待身份/条件恢复
+            // 原料消失守卫：仅当任务条件不满足且信号放行时，进行中的进度作废归零。
+            // 信号关闭与能量不足/输出满（start 仍 true）保留 progress 等待恢复。
+            if (!start) {
+                if (progress > 0) {
+                    progress = 0;
+                    clearLockedBatch();
+                }
+                // 无任务且进度已归零 = 待机；缺能/输出满保持 AWAKE。
+                enterIdle();
+            }
         }
     }
 

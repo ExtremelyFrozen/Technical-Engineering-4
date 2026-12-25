@@ -36,6 +36,12 @@ public class SolarBlockEntity extends EngineBlockEntity {
         return MachineType.ENGINE_SOLAR;
     }
 
+    /** 白天/黑夜与光照变化没有事件源，待机探针缩短到 10 tick。 */
+    @Override
+    protected int idleProbePeriod() {
+        return 10;
+    }
+
     /** 光合引擎没有燃料槽，并行运行对它没有「并行燃烧几份」的语义，不开放并行运行。 */
     @Override
     public boolean supportsBatch() {

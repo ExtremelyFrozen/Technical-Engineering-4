@@ -435,12 +435,13 @@ class PhotosynInjectionContractTest {
                     "src/main/java/com/modularmc/ten/api/blockentity/ProcessingMachineBlockEntity.java");
             assertTrue(sourceFile.exists());
             var content = Files.readString(sourceFile.toPath());
-            // tryInjectPhotosynEnergy must appear BEFORE the gate line (conditionStart && signalAllowRun && energyAllowRun)
+            // tryInjectPhotosynEnergy must appear BEFORE the gate line (start && signalAllowRun && energyAllowRun)
             int injectionIdx = content.indexOf("tryInjectPhotosynEnergy");
-            int gateIdx = content.indexOf("conditionStart() && signalAllowRun()");
-            assertTrue(injectionIdx >= 0 && gateIdx >= 0,
+            int startIdx = content.indexOf("boolean start = conditionStart()");
+            int gateIdx = content.indexOf("if (start && signalAllowRun() && energyAllowRun())");
+            assertTrue(injectionIdx >= 0 && gateIdx >= 0 && startIdx >= 0,
                     "Both injection call and gate expression must exist");
-            assertTrue(injectionIdx < gateIdx,
+            assertTrue(injectionIdx < startIdx && injectionIdx < gateIdx,
                     "RED: tryInjectPhotosynEnergy must be called BEFORE conditionStart/signal/energy gate in ProcessingMachine");
         }
 

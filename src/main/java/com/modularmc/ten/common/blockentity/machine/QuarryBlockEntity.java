@@ -249,6 +249,12 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
         return button;
     }
 
+    /** 扫描底界/工具变化没有事件源，待机探针缩短到 10 tick。 */
+    @Override
+    protected int idleProbePeriod() {
+        return 10;
+    }
+
     @Override
     public void tick() {
         super.tick();

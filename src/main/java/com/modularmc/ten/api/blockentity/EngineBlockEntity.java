@@ -92,6 +92,8 @@ public abstract class EngineBlockEntity extends CmMachineBlockEntity {
 
     @Override
     public void tick() {
+        // 待机精简路径：无燃料且燃料槽空时只跑主动 IO 与输入指纹。
+        if (idleTick()) return;
         doBaseData();
 
         if (!signalAllowRun() || !energyAllowRun()) return;
@@ -123,6 +125,7 @@ public abstract class EngineBlockEntity extends CmMachineBlockEntity {
             // 燃料烧完且没有下一份：修正倍率归位，面板回到引擎额定功率
             fuelRateMultiplier = 1.0;
             setActive(false);
+            enterIdle();
             return;
         }
 

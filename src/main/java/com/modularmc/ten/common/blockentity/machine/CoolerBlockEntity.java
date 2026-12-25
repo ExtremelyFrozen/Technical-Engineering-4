@@ -177,6 +177,12 @@ public class CoolerBlockEntity extends EffectMachineBlockEntity {
         return data != null ? data.intervalSeconds() : Integer.MAX_VALUE;
     }
 
+    /** 正面机器与冷却剂变化没有事件源，只能靠探针复查；缩短到 10 tick。 */
+    @Override
+    protected int idleProbePeriod() {
+        return 10;
+    }
+
     @Override
     public boolean conditionStart() {
         if (level == null || itemHandler == null) return false;

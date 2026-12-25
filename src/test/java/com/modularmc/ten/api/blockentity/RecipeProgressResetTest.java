@@ -320,25 +320,19 @@ class RecipeProgressResetTest {
         }
 
         @Test
-        void processingMachine_elseBranchDoesNotResetProgress() throws Exception {
+        void processingMachine_elseBranchResetsOnlyWhenConditionLostAndEntersIdle() throws Exception {
             var sourceFile = new java.io.File(
                     "src/main/java/com/modularmc/ten/api/blockentity/ProcessingMachineBlockEntity.java");
             assertTrue(sourceFile.exists());
             var content = java.nio.file.Files.readString(sourceFile.toPath());
-            // Verify the else branch (after the energy/condition check) does NOT reset progress to 0
-            // The completion branch still uses progress = 0 after onCookFinish, which is correct
-            int elseIndex = content.indexOf("} else {\n" +
-                    "            setActive(false);");
-            if (elseIndex < 0) {
-                // Might have different formatting
-                elseIndex = content.indexOf("} else {");
-            }
-            if (elseIndex >= 0) {
-                String elseBlock = content.substring(elseIndex, Math.min(elseIndex + 200, content.length()));
-                assertFalse(elseBlock.contains("progress = 0"),
-                        "P1 target: else branch must NOT reset progress to 0. " +
-                        "RED until P1-T1.");
-            }
+            // 1.21.1 语义：仅任务条件不满足（!start）才作废进度并进入待机；
+            // 缺能 / 断信号 / 输出满在 gate 前早退，不进入 else 分支。
+            int elseIndex = content.indexOf("} else {");
+            assertTrue(elseIndex >= 0, "else branch must exist");
+            String elseBlock = content.substring(elseIndex, Math.min(elseIndex + 500, content.length()));
+            assertTrue(elseBlock.contains("if (!start)"), "else branch must guard reset with !start");
+            assertTrue(elseBlock.contains("progress = 0"), "else branch must zero progress when condition is lost");
+            assertTrue(elseBlock.contains("enterIdle()"), "else branch must enter idle when condition is lost");
         }
 
         @Test

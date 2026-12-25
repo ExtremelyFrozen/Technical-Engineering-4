@@ -429,9 +429,9 @@ class FaceConfigRealtimeSyncContractTest {
             int bodyEnd = findMatchingBrace(src, bodyStart);
             String methodBody = src.substring(bodyStart, bodyEnd);
 
-            // doBaseData must rebuild arrays from maps via rebuildFaceData (regression: existing sync must remain)
-            assertTrue(methodBody.contains("rebuildFaceData()"),
-                    "REGRESSION: doBaseData must call rebuildFaceData() to sync faceData from maps");
+            // doBaseData (or its heavy helper after the idle split) must rebuild arrays from maps
+            assertTrue(methodBody.contains("rebuildFaceData()") || methodBody.contains("doBaseDataHeavy()"),
+                    "REGRESSION: doBaseData must call rebuildFaceData() (directly or via doBaseDataHeavy) to sync faceData from maps");
             int rebuildIdx = src.indexOf("private boolean rebuildFaceData");
             assertTrue(rebuildIdx >= 0, "rebuildFaceData helper must exist");
             int rebuildBodyStart = src.indexOf('{', rebuildIdx);

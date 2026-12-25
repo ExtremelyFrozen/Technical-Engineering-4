@@ -654,18 +654,166 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         };
     }
 
+    // ───── 待机状态机（1.21.1 对齐）─────
+    public static final byte STATE_AWAKE = 0;
+    public static final byte STATE_IDLE = 1;
+    /** 安全网探针周期（tick）：指纹与事件都漏掉时兜底重评。 */
+    public static final int IDLE_PROBE_TICKS = 40;
+
+    /** 配方重载代际：数据包重载时自增，待机机器每 tick 只做一次 int 比较即可感知。 */
+    private static volatile int RECIPE_GENERATION = 0;
+
+    /** 数据包/配方重载后调用：让全部待机机器在下一 tick 重评。 */
+    public static void bumpRecipeGeneration() {
+        RECIPE_GENERATION++;
+    }
+
+    private byte runState = STATE_AWAKE;
+    /** heavy 段（升级/容量/面/范围重算）是否需要执行。 */
+    private boolean baseDataDirty = true;
+    private int idleProbeCountdown = 0;
+    /** 6 面是否存在物品主动面（IN 拉取 / OUT 推出）。 */
+    private boolean hasActiveFace = false;
+    private long lastInputFingerprint = Long.MIN_VALUE;
+    private int seenGeneration = -1;
+
+    /** 输入侧变化（物品/流体/能量/红石）：不改机器参数，直接转全量 tick。 */
+    protected void wakeForInput() {
+        runState = STATE_AWAKE;
+        idleProbeCountdown = 0;
+    }
+
+    /** 配置侧变化（升级/面/范围/红石模式/配方重载）：需要重算 baseData 并转全量 tick。 */
+    protected void wakeForConfig() {
+        baseDataDirty = true;
+        runState = STATE_AWAKE;
+        idleProbeCountdown = 0;
+    }
+
+    /** 进入待机：只由子类 process() 在「无任务且进度归零」时调用。 */
+    protected void enterIdle() {
+        runState = STATE_IDLE;
+        idleProbeCountdown = idleProbePeriod();
+    }
+
+    /** 安全网探针周期（tick）。扫描类机器的工作范围变化没有事件源，可覆写缩短。 */
+    protected int idleProbePeriod() {
+        return IDLE_PROBE_TICKS;
+    }
+
+    public boolean isIdle() {
+        return runState == STATE_IDLE;
+    }
+
+    /**
+     * 输入指纹：物品槽（含数据组件）+ 流体罐。
+     * 用 ItemStack.hashCode() 覆盖「同实例改数量 / 改组件」；指纹变化即可能有活。
+     */
+    public long inputFingerprint() {
+        long h = 0x9E3779B97F4A7C15L;
+        if (itemHandler != null) {
+            for (int i = 0, n = itemHandler.getSlots(); i < n; i++) {
+                ItemStack s = itemHandler.getStackInSlot(i);
+                h = h * 31 + (s.isEmpty() ? 0 : s.hashCode());
+            }
+        }
+        for (int i = 0, n = tanks.size(); i < n; i++) {
+            FluidStack f = tanks.get(i).getFluid();
+            h = h * 31 + (f.isEmpty() ? 0 : (f.getFluid().hashCode() * 31 + f.getAmount()));
+        }
+        return h;
+    }
+
+    private boolean hasActiveItemFace() {
+        for (Direction d : Direction.values()) {
+            int mode = itemFaceMode.getOrDefault(d, FaceOption.OFF);
+            if (mode == FaceOption.IN || mode == FaceOption.OUT) return true;
+        }
+        return false;
+    }
+
+    /**
+     * 待机精简路径（基类骨架，子类 tick 调用）。
+     *
+     * @return true = 本 tick 已按待机路径处理完；false = 已被唤醒，调用方应立即走
+     *         {@link #doBaseData()} + {@code process()}，保证唤醒与启动在同一 tick 内完成。
+     */
+    protected boolean idleTick() {
+        if (runState != STATE_IDLE) return false;
+
+        // ① 光合注能契约：无任务也要补能（未装卡时是一次 boolean 早退）
+        injectPhotosynInIdle();
+
+        // ② 主动物品 IO：只有存在 IN/OUT 面时才搬运；拉入会改指纹唤醒
+        if (hasActiveFace) {
+            doActiveItemIo();
+            if (runState != STATE_IDLE) return false;
+        }
+
+        // ③ 能量镜像；储能跨过「至少能跑一份」门槛时唤醒
+        if (energyStorage != null) {
+            int stored = energyStorage.getEnergyStored();
+            if (stored != energyStored) {
+                int minRun = Math.max(1, getActualEfficiency());
+                boolean crossedRunThreshold = energyStored < minRun && stored >= minRun;
+                energyStored = stored;
+                if (crossedRunThreshold) {
+                    wakeForInput();
+                    return false;
+                }
+            }
+        }
+
+        // ④ 输入指纹：变化即可能有活 → 同一 tick 转全量
+        long fp = inputFingerprint();
+        if (fp != lastInputFingerprint) {
+            lastInputFingerprint = fp;
+            wakeForInput();
+            return false;
+        }
+
+        // ⑤ 配方重载代际
+        if (seenGeneration != RECIPE_GENERATION) {
+            seenGeneration = RECIPE_GENERATION;
+            wakeForConfig();
+            return false;
+        }
+
+        // ⑥ 安全网探针
+        if (--idleProbeCountdown <= 0) {
+            idleProbeCountdown = idleProbePeriod();
+            wakeForInput();
+            return false;
+        }
+        return true;
+    }
+
+    /** 每 tick 重算的低频 @DescSynced 字段：值比较后通知存档。 */
+    private void pushLazyIfChanged() {
+        // 26 的 @DescSynced 字段由 LDLib2 存储统一同步；这里只需维护持久化脏位。
+        // 保留方法骨架，便于以后接入显式脏位推送。
+    }
+
     public void doBaseData() {
         initMachine();
         // 放在 energyStorage 早退之前：自动 Y 轴是工作区事实，与能量是否就绪无关
         refreshAutoYExtent();
         if (energyStorage == null) return;
+
+        // heavy 段：升级效果 / 容量缩放 / 面镜像 / 范围钳制，只在被唤醒或配置变化时重算
+        if (baseDataDirty) {
+            baseDataDirty = false;
+            doBaseDataHeavy();
+        }
+        doBaseDataFast();
+    }
+
+    /** 重算段：仅由事件或配置变化触发。 */
+    private void doBaseDataHeavy() {
         resetUpgradeEffects();
-        // ── Single apply: reset then apply exactly once per doBaseData cycle ──
+        // ── Single apply: reset then apply exactly once per heavy cycle ──
         applyUpgradeEffects();
 
-        // ── P3-T1a: Compute effective batch-scaled energy infrastructure ──
-        // theoreticalB from upgrades (batch field), used for storage/throughput.
-        // Base FE (efficientIn) is already computed by applyUpgradeEffects above.
         int theoreticalB = getTheoreticalBatchSize();
         // 容量：base × 并行数 × 全局倍率 k × 扩充卡倍率（1.21.1 scaledCapacity 口径）
         int effectiveStorage = scaledCapacity(initialEnergyStorage, energyCapacityMultiplier);
@@ -674,25 +822,15 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
                 safeMultiply(initialEnergyExtract, theoreticalB),
                 safeMultiply(efficientIn, theoreticalB));
 
-        // Sync effective values to the actual energy storage capability.
-        // setCapacity handles truncation if stored > new capacity.
         energyStorage.setCapacity(effectiveStorage);
         energyStorage.setMaxReceive(effectiveReceive);
         energyStorage.setMaxExtract(effectiveExtract);
 
-        // Update mirror fields so IEnergyStorage wrapper and synced display
-        // (energyRec, energyExt, maxEnergyStored) also reflect batch scaling.
         maxStorageEnergy = effectiveStorage;
         maxReceiveEnergy = effectiveReceive;
         maxExtractEnergy = effectiveExtract;
 
-        // ── P3-Stream: Unlimited energy transfer overrides rate limits ──
-        // When LevelupStream is installed, maxReceive/maxExtract are set to
-        // Integer.MAX_VALUE to remove rate limits. Capacity, FaceOption,
-        // canExternalExtract, and direction guards remain unchanged.
-        // Mirror fields are updated here as well (after the effective-value
-        // mirror assignment above) so that the wrapper and synced display
-        // also show unlimited transfer.
+        // ── Stream: Unlimited energy transfer overrides rate limits ──
         if (hasUnlimitedEnergyTransfer()) {
             maxReceiveEnergy = Integer.MAX_VALUE;
             maxExtractEnergy = Integer.MAX_VALUE;
@@ -700,23 +838,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             energyStorage.setMaxExtract(Integer.MAX_VALUE);
         }
 
-        // ── Write to ldlib2 @DescSynced fields ──
-        progress = Math.max(progress, 0);
-        maxEnergyStored = maxStorageEnergy;
-        energyStored = energyStorage.getEnergyStored();
-        energyRec = maxReceiveEnergy;
-        energyExt = maxExtractEnergy;
-        eff = efficientIn;
-        itemRec = maxReceiveItem;
-        itemExt = maxExtractItem;
-        fluidRec = maxReceiveFluid;
-        fluidExt = maxExtractFluid;
-        upgSize = MAX_UPGRADE_SLOTS;
-
-        // ── 流体容量批量缩放：tank 容量 × theoreticalB（对齐能量 initial×B 语义）──
-        // 各机器构造时以初始容量创建 tank；批处理升级（batch）按理论 B 放大存储上限。
-        // 每 tank 基于自身 initialCapacity 独立缩放（兼容多 tank 不同初始容量的机器）。
-        // setCapacity 会截断超出新容量的存量，但 batch 只会增大容量，不缩容。
+        // 流体容量批量缩放：每 tank 按自身 initialCapacity 独立缩放
         if (!tanks.isEmpty()) {
             for (var tank : tanks) {
                 int effectiveFluidCapacity = scaledCapacity(tank.getInitialCapacity(), fluidCapacityMultiplier);
@@ -727,19 +849,37 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         if (energyStorage.getEnergyStored() > maxStorageEnergy) {
             energyStorage.setEnergy(maxStorageEnergy);
         }
-        effAuc = efficientIn;
-        if (getAliveTime() % 4 == 0) {
-            effAuc = efficientIn;
-        }
-
-        // ── 主动物品 IO：面配置 IN=机器主动拉取 / OUT=机器主动推出（64/tick）──
-        doActiveItemIo();
 
         // ── Sync face maps to arrays for client (server-authoritative mirror) ──
-        // int[] element mutation is not detected by @DescSynced — on change, push all
-        // 6 faces × 3 types to tracking clients via syncAllFacesToClients().
         if (rebuildFaceData()) {
             syncAllFacesToClients();
+        }
+        hasActiveFace = hasActiveItemFace();
+    }
+
+    /** 每 tick 段：镜像值、主动物品 IO、首次全量同步。 */
+    private void doBaseDataFast() {
+        progress = Math.max(progress, 0);
+
+        if (energyStorage.getEnergyStored() > maxStorageEnergy) {
+            energyStorage.setEnergy(maxStorageEnergy);
+        }
+        energyStored = energyStorage.getEnergyStored();
+        maxEnergyStored = maxStorageEnergy;
+        energyRec = maxReceiveEnergy;
+        energyExt = maxExtractEnergy;
+        eff = efficientIn;
+        itemRec = maxReceiveItem;
+        itemExt = maxExtractItem;
+        fluidRec = maxReceiveFluid;
+        fluidExt = maxExtractFluid;
+        upgSize = MAX_UPGRADE_SLOTS;
+        effAuc = efficientIn;
+        pushLazyIfChanged();
+
+        // ── 主动物品 IO：面配置 IN=机器主动拉取 / OUT=机器主动推出（64/tick）──
+        if (hasActiveFace) {
+            doActiveItemIo();
         }
     }
 
@@ -829,6 +969,11 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         // Inject directly to internal storage — bypasses sided capability to ensure
         // the energy stays local and is NOT exported via the capability network.
         return energyStorage.receiveEnergy(UpgradeConstants.SYN_PHOTOSYN_FE, false);
+    }
+
+    /** 待机路径的光合注能入口。 */
+    private void injectPhotosynInIdle() {
+        tryInjectPhotosynEnergy();
     }
 
     // ───── 批处理锁定接口 (P1-T3a/b/c 共享) ─────
@@ -1485,6 +1630,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         if (sender.isRemote()) {
             redstoneMode = mode;
             setChanged();
+            wakeForInput();
         }
     }
 
@@ -1511,6 +1657,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             if (mode >= FaceOption.size()) mode = 0;
             map.put(direction, mode);
             setChanged();
+            wakeForConfig();
             // Immediately sync arrays to match updated maps, preventing stale
             // window between doBaseData ticks. Use local reads for consistency.
             int newEnergyMode = energyFaceMode.getOrDefault(direction, FaceOption.OFF);
