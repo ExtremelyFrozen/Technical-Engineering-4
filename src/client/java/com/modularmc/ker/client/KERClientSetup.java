@@ -2,6 +2,7 @@
 package com.modularmc.ker.client;
 
 import com.modularmc.ker.KER;
+import com.modularmc.ker.client.model.TransmitterBlockStateModel;
 import com.modularmc.ker.client.renderer.RangeDisplayBER;
 import com.modularmc.ker.common.data.KERBlockEntities;
 
@@ -10,6 +11,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterBlockStateModels;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 
 /**
@@ -25,6 +27,12 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
  */
 @EventBusSubscriber(modid = KER.MOD_ID, value = Dist.CLIENT)
 public class KERClientSetup {
+
+    @SubscribeEvent
+    public static void onRegisterBlockStateModels(RegisterBlockStateModels event) {
+        // 线缆/管道动态模型类型：blockstate JSON 以 "type": "kenergyengineering:transmitter" 引用
+        event.registerModel(TransmitterBlockStateModel.Unbaked.ID, TransmitterBlockStateModel.Unbaked.MAP_CODEC);
+    }
 
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {

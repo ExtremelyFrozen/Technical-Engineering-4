@@ -8,7 +8,6 @@ import net.minecraft.data.PackOutput;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
@@ -75,14 +74,14 @@ public class KERModelProvider implements DataProvider {
             horizontalActiveBlockstate(cache, bsPath, futures, name, "_empty");
         }
 
-        // 4. Cables (multipart) — embedded template
+        // 4. Cables (dynamic transmitter model) — single custom model type
         for (var name : CABLE_NAMES) {
-            cableBlockstate(cache, bsPath, futures, name);
+            transmitterBlockstate(cache, bsPath, futures, name);
         }
 
-        // 5. Pipes (same as cables)
+        // 5. Pipes (same dynamic transmitter model, without active variants)
         for (var name : PIPE_NAMES) {
-            cableBlockstate(cache, bsPath, futures, name);
+            transmitterBlockstate(cache, bsPath, futures, name);
         }
 
         // 6. Channels — blockstates now managed in main resources (not generated)
@@ -115,16 +114,12 @@ public class KERModelProvider implements DataProvider {
 
         // Cables — simple parent to sub-model
         for (var name : CABLE_NAMES) {
-            if (name.equals("cable")) {
-                parentModel(cache, blockModelPath, futures, name, modId + ":block/cable/cable_core");
-            } else {
-                parentModel(cache, blockModelPath, futures, name, modId + ":block/cable/cable_" + name.replace("cable_", "") + "_core");
-            }
+            parentModel(cache, blockModelPath, futures, name, modId + ":block/cable/" + name + "_core");
         }
 
-        // Pipes — same as cables
+        // Pipes — parent to their own core model
         for (var name : PIPE_NAMES) {
-            parentModel(cache, blockModelPath, futures, name, modId + ":block/cable/cable_core");
+            parentModel(cache, blockModelPath, futures, name, modId + ":block/pipe/" + name + "_core");
         }
 
         // Channels — block models now managed in main resources (not generated)
@@ -387,75 +382,30 @@ public class KERModelProvider implements DataProvider {
     }
 
     /**
-     * Cable/pipe multipart blockstate — generated once per base name.
-     * References sub-models in {@code block/cable/} directory (baseline mirror).
+     * 线缆/管道动态模型 blockstate — 单个自定义模型类型替代 multipart。
+     * <p>
+     * 26.1.2 侧由 {@code kenergyengineering:transmitter} 读取六向 CONNECTION 与 ACTIVE，
+     * 烘焙阶段预旋转 core/part/connect 部件；线缆额外提供 *_active 模型。
      */
-    private void cableBlockstate(CachedOutput cache, Path dir, List<CompletableFuture<?>> futures, String name) {
-        // Determine cable variant prefix
-        String prefix = "cable";
-        if (name.startsWith("cable_")) {
-            prefix = "cable_" + name.replace("cable_", "");
-        }
+    private void transmitterBlockstate(CachedOutput cache, Path dir, List<CompletableFuture<?>> futures, String name) {
+        boolean cable = name.startsWith("cable");
+        String modelDir = cable ? "cable" : "pipe";
 
         var json = new JsonObject();
-        var multipart = new JsonArray();
-
-        // Core
-        multipart.add(multipartEntry(modId + ":block/cable/" + prefix + "_core", "active", "false"));
-        multipart.add(multipartEntry(modId + ":block/cable/" + prefix + "_core_active", "active", "true"));
-
-        // Six directions: down, up, north, south, west, east
-        var dirs = List.of(
-                new Dir("down", 90, 0),
-                new Dir("up", 270, 0),
-                new Dir("north", 0, 0),
-                new Dir("south", 0, 180),
-                new Dir("west", 0, 270),
-                new Dir("east", 0, 90));
-
-        for (var d : dirs) {
-            // Part connections (value=1)
-            multipart.add(multipartEntryRotated(modId + ":block/cable/" + prefix + "_part",
-                    "active", "false", d.value(), "1", d.x(), d.y()));
-            multipart.add(multipartEntryRotated(modId + ":block/cable/" + prefix + "_part_active",
-                    "active", "true", d.value(), "1", d.x(), d.y()));
-            // Connect connections (value=2)
-            multipart.add(multipartEntryRotated(modId + ":block/cable/" + prefix + "_connect",
-                    "active", "false", d.value(), "2", d.x(), d.y()));
-            multipart.add(multipartEntryRotated(modId + ":block/cable/" + prefix + "_connect_active",
-                    "active", "true", d.value(), "2", d.x(), d.y()));
+        var variants = new JsonObject();
+        var model = new JsonObject();
+        model.addProperty("type", modId + ":transmitter");
+        model.addProperty("core", modId + ":block/" + modelDir + "/" + name + "_core");
+        model.addProperty("part", modId + ":block/" + modelDir + "/" + name + "_part");
+        model.addProperty("connect", modId + ":block/" + modelDir + "/" + name + "_connect");
+        if (cable) {
+            model.addProperty("core_active", modId + ":block/" + modelDir + "/" + name + "_core_active");
+            model.addProperty("part_active", modId + ":block/" + modelDir + "/" + name + "_part_active");
+            model.addProperty("connect_active", modId + ":block/" + modelDir + "/" + name + "_connect_active");
         }
-
-        json.add("multipart", multipart);
+        variants.add("", model);
+        json.add("variants", variants);
         writeJson(cache, dir.resolve(name + ".json"), json, futures);
-    }
-
-    private record Dir(String value, int x, int y) {}
-
-    private JsonObject multipartEntry(String model, String condKey, String condValue) {
-        var entry = new JsonObject();
-        var apply = new JsonObject();
-        apply.addProperty("model", model);
-        entry.add("apply", apply);
-        var when = new JsonObject();
-        when.addProperty(condKey, condValue);
-        entry.add("when", when);
-        return entry;
-    }
-
-    private JsonObject multipartEntryRotated(String model, String condKey, String condValue,
-                                             String dirProp, String dirValue, int x, int y) {
-        var entry = new JsonObject();
-        var apply = new JsonObject();
-        apply.addProperty("model", model);
-        if (x != 0) apply.addProperty("x", x);
-        if (y != 0) apply.addProperty("y", y);
-        entry.add("apply", apply);
-        var when = new JsonObject();
-        when.addProperty(condKey, condValue);
-        when.addProperty(dirProp, dirValue);
-        entry.add("when", when);
-        return entry;
     }
 
     // ═══════════════════════════════════════════════════════════════════
