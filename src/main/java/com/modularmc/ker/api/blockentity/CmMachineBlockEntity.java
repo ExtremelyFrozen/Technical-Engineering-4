@@ -26,6 +26,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.Containers;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -54,6 +55,7 @@ import dev.vfyjxf.taffy.style.TaffyPosition;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpgradableMachine {
@@ -364,6 +366,13 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     public int upgradeSize = MAX_UPGRADE_SLOTS;
     public int initialUpgradeSize = MAX_UPGRADE_SLOTS;
     public static final int MAX_UPGRADE_SLOTS = 6;
+
+    /**
+     * 视图态：升级槽面板处于展开态的玩家。不持久化、不 @DescSynced，
+     * 只供服务端容器的 quickMoveStack 门控使用（见 upgradeMenuSlot 的 mayPlace）。
+     * 按玩家区分，避免同机多人打开 GUI 时互相覆盖；条目随 BE 卸载回收。
+     */
+    private final Set<UUID> upgradePanelOpenPlayers = ConcurrentHashMap.newKeySet();
 
     public List<MachineFluidTank> tanks = new ArrayList<>();
     public int maxReceiveFluid;
@@ -1068,10 +1077,26 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
 
     // ───── 变更监听：内容变化同步唤醒/重算 ─────
 
-    /** 升级槽内容变化：重算 baseData 并转全量 tick。 */
+    /** 升级槽内容变化：同步客户端（RPC 广播）+ 重算 baseData 并转全量 tick。 */
     private void onUpgradeChanged() {
+        syncUpgradesToClients();
         setChanged();
         wakeForConfig();
+    }
+
+    /**
+     * 服务端：全量推送 6 升级槽到追踪客户端。
+     * LDLib2 客户端同步不发送 writeTileData 内容，升级槽须经 rpcToTracking 推送 ItemStack。
+     */
+    private void syncUpgradesToClients() {
+        if (level == null || level.isClientSide() || upgradeHandler == null) {
+            return;
+        }
+        int slots = upgradeHandler.getSlots();
+        rpcToTracking("rpcSyncUpgradeData",
+                upgradeHandler.getStackInSlot(0), upgradeHandler.getStackInSlot(1),
+                upgradeHandler.getStackInSlot(2), upgradeHandler.getStackInSlot(3),
+                upgradeHandler.getStackInSlot(4), slots > 5 ? upgradeHandler.getStackInSlot(5) : ItemStack.EMPTY);
     }
 
     /** 输入槽内容变化：写存档并立即唤醒，保证物品放入当 tick 开始加工。 */
@@ -2567,6 +2592,62 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         }
     }
 
+    /** C→S：升级面板打开时客户端请求全量升级数据，服务端向追踪客户端广播。 */
+    @RPCMethod
+    public void rpcRequestUpgradeData(RPCSender sender) {
+        if (sender.isRemote() && sender.asPlayer() != null) {
+            syncUpgradesToClients();
+        }
+    }
+
+    /**
+     * C→S：上报升级槽面板展开态（open 非 0 为展开）。quickMoveStack 在服务端执行，
+     * 读不到客户端 UIState；服务端容器据此决定升级槽是否参与快捷移动。
+     * 参数沿用项目既有 RPC 的 int 写法，避免运行期参数序列化对 boolean 的隐式依赖。
+     */
+    @RPCMethod
+    public void rpcSetUpgradePanelOpen(RPCSender sender, int open) {
+        if (!sender.isRemote() || sender.asPlayer() == null) {
+            return;
+        }
+        setUpgradePanelOpenFor(sender.asPlayer(), open != 0);
+    }
+
+    /** 记录该玩家的升级槽面板展开态。RPC 入口与回归测试共用同一处状态写入。 */
+    public void setUpgradePanelOpenFor(Player player, boolean open) {
+        if (player == null) {
+            return;
+        }
+        if (open) {
+            upgradePanelOpenPlayers.add(player.getUUID());
+        } else {
+            upgradePanelOpenPlayers.remove(player.getUUID());
+        }
+    }
+
+    /** 服务端容器判定：该玩家的升级槽面板是否展开（决定升级槽能否接收快捷移动）。 */
+    public boolean isUpgradePanelOpenFor(Player player) {
+        return player != null && upgradePanelOpenPlayers.contains(player.getUUID());
+    }
+
+    /** S→C：客户端写回 upgradeHandler，使 GUI 升级槽（SlotItemHandler 绑定客户端 handler）渲染物品。 */
+    @RPCMethod
+    public void rpcSyncUpgradeData(RPCSender sender, ItemStack s0, ItemStack s1, ItemStack s2,
+                                   ItemStack s3, ItemStack s4, ItemStack s5) {
+        if (!sender.isServer() || upgradeHandler == null) {
+            return;
+        }
+        // setStackInSlot 会触发 onContentsChanged → onUpgradeChanged → 服务端广播；
+        // 客户端 setChanged 有 !isClientSide 守卫，syncUpgradesToClients 有 isClientSide 守卫，无回声环。
+        ItemStack[] stacks = { s0, s1, s2, s3, s4, s5 };
+        for (int i = 0; i < Math.min(6, upgradeHandler.getSlots()); i++) {
+            ItemStack incoming = stacks[i] == null ? ItemStack.EMPTY : stacks[i];
+            if (!ItemStack.matches(upgradeHandler.getStackInSlot(i), incoming)) {
+                upgradeHandler.setStackInSlot(i, incoming);
+            }
+        }
+    }
+
     // ───── 主动 IO（状态含对应方向 + 页级主动开关开启；无速率上限，每次尽力搬空）─────
 
     /**
@@ -2948,6 +3029,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
                                              Consumer<UIElement> contentBuilder) {
         initMachine();
         var root = KERMachineBlockUIFactory.createRoot(background);
+        var uiState = new KERMachineBlockUIFactory.UIState(holder);
         // Machine name label at top-left
         root.addChild(new Label()
                 .setText(holder.blockState.getBlock().getName())
@@ -2958,12 +3040,13 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
                     layout.width(0);
                     layout.height(10);
                 }));
-        inventoryBuilder.accept(root);
+        // 升级面板先于机器槽挂进 UI 树：服务端 quickMoveStack 依赖注册顺序保证展开时优先进入升级槽。
         if (supportsUpgradeSlots()) {
-            KERMachineBlockUIFactory.addUpgradeSlots(root, this);
+            KERMachineBlockUIFactory.addUpgradeSlotsTab(root, this, uiState, holder.player);
         }
+        inventoryBuilder.accept(root);
         KERMachineBlockUIFactory.addPlayerInventory(root);
-        KERMachineBlockUIFactory.addCommonSidebar(root, holder, this, new KERMachineBlockUIFactory.UIState(holder));
+        KERMachineBlockUIFactory.addCommonSidebar(root, holder, this, uiState);
         // GUI 打开（服务端 createUI 构建）时推送完整 faceData 到客户端：
         // faceData 是 int[]，@DescSynced 初始同步不可靠（客户端保持默认直到首次手动同步），
         // 改为打开 GUI 即推送真实配置，避免「进入世界显示默认、首次点击才跳变」。

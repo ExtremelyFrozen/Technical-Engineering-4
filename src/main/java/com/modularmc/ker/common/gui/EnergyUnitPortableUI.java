@@ -8,6 +8,7 @@ import com.modularmc.ker.utils.CompactNumber;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.items.SlotItemHandler;
 
 import com.lowdragmc.lowdraglib2.gui.factory.HeldItemUIMenuType;
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.SupplierDataSource;
@@ -26,8 +27,8 @@ import java.util.function.Supplier;
 /**
  * 便携式能量单元的配置界面：底图借用机器界面的 {@link KERConstants#MACHINE_GUI}，能量表用
  * modular 素材族（{@link KERConstants#ENERGY_GAUGE_BG}/{@link KERConstants#ENERGY_GAUGE_FILL}，
- * 14×46），<b>不含物品输入输出槽</b>；升级槽走 26.1.2 机器的同款外挂槽行（root 上方 y=-37
- * 的 131×36 底条 + 6 个 18×18 槽），外加玩家背包，方便把卡拖进来。
+ * 14×46），<b>不含物品输入输出槽</b>；升级槽走右侧 tab 按钮，点开才滑出 2×3 六槽面板
+ * （外加玩家背包，方便把卡拖进来）。
  *
  * <p>
  * 数据不缓存快照：所有读值都经 {@code liveStack} 现取手持栈，这样背包同步换掉槽里的
@@ -61,7 +62,10 @@ public final class EnergyUnitPortableUI {
                     layout.height(10);
                 }));
         root.addChild(energyGauge(liveStack));
-        KERMachineBlockUIFactory.addUpgradeSlots(root, upgrades, EnergyUnitData.UPGRADE_SLOTS);
+        // 升级槽走右侧 tab：与机器同构的按钮 + 滑出面板；本界面靠容器槽同步，无服务端上报
+        var uiState = new KERMachineBlockUIFactory.UIState(holder.player.getUUID() + "@portable_energy_unit");
+        KERMachineBlockUIFactory.addUpgradeSlotsTab(root, uiState, EnergyUnitData.UPGRADE_SLOTS,
+                index -> new SlotItemHandler(upgrades, index, 0, 0), null, null);
         KERMachineBlockUIFactory.addPlayerInventory(root);
         return KERMachineBlockUIFactory.buildModularUI(root, holder.player);
     }
@@ -75,7 +79,7 @@ public final class EnergyUnitPortableUI {
                 .layout(layout -> layout.paddingAll(0)));
         gauge.barBackground.style(style -> style.backgroundTexture(IGuiTexture.EMPTY));
         gauge.label.setDisplay(false);
-        gauge.progressBarStyle(style -> style.fillDirection(FillDirection.DOWN_TO_UP).interpolate(false));
+        gauge.progressBarStyle(style -> style.fillDirection(FillDirection.DOWN_TO_UP).interpolate(true).interpolateStep(0.1f));
         gauge.bindDataSource(SupplierDataSource.of(() -> {
             EnergyUnitData data = EnergyUnitData.of(liveStack.get());
             int capacity = data.capacity();

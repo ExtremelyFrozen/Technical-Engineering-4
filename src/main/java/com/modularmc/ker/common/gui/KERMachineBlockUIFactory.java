@@ -7,6 +7,7 @@ import com.modularmc.ker.api.option.FaceOption;
 import com.modularmc.ker.api.option.MachineType;
 import com.modularmc.ker.api.option.RedstoneMode;
 import com.modularmc.ker.common.blockentity.machine.CoolerBlockEntity;
+import com.modularmc.ker.config.KERConfig;
 import com.modularmc.ker.utils.ComponentHelper;
 import com.modularmc.ker.utils.DisplayHelper;
 
@@ -27,6 +28,8 @@ import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.data.FillDirection;
+import com.lowdragmc.lowdraglib2.gui.ui.data.Horizontal;
+import com.lowdragmc.lowdraglib2.gui.ui.data.Vertical;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.FluidSlot;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ItemSlot;
@@ -107,76 +110,198 @@ public final class KERMachineBlockUIFactory {
         }
     }
 
+/** 右缘配置 tab 头尺寸（与左缘图标列 26×26 一致）。 */
+    private static final int CONFIG_TAB_SIZE = 26;
+    /** 九宫格源图固定尺寸（panel_sliced.png 本体）；角 4×4 固定，边/心源区随之确定。 */
+    private static final int PANEL_SRC_SIZE = 128;
+    /** 九宫格边框厚度：四角 4×4 固定，边/心拉伸适配任意目标宽高。 */
+    private static final int CONFIG_PANEL_BORDER = 4;
+    /** 主 GUI 宽 176，tab 邻主 GUI 间隙 1px → tab 左缘 177。 */
+    private static final int CONFIG_TAB_X = 176 + 1;
+    /** 面板左缘锚定 x = tab 左缘（左→右生长，覆盖主 GUI 右半）。 */
+    private static final int CONFIG_PANEL_LEFT_X = CONFIG_TAB_X;
+    /** 面板锚定 y：与功率 tab（左缘 -27,27）平齐。 */
+    private static final int CONFIG_PANEL_Y = 27;
+    /** 低于此宽度不绘制面板（边角 4px×2 + 中缝最小可见宽）。 */
+    private static final int CONFIG_PANEL_MIN_VISIBLE = 2 * CONFIG_PANEL_BORDER;
+    /** 升级面板内容区到九宫格底图内边框的间距（四边均为 6px）。 */
+    private static final int UPGRADE_CONTENT_GAP = 6;
+    /**
+     * 升级面板内容区原点 inset = border(4) + gap(6) = 10，仅供升级槽面板（尺寸/边框/槽位基准）。
+     * 配置面板的内容坐标系原点是 CONFIG_UNDERLAY_XY（=8），两者不可混用。
+     */
+    private static final int UPGRADE_CONTENT_INSET = CONFIG_PANEL_BORDER + UPGRADE_CONTENT_GAP;
+    /** 配置面板叠加层纹理尺寸（50×75）。 */
+    private static final int OVERLAY_TEX_W = 50;
+    private static final int OVERLAY_TEX_H = 75;
+    /** 配置面板内边距：legacy 图形可见边缘到九宫格底图内边框，与升级面板附加底图对齐为 4px。 */
+    private static final int CONFIG_CONTENT_GAP = 4;
+    /**
+     * 中间叠加层原点，同时是配置面板内容钮的坐标系原点：inset = border 4 + 内容间距 4 = 8。
+     */
+    private static final int CONFIG_UNDERLAY_XY = CONFIG_PANEL_BORDER + CONFIG_CONTENT_GAP;
+    /** 展开面板目标尺寸 = 叠加层尺寸 + 四边 inset 8 → 66×91。 */
+    private static final int CONFIG_PANEL_WIDTH = OVERLAY_TEX_W + 2 * CONFIG_UNDERLAY_XY;
+    private static final int CONFIG_PANEL_HEIGHT = OVERLAY_TEX_H + 2 * CONFIG_UNDERLAY_XY;
+
+    // ───── 升级槽 tab（右缘、配置 tab 上侧，与左缘机器信息 tab 对齐 y=0）─────
+    /** 升级槽尺寸（18×18）。 */
+    private static final int UPGRADE_SLOT_SIZE = 18;
+    /** 升级槽 2x3 网格：槽间距/行距 2px。 */
+    private static final int UPGRADE_SLOT_GAP = 2;
+    private static final int UPGRADE_COLS = 2;
+    private static final int UPGRADE_ROWS = 3;
+    /** 升级面板内容区宽：2×18 + 列间 2 = 38。 */
+    private static final int UPGRADE_CONTENT_W = UPGRADE_COLS * UPGRADE_SLOT_SIZE + (UPGRADE_COLS - 1) * UPGRADE_SLOT_GAP;
+    /** 升级面板内容区高：3×18 + 行间 2×2 = 58。 */
+    private static final int UPGRADE_CONTENT_H = UPGRADE_ROWS * UPGRADE_SLOT_SIZE + (UPGRADE_ROWS - 1) * UPGRADE_SLOT_GAP;
+    /** 升级面板目标尺寸：内容区 + 四边 (gap 6 + border 4)。 */
+    private static final int UPGRADE_PANEL_WIDTH = UPGRADE_CONTENT_W + 2 * UPGRADE_CONTENT_INSET;
+    private static final int UPGRADE_PANEL_HEIGHT = UPGRADE_CONTENT_H + 2 * UPGRADE_CONTENT_INSET;
+    /** 升级槽 tab 头 y：与左缘机器信息 tab（y=0）平齐，位于配置 tab（y=27）上侧。 */
+    private static final int UPGRADE_TAB_Y = 0;
+    private static final int UPGRADE_PANEL_Y = UPGRADE_TAB_Y;
+    /** 升级面板附加底图尺寸（42x62，内容区每边外扩 2px）。 */
+    private static final int PANEL_UPGRADE_UNDERLAY_W = 42;
+    private static final int PANEL_UPGRADE_UNDERLAY_H = 62;
+    /** 升级面板附加底图内边距：内容区原点 10 外扩 2px → (8,8)。 */
+    private static final int UPGRADE_PANEL_BORDER = UPGRADE_CONTENT_INSET - 2;
+
+    // ───── 范围调节 tab（右缘第三个，y=54）─────
+    /** 第三个右侧 tab 头 y：与左缘红石 tab 平齐，避开升级 (0) 与配置 (27)。 */
+    private static final int ADJUST_TAB_Y = 54;
+    /** 附加底图 64×90（6 行 × 2 个 12×12 占位格）贴 (8,8) → 面板 80×106。 */
+    private static final int ADJUST_UNDERLAY_W = 64;
+    private static final int ADJUST_UNDERLAY_H = 90;
+    private static final int ADJUST_PANEL_WIDTH = ADJUST_UNDERLAY_W + 2 * CONFIG_UNDERLAY_XY;
+    private static final int ADJUST_PANEL_HEIGHT = ADJUST_UNDERLAY_H + 2 * CONFIG_UNDERLAY_XY;
+    /** 加减按钮：底图像素实测左列 x=5、右列 x=47，6 行 y=4+14i，中间 x=17..46 是数值区。 */
+    private static final int ADJUST_BUTTON_SIZE = 12;
+    private static final int ADJUST_ROWS = 6;
+    private static final int ADJUST_PLUS_X = 5;
+    private static final int ADJUST_MINUS_X = 47;
+    private static final int ADJUST_ROW_Y = 4;
+    private static final int ADJUST_ROW_STEP = 14;
+    private static final int ADJUST_LABEL_X = 17;
+    private static final int ADJUST_LABEL_W = 30;
+    /** 中间 30px 里名称占左侧 18px、数值占右侧 12px：名称靠左，数字不参与左对齐。 */
+    private static final int ADJUST_NAME_W = 18;
+    /** 数值区本地化键：0..2 = X/Y/Z 半径，3..5 = X/Y/Z 偏移（中文见 KERLangHandler）。 */
+    private static final String[] ADJUST_LANG_KEYS = {
+            "kenergyengineering.info.adjust.range_x", "kenergyengineering.info.adjust.range_y", "kenergyengineering.info.adjust.range_z",
+            "kenergyengineering.info.adjust.offset_x", "kenergyengineering.info.adjust.offset_y", "kenergyengineering.info.adjust.offset_z" };
+
     public static void addCommonSidebar(UIElement root, BlockUIMenuType.BlockUIHolder holder, CmMachineBlockEntity machine, UIState uiState) {
-        root.addChild(textureElement(-27, 0, 26, 26, sprite(HANDLER, 159, 211, 26, 26), () -> ideaTooltips(holder), null, null, null));
-        root.addChild(textureElement(-27, 27, 26, 26, sprite(HANDLER, 132, 211, 26, 26), () -> energyInfoTooltips(machine), null, null, null));
+        // 侧栏 tab 使用独立 26×26 图标（icons/*.png）。
+        root.addChild(textureElement(-27, 0, 26, 26, fullTexture(KERConstants.ICON_INFO, 26, 26), () -> ideaTooltips(holder), null, null, null));
+        root.addChild(textureElement(-27, 27, 26, 26, fullTexture(KERConstants.ICON_ENERGY_INFO, 26, 26), () -> energyInfoTooltips(machine), null, null, null));
 
         root.addChild(dynamicTextureElement(
                 -27, 54, 26, 26,
-                () -> sprite(HANDLER, 186, redstoneY(machine), 26, 26),
+                () -> switch (machine.redstoneMode) {
+                    case RedstoneMode.HIGH -> fullTexture(KERConstants.ICON_REDSTONE_HIGH, 26, 26);
+                    case RedstoneMode.LOW -> fullTexture(KERConstants.ICON_REDSTONE_LOW, 26, 26);
+                    default -> fullTexture(KERConstants.ICON_REDSTONE_OFF, 26, 26);
+                },
                 () -> redstoneTooltips(machine),
                 null,
                 () -> cycleRedstone(machine),
                 null));
 
-        var controlButton = textureElement(-27, 81, 26, 26, sprite(HANDLER, 152, 40, 26, 26), () -> controlTooltip(), () -> uiState.setControlOpen(true), null, null);
-        var controlPanel = textureElement(-61, 81, 60, 85, sprite(HANDLER, 91, 40, 60, 85), null, null, null, null);
-        // 1.21.1 新版面配置叠加底图（50x75，含第 4 行主动开关/清空格）：盖住旧 60x85 面板的内区，留 5px 外框。
-        var controlPanelUnderlay = textureElement(-56, 86, 50, 75, fullTexture(KERConstants.PANEL_CONFIG_LEGACY, 50, 75), null, null, null, null);
-        var closeButton = textureElement(-11, 81, 10, 10, IGuiTexture.EMPTY, () -> controlTooltip(), () -> uiState.setControlOpen(false), null, null);
+        // ───── 配置 tab（右缘）：常显 tab 头 + 平滑展开面板（九宫格拼接）─────
+        int configTabY = machine.supportsUpgradeSlots() ? CONFIG_PANEL_Y : 0;
+        var configButton = textureElement(CONFIG_TAB_X, configTabY, CONFIG_TAB_SIZE, CONFIG_TAB_SIZE,
+                fullTexture(KERConstants.ICON_CONFIG, CONFIG_TAB_SIZE, CONFIG_TAB_SIZE),
+                () -> controlTooltip(),
+                () -> {
+                    // 互斥：开配置面板先关升级面板
+                    uiState.setUpgradeOpen(false);
+                    uiState.setControlOpen(!uiState.isControlOpen());
+                },
+                null, null);
 
-        var energyModeBinding = createTransferModeBinding(-54, 145, TransferModeButtonState.U_ENERGY, 0, uiState);
-        var itemModeBinding = createTransferModeBinding(-38, 145, TransferModeButtonState.U_ITEM, 1, uiState);
-        var fluidModeBinding = createTransferModeBinding(-22, 145, TransferModeButtonState.U_FLUID, 2, uiState);
-        var energyModeButton = energyModeBinding.element;
-        var itemModeButton = itemModeBinding.element;
-        var fluidModeButton = fluidModeBinding.element;
+        var configPanel = absolute(new UIElement(), CONFIG_PANEL_LEFT_X, configTabY, CONFIG_PANEL_WIDTH, CONFIG_PANEL_HEIGHT);
+        configPanel.setDisplay(false);
+        List<PanelSlice> configPanelSlices = panelSlices();
+        for (PanelSlice s : configPanelSlices) {
+            configPanel.addChild(s.element());
+        }
+        var configUnderlay = new UIElement().style(style -> style.backgroundTexture(
+                fullTexture(KERConstants.PANEL_CONFIG_LEGACY, OVERLAY_TEX_W, OVERLAY_TEX_H)));
+        configUnderlay.layout(layout -> {
+            layout.positionType(TaffyPosition.ABSOLUTE);
+            layout.left(CONFIG_UNDERLAY_XY);
+            layout.top(CONFIG_UNDERLAY_XY);
+            layout.width(OVERLAY_TEX_W);
+            layout.height(OVERLAY_TEX_H);
+        });
+        configPanel.addChild(configUnderlay);
+        int overlayOriginX = CONFIG_PANEL_LEFT_X + CONFIG_UNDERLAY_XY;
+        int overlayOriginY = configTabY + CONFIG_UNDERLAY_XY;
 
-        Runnable refreshTransferButtons = () -> {
-            energyModeBinding.refresh.run();
-            itemModeBinding.refresh.run();
-            fluidModeBinding.refresh.run();
-        };
-        // Replace each button's click handler with one that refreshes all three immediately
-        rebindClickToRefreshAll(energyModeButton, 0, uiState, refreshTransferButtons);
-        rebindClickToRefreshAll(itemModeButton, 1, uiState, refreshTransferButtons);
-        rebindClickToRefreshAll(fluidModeButton, 2, uiState, refreshTransferButtons);
+        var energyModeButton = textureElement(overlayOriginX + 2, overlayOriginY + 59, 14, 14,
+                IGuiTexture.EMPTY, () -> transferModeTooltip(0), () -> uiState.setSelectedTransferMode(0), null, null)
+                .style(style -> style.zIndex(1));
+        syncTexture(energyModeButton, () -> modeIconTexture(
+                KERConstants.CONFIG_MODE_ENERGY_NORMAL, KERConstants.CONFIG_MODE_ENERGY_HOVER,
+                KERConstants.CONFIG_MODE_ENERGY_SELECTED, KERConstants.CONFIG_MODE_ENERGY_SELECTED_HOVER,
+                uiState.getSelectedTransferMode() == 0, energyModeButton.isHover()));
+        var itemModeButton = textureElement(overlayOriginX + 18, overlayOriginY + 59, 14, 14,
+                IGuiTexture.EMPTY, () -> transferModeTooltip(1), () -> uiState.setSelectedTransferMode(1), null, null)
+                .style(style -> style.zIndex(1));
+        syncTexture(itemModeButton, () -> modeIconTexture(
+                KERConstants.CONFIG_MODE_ITEM_NORMAL, KERConstants.CONFIG_MODE_ITEM_HOVER,
+                KERConstants.CONFIG_MODE_ITEM_SELECTED, KERConstants.CONFIG_MODE_ITEM_SELECTED_HOVER,
+                uiState.getSelectedTransferMode() == 1, itemModeButton.isHover()));
+        var fluidModeButton = textureElement(overlayOriginX + 34, overlayOriginY + 59, 14, 14,
+                IGuiTexture.EMPTY, () -> transferModeTooltip(2), () -> uiState.setSelectedTransferMode(2), null, null)
+                .style(style -> style.zIndex(1));
+        syncTexture(fluidModeButton, () -> modeIconTexture(
+                KERConstants.CONFIG_MODE_FLUID_NORMAL, KERConstants.CONFIG_MODE_FLUID_HOVER,
+                KERConstants.CONFIG_MODE_FLUID_SELECTED, KERConstants.CONFIG_MODE_FLUID_SELECTED_HOVER,
+                uiState.getSelectedTransferMode() == 2, fluidModeButton.isHover()));
 
-        // 面按钮坐标 = 叠加层原点 (-56,86) + 1.21.1 纹理像素坐标（12×12）。
-        var frontButton = faceModeElement(machine, uiState, -37, 103, 0, "kenergyengineering.info.front");
-        var backButton = faceModeElement(machine, uiState, -23, 117, 1, "kenergyengineering.info.back");
-        var leftButton = faceModeElement(machine, uiState, -51, 103, 2, "kenergyengineering.info.left");
-        var rightButton = faceModeElement(machine, uiState, -23, 103, 3, "kenergyengineering.info.right");
-        var upButton = faceModeElement(machine, uiState, -37, 89, 4, "kenergyengineering.info.up");
-        var downButton = faceModeElement(machine, uiState, -37, 117, 5, "kenergyengineering.info.down");
-        // 主动输入/输出切换按钮：第 4 行左右两格（50x75 叠加层 5,45 与 33,45，12×12）。
+        var frontButton = faceModeElement(machine, uiState, overlayOriginX + 19, overlayOriginY + 17, 0, "kenergyengineering.info.front").style(style -> style.zIndex(1));
+        var backButton = faceModeElement(machine, uiState, overlayOriginX + 33, overlayOriginY + 31, 1, "kenergyengineering.info.back").style(style -> style.zIndex(1));
+        var leftButton = faceModeElement(machine, uiState, overlayOriginX + 5, overlayOriginY + 17, 2, "kenergyengineering.info.left").style(style -> style.zIndex(1));
+        var rightButton = faceModeElement(machine, uiState, overlayOriginX + 33, overlayOriginY + 17, 3, "kenergyengineering.info.right").style(style -> style.zIndex(1));
+        var upButton = faceModeElement(machine, uiState, overlayOriginX + 19, overlayOriginY + 3, 4, "kenergyengineering.info.up").style(style -> style.zIndex(1));
+        var downButton = faceModeElement(machine, uiState, overlayOriginX + 19, overlayOriginY + 31, 5, "kenergyengineering.info.down").style(style -> style.zIndex(1));
         var activeInputButton = dynamicTextureElement(
-                -51, 131, 12, 12,
+                overlayOriginX + 5, overlayOriginY + 45, 12, 12,
                 () -> fullTexture(machine.isFaceActiveInput(uiState.getSelectedTransferMode()) ? KERConstants.ICON_FACE_ACTIVE_IN : KERConstants.ICON_FACE_ACTIVE_OFF, 12, 12),
                 () -> activeSwitchTooltip(machine, uiState, false),
                 () -> machine.rpcToServer("rpcToggleFaceActive", uiState.getSelectedTransferMode(), 0),
                 null,
-                uiState::isControlOpen);
+                uiState::isPanelFullyOpen)
+                .style(style -> style.zIndex(1));
         var activeOutputButton = dynamicTextureElement(
-                -23, 131, 12, 12,
+                overlayOriginX + 33, overlayOriginY + 45, 12, 12,
                 () -> fullTexture(machine.isFaceActiveOutput(uiState.getSelectedTransferMode()) ? KERConstants.ICON_FACE_ACTIVE_OUT : KERConstants.ICON_FACE_ACTIVE_OFF, 12, 12),
                 () -> activeSwitchTooltip(machine, uiState, true),
                 () -> machine.rpcToServer("rpcToggleFaceActive", uiState.getSelectedTransferMode(), 1),
                 null,
-                uiState::isControlOpen);
-        // 清空按钮：第 4 行中间格（19,45），当前资源页六面全部禁用并关闭该页主动开关。
+                uiState::isPanelFullyOpen)
+                .style(style -> style.zIndex(1));
         var clearFacesButton = dynamicTextureElement(
-                -37, 131, 12, 12,
+                overlayOriginX + 19, overlayOriginY + 45, 12, 12,
                 () -> fullTexture(KERConstants.ICON_FACE_ALL_OFF, 12, 12),
                 () -> List.of(ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.face_clear")),
                 () -> machine.rpcToServer("rpcClearFaceModes", uiState.getSelectedTransferMode()),
                 null,
-                uiState::isControlOpen);
+                uiState::isPanelFullyOpen)
+                .style(style -> style.zIndex(1));
+        var closeButton = textureElement(CONFIG_PANEL_LEFT_X + CONFIG_PANEL_WIDTH - 14, configTabY, 10, 10, IGuiTexture.EMPTY,
+                () -> controlTooltip(), () -> uiState.setControlOpen(false), null, null)
+                .style(style -> style.zIndex(1));
 
-        root.addChild(controlButton);
-        root.addChild(controlPanel);
-        root.addChild(controlPanelUnderlay);
-        root.addChild(closeButton);
+        root.addChild(configPanel);
+        configPanel.addEventListener(UIEvents.CLICK, event -> {
+            if (event.button == 0 && !isUnderlayTarget(event.target, configUnderlay)) {
+                uiState.setControlOpen(false);
+            }
+        });
+        root.addChild(configButton);
         root.addChild(energyModeButton);
         root.addChild(itemModeButton);
         root.addChild(fluidModeButton);
@@ -189,122 +314,351 @@ public final class KERMachineBlockUIFactory {
         root.addChild(activeInputButton);
         root.addChild(activeOutputButton);
         root.addChild(clearFacesButton);
+        root.addChild(closeButton);
+
+        List<UIElement> configContents = new ArrayList<>(List.of(energyModeButton, itemModeButton, fluidModeButton,
+                frontButton, backButton, leftButton, rightButton, upButton, downButton,
+                activeInputButton, activeOutputButton, clearFacesButton, closeButton));
+        configContents.add(configUnderlay);
+
+        int[] panelWidth = { uiState.isControlOpen() ? -1 : 0 };
 
         Runnable syncSidebar = () -> {
             boolean open = uiState.isControlOpen();
-            controlButton.setDisplay(!open);
-            controlPanel.setDisplay(open);
-            controlPanelUnderlay.setDisplay(open);
-            closeButton.setDisplay(open);
-            energyModeButton.setDisplay(open);
-            itemModeButton.setDisplay(open);
-            fluidModeButton.setDisplay(open);
-            frontButton.setDisplay(open);
-            backButton.setDisplay(open);
-            leftButton.setDisplay(open);
-            rightButton.setDisplay(open);
-            upButton.setDisplay(open);
-            downButton.setDisplay(open);
-            activeInputButton.setDisplay(open);
-            activeOutputButton.setDisplay(open);
-            clearFacesButton.setDisplay(open);
+            int w = panelWidth[0];
+            if (open) {
+                if (w < 0) {
+                    panelWidth[0] = 0;
+                    configPanel.setDisplay(false);
+                    for (UIElement content : configContents) {
+                        content.setDisplay(false);
+                    }
+                    applyPanelSlices(configPanelSlices, 0, 0);
+                } else if (w < CONFIG_PANEL_WIDTH) {
+                    int next = Math.min(w + KERConfig.CLIENT.panelAnimationSpeed("config"), CONFIG_PANEL_WIDTH);
+                    panelWidth[0] = next;
+                    configPanel.setDisplay(next >= CONFIG_PANEL_MIN_VISIBLE);
+                    applyPanelSlices(configPanelSlices, next, panelHeightFor(next, CONFIG_PANEL_WIDTH, CONFIG_PANEL_HEIGHT));
+                } else {
+                    configPanel.setDisplay(true);
+                    applyPanelSlices(configPanelSlices, CONFIG_PANEL_WIDTH, CONFIG_PANEL_HEIGHT);
+                }
+                boolean fullyOpen = panelWidth[0] >= CONFIG_PANEL_WIDTH;
+                uiState.setPanelFullyOpen(fullyOpen);
+                for (UIElement content : configContents) {
+                    content.setDisplay(fullyOpen);
+                }
+            } else {
+                for (UIElement content : configContents) {
+                    content.setDisplay(false);
+                }
+                if (w > 0) {
+                    int next = Math.max(w - KERConfig.CLIENT.panelAnimationSpeed("config"), 0);
+                    panelWidth[0] = next;
+                    configPanel.setDisplay(next >= CONFIG_PANEL_MIN_VISIBLE);
+                    applyPanelSlices(configPanelSlices, next, panelHeightFor(next, CONFIG_PANEL_WIDTH, CONFIG_PANEL_HEIGHT));
+                } else {
+                    panelWidth[0] = -1;
+                    configPanel.setDisplay(false);
+                }
+            }
+            configButton.setDisplay(!uiState.isUpgradeOpen() && panelWidth[0] < CONFIG_TAB_SIZE);
         };
         syncSidebar.run();
         root.addEventListener(UIEvents.TICK, event -> syncSidebar.run());
-
-        // 范围调节侧栏（仅带范围面板的机型）：按钮排在功能按钮下方，面板向左展开
         if (machine.supportsRangeAdjust()) {
-            addAdjustSidebar(root, machine, uiState);
+            addAdjustTab(root, machine, uiState);
         }
     }
 
-    private static final int ADJUST_PANEL_W = 64;
-    private static final int ADJUST_PANEL_H = 90;
-    private static final int ADJUST_BUTTON_SIZE = 12;
-    private static final int ADJUST_ROWS = 6;
-    private static final String[] ADJUST_LANG_KEYS = {
-            "kenergyengineering.info.adjust.range_x", "kenergyengineering.info.adjust.range_y", "kenergyengineering.info.adjust.range_z",
-            "kenergyengineering.info.adjust.offset_x", "kenergyengineering.info.adjust.offset_y", "kenergyengineering.info.adjust.offset_z" };
+    /** 空位收敛判定：event.target 是否位于中间叠加层元素上（自身或其子元素）。 */
+    private static boolean isUnderlayTarget(UIElement target, UIElement underlay) {
+        for (UIElement e = target; e != null; e = e.getParent()) {
+            if (e == underlay) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 对角展开的高度插值：宽度按比例折算高度（从 tab 左上角向右下生长/收回）。 */
+    private static int panelHeightFor(int width, int fullWidth, int fullHeight) {
+        if (width <= 0) {
+            return 0;
+        }
+        return Math.min(fullHeight, width * fullHeight / fullWidth);
+    }
 
     /**
-     * 范围调节侧栏：按钮 (-27,108) 26×26，展开后 64×90 面板向左占用 (-95,81)。
-     * 每行：名称 + 当前值 + 12×12 加减按钮；Shift+点击直接打到端点，普通点击步进 ±1。
-     * 只读行（Y 轴自动的机型）数值显示「自动」，按钮是否摘掉由机器决定。
+     * 升级槽 tab（右缘，配置 tab 上侧，与左缘机器信息 tab y=0 对齐）：
+     * 面板内容为 2×3 六升级槽；开合时经 C→S RPC 同步到服务端，供 quickMoveStack 门控。
      */
-    private static void addAdjustSidebar(UIElement root, CmMachineBlockEntity machine, UIState uiState) {
-        int panelX = -95;
-        int panelY = 81;
-        var toggle = textureElement(-27, 108, 26, 26,
-                fullTexture(KERConstants.ICON_ADJUST, 26, 26),
+    public static void addUpgradeSlotsTab(UIElement root, CmMachineBlockEntity machine, UIState uiState,
+                                          Player player) {
+        addUpgradeSlotsTab(root, uiState, machine.upgradeHandler.getSlots(),
+                index -> upgradeMenuSlot(machine, player, index),
+                open -> {
+                    if (player.level().isClientSide()) {
+                        machine.rpcToServer("rpcSetUpgradePanelOpen", open ? 1 : 0);
+                    }
+                },
+                () -> {
+                    machine.rpcToServer("rpcRequestUpgradeData");
+                });
+    }
+
+    /**
+     * 升级槽侧边 tab 的通用实现：右缘按钮 + 收起态隐藏的九宫格面板。
+     * 便携式能量单元走容器槽同步，reportOpen / onFullyOpen 传 null。
+     */
+    public static void addUpgradeSlotsTab(UIElement root, UIState uiState, int slotCount,
+                                          java.util.function.IntFunction<Slot> slotProvider,
+                                          java.util.function.Consumer<Boolean> reportOpen, Runnable onFullyOpen) {
+        var upgradeButton = textureElement(CONFIG_TAB_X, UPGRADE_TAB_Y, CONFIG_TAB_SIZE, CONFIG_TAB_SIZE,
+                fullTexture(KERConstants.ICON_UPGRADE, CONFIG_TAB_SIZE, CONFIG_TAB_SIZE),
+                () -> List.of(ComponentHelper.translated("kenergyengineering.info.bar_upgrade")),
+                () -> {
+                    uiState.setControlOpen(false);
+                    uiState.setUpgradeOpen(!uiState.isUpgradeOpen());
+                },
+                null, null).style(style -> style.zIndex(1));
+
+        var upgradePanel = absolute(new UIElement(), CONFIG_PANEL_LEFT_X, UPGRADE_PANEL_Y, UPGRADE_PANEL_WIDTH, UPGRADE_PANEL_HEIGHT)
+                .style(style -> style.zIndex(1));
+        upgradePanel.setDisplay(false);
+        List<PanelSlice> upgradePanelSlices = panelSlices();
+        for (PanelSlice s : upgradePanelSlices) {
+            upgradePanel.addChild(s.element());
+        }
+        var upgradeUnderlay = new UIElement().style(style -> style.backgroundTexture(
+                fullTexture(KERConstants.PANEL_UPGRADE_UNDERLAY, PANEL_UPGRADE_UNDERLAY_W, PANEL_UPGRADE_UNDERLAY_H)));
+        upgradeUnderlay.layout(layout -> {
+            layout.positionType(TaffyPosition.ABSOLUTE);
+            layout.left(UPGRADE_PANEL_BORDER);
+            layout.top(UPGRADE_PANEL_BORDER);
+            layout.width(PANEL_UPGRADE_UNDERLAY_W);
+            layout.height(PANEL_UPGRADE_UNDERLAY_H);
+        });
+        upgradePanel.addChild(upgradeUnderlay);
+
+        int slotBaseX = UPGRADE_CONTENT_INSET;
+        int slotBaseY = UPGRADE_CONTENT_INSET;
+        List<UIElement> upgradeContents = new ArrayList<>();
+
+        upgradePanel.addEventListener(UIEvents.CLICK, event -> {
+            if (event.button == 0 && !(event.target instanceof ItemSlot) && !isUnderlayTarget(event.target, upgradeUnderlay)) {
+                uiState.setUpgradeOpen(false);
+            }
+        });
+
+        for (int i = 0; i < slotCount; i++) {
+            int col = i % UPGRADE_COLS;
+            int row = i / UPGRADE_COLS;
+            int sx = slotBaseX + col * (UPGRADE_SLOT_SIZE + UPGRADE_SLOT_GAP);
+            int sy = slotBaseY + row * (UPGRADE_SLOT_SIZE + UPGRADE_SLOT_GAP);
+            ItemSlot slot = upgradePanelSlot(slotProvider.apply(i), sx, sy);
+            upgradePanel.addChild(slot);
+            upgradeContents.add(slot);
+        }
+
+        root.addChild(upgradePanel);
+        root.addChild(upgradeButton);
+        var upgradeCloseButton = textureElement(CONFIG_PANEL_LEFT_X + UPGRADE_PANEL_WIDTH - 14, UPGRADE_PANEL_Y, 10, 10,
+                IGuiTexture.EMPTY, () -> List.of(ComponentHelper.translated("kenergyengineering.info.bar_upgrade")),
+                () -> uiState.setUpgradeOpen(false), null, null).style(style -> style.zIndex(2));
+        root.addChild(upgradeCloseButton);
+        upgradeContents.add(upgradeCloseButton);
+        upgradeContents.add(upgradeUnderlay);
+
+        int[] panelWidth = { uiState.isUpgradeOpen() ? -1 : 0 };
+        int[] reportedOpen = { -1 };
+        boolean[] fullOpenReported = { false };
+        Runnable syncUpgrade = () -> {
+            boolean open = uiState.isUpgradeOpen();
+            int desiredOpen = open ? 1 : 0;
+            if (reportOpen != null && reportedOpen[0] != desiredOpen) {
+                reportedOpen[0] = desiredOpen;
+                reportOpen.accept(open);
+            }
+            int w = panelWidth[0];
+            if (open) {
+                if (w < 0) {
+                    panelWidth[0] = 0;
+                    upgradePanel.setDisplay(false);
+                    for (UIElement content : upgradeContents) {
+                        content.setDisplay(false);
+                    }
+                    applyPanelSlices(upgradePanelSlices, 0, 0);
+                } else if (w < UPGRADE_PANEL_WIDTH) {
+                    int next = Math.min(w + KERConfig.CLIENT.panelAnimationSpeed("upgrade"), UPGRADE_PANEL_WIDTH);
+                    panelWidth[0] = next;
+                    upgradePanel.setDisplay(next >= CONFIG_PANEL_MIN_VISIBLE);
+                    applyPanelSlices(upgradePanelSlices, next, panelHeightFor(next, UPGRADE_PANEL_WIDTH, UPGRADE_PANEL_HEIGHT));
+                } else {
+                    upgradePanel.setDisplay(true);
+                    applyPanelSlices(upgradePanelSlices, UPGRADE_PANEL_WIDTH, UPGRADE_PANEL_HEIGHT);
+                }
+                boolean fullyOpen = panelWidth[0] >= UPGRADE_PANEL_WIDTH;
+                uiState.setUpgradePanelFullyOpen(fullyOpen);
+                for (UIElement content : upgradeContents) {
+                    content.setDisplay(fullyOpen);
+                }
+                if (fullyOpen && !fullOpenReported[0]) {
+                    fullOpenReported[0] = true;
+                    if (onFullyOpen != null) {
+                        onFullyOpen.run();
+                    }
+                }
+            } else {
+                fullOpenReported[0] = false;
+                for (UIElement content : upgradeContents) {
+                    content.setDisplay(false);
+                }
+                if (w > 0) {
+                    int next = Math.max(w - KERConfig.CLIENT.panelAnimationSpeed("upgrade"), 0);
+                    panelWidth[0] = next;
+                    upgradePanel.setDisplay(next >= CONFIG_PANEL_MIN_VISIBLE);
+                    applyPanelSlices(upgradePanelSlices, next, panelHeightFor(next, UPGRADE_PANEL_WIDTH, UPGRADE_PANEL_HEIGHT));
+                } else {
+                    panelWidth[0] = -1;
+                    upgradePanel.setDisplay(false);
+                }
+            }
+            upgradeButton.setDisplay(panelWidth[0] < CONFIG_TAB_SIZE);
+        };
+        syncUpgrade.run();
+        root.addEventListener(UIEvents.TICK, event -> syncUpgrade.run());
+    }
+
+    /**
+     * 范围调节 tab（右缘第三个，y=54）：展开 80×106 面板，6 行加减按钮调节 XYZ 跨度与偏移。
+     * 与配置/升级面板三选一互斥。
+     */
+    private static void addAdjustTab(UIElement root, CmMachineBlockEntity machine, UIState uiState) {
+        var adjustButton = textureElement(CONFIG_TAB_X, ADJUST_TAB_Y, CONFIG_TAB_SIZE, CONFIG_TAB_SIZE,
+                fullTexture(KERConstants.ICON_ADJUST, CONFIG_TAB_SIZE, CONFIG_TAB_SIZE),
                 () -> List.of(ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.adjust.tab")),
-                () -> uiState.setAdjustOpen(!uiState.isAdjustOpen()), null, null);
-        var panel = textureElement(panelX, panelY, ADJUST_PANEL_W, ADJUST_PANEL_H,
-                fullTexture(KERConstants.PANEL_ADJUST, ADJUST_PANEL_W, ADJUST_PANEL_H),
-                null, null, null, null);
-        List<UIElement> contents = new ArrayList<>();
-        contents.add(panel);
-        root.addChild(toggle);
-        root.addChild(panel);
+                () -> uiState.setAdjustOpen(!uiState.isAdjustOpen()),
+                null, null).style(style -> style.zIndex(1));
+
+        var adjustPanel = absolute(new UIElement(), CONFIG_PANEL_LEFT_X, ADJUST_TAB_Y,
+                ADJUST_PANEL_WIDTH, ADJUST_PANEL_HEIGHT);
+        adjustPanel.setDisplay(false);
+        List<PanelSlice> adjustSlices = panelSlices();
+        for (PanelSlice s : adjustSlices) {
+            adjustPanel.addChild(s.element());
+        }
+        var adjustUnderlay = new UIElement().style(style -> style.backgroundTexture(
+                fullTexture(KERConstants.PANEL_ADJUST, ADJUST_UNDERLAY_W, ADJUST_UNDERLAY_H)));
+        adjustUnderlay.layout(layout -> {
+            layout.positionType(TaffyPosition.ABSOLUTE);
+            layout.left(CONFIG_UNDERLAY_XY);
+            layout.top(CONFIG_UNDERLAY_XY);
+            layout.width(ADJUST_UNDERLAY_W);
+            layout.height(ADJUST_UNDERLAY_H);
+        });
+        adjustPanel.addChild(adjustUnderlay);
+        adjustPanel.addEventListener(UIEvents.CLICK, event -> {
+            if (event.button == 0 && !isUnderlayTarget(event.target, adjustUnderlay)) {
+                uiState.setAdjustOpen(false);
+            }
+        });
+
+        int originX = CONFIG_PANEL_LEFT_X + CONFIG_UNDERLAY_XY;
+        int originY = ADJUST_TAB_Y + CONFIG_UNDERLAY_XY;
+        List<UIElement> adjustContents = new ArrayList<>();
+        adjustContents.add(adjustUnderlay);
 
         for (int row = 0; row < ADJUST_ROWS; row++) {
             final int index = row;
-            int y = panelY + 4 + row * 14;
+            int y = originY + ADJUST_ROW_Y + row * ADJUST_ROW_STEP;
             boolean locked = machine.isAdjustRowLocked(index);
             if (!machine.hidesAdjustRowButton(index)) {
-                var plus = adjustValueButton(machine, index, 1, panelX + 5, y);
-                var minus = adjustValueButton(machine, index, -1, panelX + 47, y);
+                var plus = adjustValueButton(machine, index, 1, originX + ADJUST_PLUS_X, y);
+                var minus = adjustValueButton(machine, index, -1, originX + ADJUST_MINUS_X, y);
                 root.addChild(plus);
                 root.addChild(minus);
-                contents.add(plus);
-                contents.add(minus);
-                // 只读行（如信标 Y 轴）按钮保留原样但点了没反应；服务端 rpcAdjustRange 另有同一条拒绝
+                adjustContents.add(plus);
+                adjustContents.add(minus);
             }
             var name = new Label();
-            name.textStyle(style -> style.textColor(0xFFFFFFFF).textShadow(false).fontSize(7));
+            name.textStyle(style -> style.textColor(0xFFB5B5B5).textShadow(false).fontSize(7)
+                    .textAlignVertical(Vertical.CENTER).textAlignHorizontal(Horizontal.LEFT));
             name.setText(ComponentHelper.translated(ADJUST_LANG_KEYS[index]));
-            absolute(name, panelX + 17, y, 30, ADJUST_BUTTON_SIZE).style(style -> style.zIndex(1));
-            contents.add(name);
+            absolute(name, originX + ADJUST_LABEL_X, y, ADJUST_NAME_W, ADJUST_BUTTON_SIZE)
+                    .style(style -> style.zIndex(1));
 
             var value = new Label();
-            value.textStyle(style -> style.textColor(0xFFFFD37F).textShadow(false).fontSize(7));
-            Runnable refresh = () -> value.setText(locked
-                    ? ComponentHelper.translated("kenergyengineering.info.adjust.auto")
-                    : Component.literal(machine.adjustDisplayValue(index)));
+            value.textStyle(style -> style.textColor(0xFFB5B5B5).textShadow(false).fontSize(7)
+                    .textAlignVertical(Vertical.CENTER).textAlignHorizontal(Horizontal.RIGHT));
+            Runnable refresh = () -> value.setText(locked ? ComponentHelper.translated("kenergyengineering.info.adjust.auto") : Component.literal(machine.adjustDisplayValue(index)));
             refresh.run();
             value.addEventListener(UIEvents.TICK, event -> refresh.run());
-            absolute(value, panelX + 40, y, 20, ADJUST_BUTTON_SIZE).style(style -> style.zIndex(1));
-            contents.add(value);
+            absolute(value, originX + ADJUST_LABEL_X + (locked ? ADJUST_NAME_W - 6 : ADJUST_NAME_W), y,
+                    ADJUST_LABEL_W - ADJUST_NAME_W + (locked ? 6 : 0), ADJUST_BUTTON_SIZE)
+                    .style(style -> style.zIndex(1));
 
             root.addChild(name);
             root.addChild(value);
+            adjustContents.add(name);
+            adjustContents.add(value);
         }
-        var closeButton = textureElement(panelX + ADJUST_PANEL_W - 12, panelY + 2, 10, 10,
-                IGuiTexture.EMPTY, null, () -> uiState.setAdjustOpen(false), null, null)
-                .style(style -> style.zIndex(2));
-        root.addChild(closeButton);
-        contents.add(closeButton);
 
-        Runnable sync = () -> {
-            boolean visible = !uiState.isControlOpen();
-            boolean open = visible && uiState.isAdjustOpen();
-            toggle.setDisplay(visible);
-            for (UIElement content : contents) {
-                content.setDisplay(open);
+        var adjustClose = textureElement(CONFIG_PANEL_LEFT_X + ADJUST_PANEL_WIDTH - 14, ADJUST_TAB_Y, 10, 10,
+                IGuiTexture.EMPTY, null,
+                () -> uiState.setAdjustOpen(false), null, null).style(style -> style.zIndex(2));
+        root.addChild(adjustClose);
+        adjustContents.add(adjustClose);
+
+        root.addChild(adjustPanel);
+        root.addChild(adjustButton);
+
+        int[] panelWidth = { uiState.isAdjustOpen() ? -1 : 0 };
+        Runnable syncAdjust = () -> {
+            boolean open = uiState.isAdjustOpen();
+            int w = panelWidth[0];
+            if (open) {
+                if (w < 0) {
+                    panelWidth[0] = 0;
+                    adjustPanel.setDisplay(false);
+                    for (UIElement content : adjustContents) content.setDisplay(false);
+                    applyPanelSlices(adjustSlices, 0, 0);
+                } else if (w < ADJUST_PANEL_WIDTH) {
+                    int next = Math.min(w + KERConfig.CLIENT.panelAnimationSpeed("adjust"), ADJUST_PANEL_WIDTH);
+                    panelWidth[0] = next;
+                    adjustPanel.setDisplay(next >= CONFIG_PANEL_MIN_VISIBLE);
+                    applyPanelSlices(adjustSlices, next, panelHeightFor(next, ADJUST_PANEL_WIDTH, ADJUST_PANEL_HEIGHT));
+                } else {
+                    adjustPanel.setDisplay(true);
+                    applyPanelSlices(adjustSlices, ADJUST_PANEL_WIDTH, ADJUST_PANEL_HEIGHT);
+                }
+                boolean fullyOpen = panelWidth[0] >= ADJUST_PANEL_WIDTH;
+                for (UIElement content : adjustContents) content.setDisplay(fullyOpen);
+            } else {
+                for (UIElement content : adjustContents) content.setDisplay(false);
+                if (w > 0) {
+                    int next = Math.max(w - KERConfig.CLIENT.panelAnimationSpeed("adjust"), 0);
+                    panelWidth[0] = next;
+                    adjustPanel.setDisplay(next >= CONFIG_PANEL_MIN_VISIBLE);
+                    applyPanelSlices(adjustSlices, next, panelHeightFor(next, ADJUST_PANEL_WIDTH, ADJUST_PANEL_HEIGHT));
+                } else {
+                    panelWidth[0] = -1;
+                    adjustPanel.setDisplay(false);
+                }
             }
+            adjustButton.setDisplay(!uiState.isControlOpen() && !uiState.isUpgradeOpen() && panelWidth[0] < CONFIG_TAB_SIZE);
         };
-        sync.run();
-        root.addEventListener(UIEvents.TICK, event -> sync.run());
+        syncAdjust.run();
+        root.addEventListener(UIEvents.TICK, event -> syncAdjust.run());
     }
 
-    /** 范围面板一行里的加/减按钮：12×12 独立素材，常态/悬停两张；无 tooltip。 */
+    /** 一行里的加/减按钮：12×12 独立素材，常态/悬停两张；无 tooltip。 */
     private static UIElement adjustValueButton(CmMachineBlockEntity machine, int row, int delta, int x, int y) {
         var button = textureElement(x, y, ADJUST_BUTTON_SIZE, ADJUST_BUTTON_SIZE, IGuiTexture.EMPTY,
                 null, null, null, null).style(style -> style.zIndex(1));
         button.addEventListener(UIEvents.MOUSE_DOWN, event -> {
             if (event.button != 0) return;
-            // 只读行（Y 轴自动）的按钮留在原位但点了没反应；服务端 rpcAdjustRange 另有同一条拒绝
             if (machine.isAdjustRowLocked(row)) return;
-            // Shift 沿按钮方向直接打到端点：加号 → 最大、减号 → 最小；普通点击步进 ±1（半径 ±0.5）。
             int mode = event.isShiftDown() ? delta : 0;
             machine.rpcToServer("rpcAdjustRange", row, delta, mode);
         });
@@ -316,6 +670,95 @@ public final class KERMachineBlockUIFactory {
         return button;
     }
 
+    /** 配置面板类型按钮贴图（14×14 整图）：未选中取 normal/hover，选中取 selected/selected_hover。 */
+    private static IGuiTexture modeIconTexture(Identifier normal, Identifier hover, Identifier selected,
+                                               Identifier selectedHover, boolean isSelected, boolean isHover) {
+        Identifier texture = isSelected ? (isHover ? selectedHover : selected) : (isHover ? hover : normal);
+        return fullTexture(texture, 14, 14);
+    }
+
+    private static List<PanelSlice> panelSlices() {
+        return List.of(
+                slice(0, 0, CONFIG_PANEL_BORDER, CONFIG_PANEL_BORDER, 0, 0),
+                slice(PANEL_SRC_SIZE - CONFIG_PANEL_BORDER, 0, CONFIG_PANEL_BORDER, CONFIG_PANEL_BORDER, 2, 0),
+                slice(0, PANEL_SRC_SIZE - CONFIG_PANEL_BORDER, CONFIG_PANEL_BORDER, CONFIG_PANEL_BORDER, 0, 2),
+                slice(PANEL_SRC_SIZE - CONFIG_PANEL_BORDER, PANEL_SRC_SIZE - CONFIG_PANEL_BORDER, CONFIG_PANEL_BORDER, CONFIG_PANEL_BORDER, 2, 2),
+                slice(CONFIG_PANEL_BORDER, 0, PANEL_SRC_SIZE - 2 * CONFIG_PANEL_BORDER, CONFIG_PANEL_BORDER, 1, 0),
+                slice(CONFIG_PANEL_BORDER, PANEL_SRC_SIZE - CONFIG_PANEL_BORDER, PANEL_SRC_SIZE - 2 * CONFIG_PANEL_BORDER, CONFIG_PANEL_BORDER, 1, 2),
+                slice(0, CONFIG_PANEL_BORDER, CONFIG_PANEL_BORDER, PANEL_SRC_SIZE - 2 * CONFIG_PANEL_BORDER, 0, 1),
+                slice(PANEL_SRC_SIZE - CONFIG_PANEL_BORDER, CONFIG_PANEL_BORDER, CONFIG_PANEL_BORDER, PANEL_SRC_SIZE - 2 * CONFIG_PANEL_BORDER, 2, 1),
+                slice(CONFIG_PANEL_BORDER, CONFIG_PANEL_BORDER, PANEL_SRC_SIZE - 2 * CONFIG_PANEL_BORDER, PANEL_SRC_SIZE - 2 * CONFIG_PANEL_BORDER, 1, 1));
+    }
+
+    /**
+     * 机器侧升级槽的容器槽：叠加展开态门控，收起时把它从快捷移动候选里剔除，
+     * 物品不会被 Shift 进不可见的槽。
+     */
+    private static Slot upgradeMenuSlot(CmMachineBlockEntity machine, Player player, int index) {
+        return new SlotItemHandler(machine.upgradeHandler, index, 0, 0) {
+
+            @Override
+            public boolean mayPlace(net.minecraft.world.item.ItemStack stack) {
+                if (!player.level().isClientSide() && !machine.isUpgradePanelOpenFor(player)) {
+                    return false;
+                }
+                return super.mayPlace(stack);
+            }
+        };
+    }
+
+    /** 升级面板内 18×18 槽：升级槽专用底图 + quickMovePriority(1000) + 空槽 tooltip。 */
+    private static ItemSlot upgradePanelSlot(Slot slot, int x, int y) {
+        var itemSlot = itemSlot(slot, x, y, false, UPGRADE_SLOT_SIZE, fullTexture(KERConstants.UPGRADE_SLOT_BG, UPGRADE_SLOT_SIZE, UPGRADE_SLOT_SIZE));
+        itemSlot.slotStyle(style -> style.quickMovePriority(1000));
+        itemSlot.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> {
+            if (slot.getItem().isEmpty()) {
+                event.hoverTooltips = HoverTooltips.create(emptyUpgradeSlotTooltip());
+            }
+        });
+        return itemSlot;
+    }
+
+    /**
+     * 九宫格切片：源矩形（panel_sliced.png 内）+ 列/行角色。
+     * colRole: 0=左列（固定宽）、1=中列（伸缩）、2=右列（固定宽）；rowRole 同理。
+     */
+    private record PanelSlice(UIElement element, SpriteTexture texture, int srcU, int srcV, int srcW, int srcH,
+                              int colRole, int rowRole) {}
+
+    private static PanelSlice slice(int srcU, int srcV, int srcW, int srcH, int colRole, int rowRole) {
+        var tex = SpriteTexture.of(KERConstants.PANEL_SLICED).setSprite(srcU, srcV, srcW, srcH);
+        var element = new UIElement().style(style -> style.backgroundTexture(tex));
+        return new PanelSlice(element, tex, srcU, srcV, srcW, srcH, colRole, rowRole);
+    }
+
+    /** 应用面板尺寸（左缘钉住，左→右生长）：四角固定，边/心随目标宽高拉伸填充。 */
+    private static void applyPanelSlices(List<PanelSlice> slices, int width, int height) {
+        int b = CONFIG_PANEL_BORDER;
+        int midW = Math.max(width - 2 * b, 0);
+        int midH = Math.max(height - 2 * b, 0);
+        for (PanelSlice s : slices) {
+            int x = switch (s.colRole()) {
+                case 0 -> 0;
+                case 1 -> b;
+                default -> width - b;
+            };
+            int w = s.colRole() == 1 ? midW : b;
+            int y = switch (s.rowRole()) {
+                case 0 -> 0;
+                case 1 -> b;
+                default -> height - b;
+            };
+            int h = s.rowRole() == 1 ? midH : b;
+            s.element().layout(layout -> {
+                layout.positionType(TaffyPosition.ABSOLUTE);
+                layout.left(x);
+                layout.top(y);
+                layout.width(w);
+                layout.height(h);
+            });
+        }
+    }
     /**
      * Creates a standard 18x18 machine item slot with no background
      * ({@link IGuiTexture#EMPTY}).
@@ -1161,30 +1604,34 @@ public final class KERMachineBlockUIFactory {
         return ComponentHelper.translated("kenergyengineering.upgrade_slot");
     }
 
-    public static final class UIState {
+public static final class UIState {
 
         private static final Map<String, Snapshot> CACHE = new ConcurrentHashMap<>();
 
         private final String key;
         private int selectedTransferMode;
         private boolean controlOpen;
+        private boolean upgradeOpen;
         private boolean adjustOpen;
+        /** 视图态（不入快照）：展开面板动画是否已到全开；仅供 faceModeElement 等内部 syncDisplay 联动查询。 */
+        private boolean panelFullyOpen;
+        /** 视图态（不入快照）：升级槽面板动画是否已全开。 */
+        private boolean upgradePanelFullyOpen;
 
         public UIState(BlockUIMenuType.BlockUIHolder holder) {
-            this.key = holder.player.getUUID() + "@" + holder.pos.asLong();
+            this(holder.player.getUUID() + "@" + holder.pos.asLong());
+        }
+
+        /** 非方块界面（便携式能量单元等）用自造 key 复用同一套面板开合记忆。 */
+        public UIState(String key) {
+            this.key = key;
             Snapshot snapshot = CACHE.computeIfAbsent(key, ignored -> new Snapshot());
             this.selectedTransferMode = snapshot.selectedTransferMode;
             this.controlOpen = snapshot.controlOpen;
+            this.upgradeOpen = snapshot.upgradeOpen;
             this.adjustOpen = snapshot.adjustOpen;
-        }
-
-        public boolean isAdjustOpen() {
-            return adjustOpen;
-        }
-
-        public void setAdjustOpen(boolean adjustOpen) {
-            this.adjustOpen = adjustOpen;
-            snapshot().adjustOpen = adjustOpen;
+            this.panelFullyOpen = false;
+            this.upgradePanelFullyOpen = false;
         }
 
         public int getSelectedTransferMode() {
@@ -1201,8 +1648,69 @@ public final class KERMachineBlockUIFactory {
         }
 
         public void setControlOpen(boolean controlOpen) {
+            // 三选一互斥：展开配置面板时收起升级与范围调节面板（快照同步写回，跨次打开不串态）
+            if (controlOpen) {
+                this.upgradeOpen = false;
+                this.adjustOpen = false;
+                snapshot().upgradeOpen = false;
+                snapshot().adjustOpen = false;
+            }
             this.controlOpen = controlOpen;
             snapshot().controlOpen = controlOpen;
+            if (!controlOpen) {
+                panelFullyOpen = false;
+            }
+        }
+
+        public boolean isUpgradeOpen() {
+            return upgradeOpen;
+        }
+
+        public void setUpgradeOpen(boolean upgradeOpen) {
+            if (upgradeOpen) {
+                this.controlOpen = false;
+                this.adjustOpen = false;
+                snapshot().controlOpen = false;
+                snapshot().adjustOpen = false;
+            }
+            this.upgradeOpen = upgradeOpen;
+            snapshot().upgradeOpen = upgradeOpen;
+            if (!upgradeOpen) {
+                upgradePanelFullyOpen = false;
+            }
+        }
+
+        public boolean isAdjustOpen() {
+            return adjustOpen;
+        }
+
+        public void setAdjustOpen(boolean adjustOpen) {
+            if (adjustOpen) {
+                this.controlOpen = false;
+                this.upgradeOpen = false;
+                snapshot().controlOpen = false;
+                snapshot().upgradeOpen = false;
+            }
+            this.adjustOpen = adjustOpen;
+            snapshot().adjustOpen = adjustOpen;
+        }
+
+        /** 展开面板动画是否已全开（视图态，仅当前帧有效）。 */
+        public boolean isPanelFullyOpen() {
+            return panelFullyOpen;
+        }
+
+        private void setPanelFullyOpen(boolean panelFullyOpen) {
+            this.panelFullyOpen = panelFullyOpen;
+        }
+
+        /** 升级槽面板动画是否已全开（视图态）。 */
+        public boolean isUpgradePanelFullyOpen() {
+            return upgradePanelFullyOpen;
+        }
+
+        private void setUpgradePanelFullyOpen(boolean upgradePanelFullyOpen) {
+            this.upgradePanelFullyOpen = upgradePanelFullyOpen;
         }
 
         private Snapshot snapshot() {
@@ -1214,6 +1722,7 @@ public final class KERMachineBlockUIFactory {
 
         private int selectedTransferMode;
         private boolean controlOpen;
+        private boolean upgradeOpen;
         private boolean adjustOpen;
     }
 }

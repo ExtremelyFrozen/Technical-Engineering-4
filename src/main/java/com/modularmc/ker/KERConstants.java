@@ -9,6 +9,31 @@ public class KERConstants {
     public static final Identifier JEI_HANDLER_2 = KER.id("textures/gui/jei_handler2.png");
     public static final Identifier MACHINE_GUI = KER.id("textures/gui/machine_gui.png"); // 176x166 内容于 256x256 画布
 
+    // 侧边展开面板素材（1.21.1 分离式 tab：九宫格底图 + 图标）
+    public static final Identifier PANEL_SLICED = KER.id("textures/gui/panels/panel_sliced.png"); // 128x128，四角 4x4 固定
+    public static final Identifier ICON_CONFIG = KER.id("textures/gui/icons/config.png"); // 26x26
+    public static final Identifier ICON_UPGRADE = KER.id("textures/gui/icons/upgrade.png"); // 26x26
+    public static final Identifier ICON_INFO = KER.id("textures/gui/icons/info.png"); // 26x26
+    public static final Identifier ICON_ENERGY_INFO = KER.id("textures/gui/icons/energy_info.png"); // 26x26
+    public static final Identifier ICON_REDSTONE_OFF = KER.id("textures/gui/icons/redstone_off.png"); // 26x26
+    public static final Identifier ICON_REDSTONE_LOW = KER.id("textures/gui/icons/redstone_low.png"); // 26x26
+    public static final Identifier ICON_REDSTONE_HIGH = KER.id("textures/gui/icons/redstone_high.png"); // 26x26
+    public static final Identifier PANEL_UPGRADE_UNDERLAY = KER.id("textures/gui/panels/panel_upgrade_underlay.png"); // 42x62
+    public static final Identifier UPGRADE_SLOT_BG = KER.id("textures/gui/slots/upgrade_slot.png"); // 18x18
+    // 配置面板资源页按钮（14x14）：能量 / 物品 / 流体 × 常态 / 悬停 / 选中 / 选中悬停
+    public static final Identifier CONFIG_MODE_ENERGY_NORMAL = KER.id("textures/gui/buttons/config_mode_energy_normal.png");
+    public static final Identifier CONFIG_MODE_ENERGY_HOVER = KER.id("textures/gui/buttons/config_mode_energy_hover.png");
+    public static final Identifier CONFIG_MODE_ENERGY_SELECTED = KER.id("textures/gui/buttons/config_mode_energy_selected.png");
+    public static final Identifier CONFIG_MODE_ENERGY_SELECTED_HOVER = KER.id("textures/gui/buttons/config_mode_energy_selected_hover.png");
+    public static final Identifier CONFIG_MODE_ITEM_NORMAL = KER.id("textures/gui/buttons/config_mode_item_normal.png");
+    public static final Identifier CONFIG_MODE_ITEM_HOVER = KER.id("textures/gui/buttons/config_mode_item_hover.png");
+    public static final Identifier CONFIG_MODE_ITEM_SELECTED = KER.id("textures/gui/buttons/config_mode_item_selected.png");
+    public static final Identifier CONFIG_MODE_ITEM_SELECTED_HOVER = KER.id("textures/gui/buttons/config_mode_item_selected_hover.png");
+    public static final Identifier CONFIG_MODE_FLUID_NORMAL = KER.id("textures/gui/buttons/config_mode_fluid_normal.png");
+    public static final Identifier CONFIG_MODE_FLUID_HOVER = KER.id("textures/gui/buttons/config_mode_fluid_hover.png");
+    public static final Identifier CONFIG_MODE_FLUID_SELECTED = KER.id("textures/gui/buttons/config_mode_fluid_selected.png");
+    public static final Identifier CONFIG_MODE_FLUID_SELECTED_HOVER = KER.id("textures/gui/buttons/config_mode_fluid_selected_hover.png");
+
     // 范围调节面板素材（从 1.21.1 移植）
     public static final Identifier ICON_ADJUST = KER.id("textures/gui/icons/adjust.png"); // 26x26
     public static final Identifier PANEL_ADJUST = KER.id("textures/gui/panels/panel_adjust.png"); // 64x90
