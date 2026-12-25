@@ -176,8 +176,8 @@ public class CableBlockEntity extends CmBlockEntity implements ITransmitterProvi
         long stored = net != null ? net.getBuffer() : transmitter.getBuffer();
         long cap = net != null ? net.getCapacity() : transmitter.getCapacity();
         long rate = net != null ? net.netThroughput() : transmitter.getThroughput();
-        root.addChild(label(8, 20, "Stored: " + stored + " / " + cap + " FE"));
-        root.addChild(label(8, 32, "Rate: " + rate + " FE/t"));
+        root.addChild(label(8, 20, "Stored: " + com.modularmc.ker.utils.CompactNumber.format(stored) + " / " + com.modularmc.ker.utils.CompactNumber.format(cap) + " FE"));
+        root.addChild(label(8, 32, "Rate: " + com.modularmc.ker.utils.CompactNumber.format(rate) + " FE/t"));
         return KERMachineBlockUIFactory.buildModularUI(root, holder.player);
     }
 

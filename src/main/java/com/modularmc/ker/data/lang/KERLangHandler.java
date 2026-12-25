@@ -60,14 +60,9 @@ public final class KERLangHandler {
 
     // ── Common ──────────────────────────────────────────────────────
     private static void addCommon() {
-        add("cable.0", "Transfer: 200 FE/t", "传输速率: 200 FE/t");
-        add("cable.1", "Buffer: 1,000 FE", "能量缓冲: 1,000 FE");
-        add("cable_quartz.0", "Transfer: 1,000 FE/t", "传输速率: 1,000 FE/t");
-        add("cable_quartz.1", "Buffer: 20,000 FE", "能量缓冲: 20,000 FE");
-        add("cable_azure.0", "Transfer: 4,000 FE/t", "传输速率: 4,000 FE/t");
-        add("cable_azure.1", "Buffer: 50,000 FE", "能量缓冲: 50,000 FE");
-        add("cable_star.0", "Transfer: 200,000 FE/t", "传输速率: 200,000 FE/t");
-        add("cable_star.1", "Buffer: Infinite", "能量缓冲: 无限");
+        add("cable.tooltip.rate", "Transfer: %s FE/t", "传输速率：%s FE/t");
+        add("cable.tooltip.buffer", "Buffer: %s FE", "能量缓冲：%s FE");
+        add("cable.tooltip.infinite", "Infinite", "无限");
         // 扳手切换连接模式的动作栏反馈（设备边：输出/输入；管道间边：连接/断开）
         add("connection_mode.none", "Disconnected", "断开");
         add("connection_mode.normal", "Connected", "连接");
@@ -278,6 +273,10 @@ public final class KERLangHandler {
         add("info.bar_upgrade", "Upgrades: ", "升级: ");
         add("info.bar_energy_fact", "Actual Power: ", "实际功率: ");
         add("info.bar_energy_max", "Maximum Power: ", "最大功率: ");
+        add("info.bar_energy_use", "Current FE/t: ", "当前 FE/t: ");
+        add("info.bar_energy_use_max", "Peak FE/t: ", "峰值 FE/t: ");
+        add("info.progress_ticks", "%s / %s tick", "%s / %s tick");
+        add("info.fuel_ticks", "%s / %s tick", "%s / %s tick");
         add("info.bar_energy_in_max", "Maximum Energy Input: ", "最大能量输入功率: ");
         add("info.bar_energy_out_max", "Maximum Energy Output: ", "最大能量输出功率: ");
         add("info.bar_item_in_max", "Maximum Item Input: ", "最大物品输入功率: ");

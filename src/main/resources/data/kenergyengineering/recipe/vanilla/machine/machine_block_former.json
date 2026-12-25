@@ -1,0 +1,14 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"pattern": ["BDB", "ACA", "BVB"],
+	"key": {
+		"A": "minecraft:piston",
+		"B": "#c:plates/iron",
+		"C": "kenergyengineering:redstone_storer",
+		"V": "kenergyengineering:redstone_ai",
+		"D": "kenergyengineering:mould_compressed_large"
+	},
+	"result": {
+		"id": "kenergyengineering:machine_block_former"
+	}
+}

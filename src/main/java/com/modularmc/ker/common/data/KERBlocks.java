@@ -291,7 +291,10 @@ public class KERBlocks {
                 .strength(1.0f, 3.0f)
                 .noOcclusion()
                 .sound(SoundType.GLASS));
-        registerTENBaseBlockItem(name, holder);
+        var key = ResourceKey.create(Registries.ITEM,
+                Identifier.fromNamespaceAndPath(KER.MOD_ID, name));
+        ITEMS.register(name, () -> new com.modularmc.ker.common.item.CableBlockItem(holder.get(),
+                new Item.Properties().useBlockDescriptionPrefix().setId(key)));
         CABLES.add(holder);
         ALL_FUNCTIONAL.add(holder);
         return holder;

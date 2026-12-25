@@ -77,6 +77,10 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     @Persisted
     @DescSynced
     public int maxFuel = 0;
+    /** 当前一份燃料修正后的总持续 tick；开烧时按总能量 ÷ 实际产出率写入。 */
+    @Persisted
+    @DescSynced
+    public int fuelTicksTotal = 0;
     @Persisted
     @DescSynced
     public int energyRec = 0;       // E_REC
@@ -1684,6 +1688,19 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     public void advanceProgress(int ticks) {
         progress = Math.min(maxProgress, progress + ticks);
         setChanged();
+    }
+
+    public int fuelTotalTicks() {
+        return Math.max(0, fuelTicksTotal);
+    }
+
+    /** 已消耗 tick：按已耗 FE 占比折算，与燃料条填充比例同源。 */
+    public int fuelDoneTicks() {
+        int total = fuelTotalTicks();
+        if (total <= 0 || maxFuel <= 0) return 0;
+        int consumed = Math.max(0, maxFuel - fuel);
+        long done = Math.round((double) total * consumed / maxFuel);
+        return (int) Math.max(0, Math.min(total, done));
     }
 
     /** 单流水线进度比例；多流水线机器（熔炼机）按 lane 覆写。 */

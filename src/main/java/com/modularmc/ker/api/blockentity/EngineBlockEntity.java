@@ -127,8 +127,13 @@ public abstract class EngineBlockEntity extends CmMachineBlockEntity {
 
         FuelProfile profile = fuelProfile(fuelStack);
         if (profile.isEmpty()) {
-            // 燃料烧完且没有下一份：修正倍率归位，面板回到引擎额定功率
+            // 燃料烧完且没有下一份：修正倍率归位，面板回到引擎额定功率；
+            // 燃料条的「总刻度」一并清零，免得空条上还挂着上一份的读数
             fuelRateMultiplier = 1.0;
+            if (fuelTicksTotal != 0) {
+                fuelTicksTotal = 0;
+                setChanged();
+            }
             setActive(false);
             enterIdle();
             return;
@@ -142,6 +147,10 @@ public abstract class EngineBlockEntity extends CmMachineBlockEntity {
         fuelRateMultiplier = profile.rateMultiplier();
         fuel = safeMultiply(profile.budget(), portions);
         maxFuel = fuel;
+        // 修正后的持续时间 = 本次装填的总能量 ÷ 实际产出率（已含升级功率倍率与并行运行数）。
+        // 无升级时它就是配方的 durationTicks；装了倍率卡后按 Σpower 缩短。
+        int perTick = safeMultiply(getActualEfficiency(), batchSize);
+        fuelTicksTotal = perTick > 0 ? (int) Math.ceil((double) fuel / perTick) : 0;
         setActive(true);
     }
 

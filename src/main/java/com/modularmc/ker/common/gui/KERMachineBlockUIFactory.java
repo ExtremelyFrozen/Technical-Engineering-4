@@ -384,7 +384,7 @@ public final class KERMachineBlockUIFactory {
             @Override
             public boolean mayPlace(net.minecraft.world.item.ItemStack stack) {
                 var type = machine.slotType(getSlotIndex());
-                return type.canIn() && machine.valid(getSlotIndex(), stack) && super.mayPlace(stack);
+                return type.canIn() && machine.canPlaceItem(getSlotIndex(), stack) && super.mayPlace(stack);
             }
 
             @Override
@@ -434,7 +434,7 @@ public final class KERMachineBlockUIFactory {
     }
 
     private static ItemSlot itemSlot(Slot slot, int x, int y, boolean isPlayerSlot, int size, IGuiTexture background) {
-        var itemSlot = absolute(new ItemSlot(slot), x, y, size, size);
+        var itemSlot = absolute(new CompactCountItemSlot(slot), x, y, size, size);
         itemSlot.style(style -> style.backgroundTexture(background));
         itemSlot.slotStyle(style -> style
                 .slotOverlay(IGuiTexture.EMPTY)
@@ -742,10 +742,13 @@ public final class KERMachineBlockUIFactory {
                 .layout(layout -> layout.paddingAll(0)));
         progress.barBackground.style(style -> style.backgroundTexture(IGuiTexture.EMPTY));
         progress.label.setDisplay(false);
-        progress.progressBarStyle(style -> style.fillDirection(FillDirection.LEFT_TO_RIGHT).interpolate(false));
+        progress.progressBarStyle(style -> style.fillDirection(FillDirection.LEFT_TO_RIGHT).interpolate(true).interpolateStep(0.1f));
         progress.bindDataSource(SupplierDataSource.of(() -> (float) machine.progressFraction(lane)));
         if (showPercent) {
-            progress.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> event.hoverTooltips = HoverTooltips.create(ComponentHelper.make((int) (machine.progressFraction(lane) * 100) + "%")));
+            // 读数用配方刻度而不是百分比：已推进刻度 / 配方耗时刻度，与进度条填充同源。
+            progress.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> event.hoverTooltips = HoverTooltips.create(
+                    Component.translatable("kenergyengineering.info.progress_ticks",
+                            machine.progressDoneTicks(lane), machine.progressTotalTicks(lane))));
         }
         MachineProgressShortcut.bind(progress, machine);
         return progress;
@@ -1102,7 +1105,7 @@ public final class KERMachineBlockUIFactory {
     }
 
     private static Supplier<List<Component>> fuelTooltip(CmMachineBlockEntity machine, boolean displayValue) {
-        return () -> displayValue ? List.of(DisplayHelper.join(machine.fuel, machine.maxFuel)) : List.of(ComponentHelper.make((int) (fuelPercent(machine) * 100) + "%"));
+        return () -> List.of(Component.translatable("kenergyengineering.info.fuel_ticks", machine.fuelDoneTicks(), machine.fuelTotalTicks()));
     }
 
     private static Supplier<List<Component>> energyGaugeTooltip(CmMachineBlockEntity machine, boolean displayValue) {
@@ -1128,10 +1131,10 @@ public final class KERMachineBlockUIFactory {
     private static List<Component> energyInfoTooltips(CmMachineBlockEntity machine) {
         var list = new ArrayList<Component>();
         list.add(ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.bar_energy"));
-        list.add(ComponentHelper.translated("kenergyengineering.info.bar_energy_fact"));
-        list.add(ComponentHelper.translated(ComponentHelper.RED, Math.abs(machine.eff) + " FE/t"));
-        list.add(ComponentHelper.translated("kenergyengineering.info.bar_energy_max"));
-        list.add(ComponentHelper.translated(ComponentHelper.RED, machine.effAuc + " FE/t"));
+        list.add(ComponentHelper.translated("kenergyengineering.info.bar_energy_use"));
+        list.add(ComponentHelper.translated(ComponentHelper.RED, machine.energyUse + " FE/t"));
+        list.add(ComponentHelper.translated("kenergyengineering.info.bar_energy_use_max"));
+        list.add(ComponentHelper.translated(ComponentHelper.RED, machine.energyUseMax + " FE/t"));
         // 1.21.1 面权限语义下外部传输不限速，旧的 FE/t、IS/t、mB/t 速率上限提示已移除
         return list;
     }
