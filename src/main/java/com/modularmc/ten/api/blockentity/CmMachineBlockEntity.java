@@ -121,6 +121,47 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     @DescSynced
     public boolean rangeVisible = false;
 
+    // ───── 范围调节面板：设备的 XYZ 半径与 XYZ 相对偏移（服务端权威）─────
+    /** 范围调节面板六行对应的同步字段名：0..2 = 范围 XYZ，3..5 = 偏移 XYZ。 */
+    public static final String[] ADJUST_FIELDS = { "rangeX", "rangeY", "rangeZ", "offsetX", "offsetY", "offsetZ" };
+    /** Y 半径行下标：{@link #autoYRange()} 的机型把它锁成只读。 */
+    public static final int ADJUST_ROW_RANGE_Y = 1;
+    /** Y 偏移行下标：同上。 */
+    public static final int ADJUST_ROW_OFFSET_Y = 4;
+    /** 半径/偏移硬上限：半径以 0.5 方块为单位（64 = 32 半径 = 每轴 64 方块）。 */
+    public static final int ADJUST_RANGE_MAX = 64;
+    /** 可设半径上限的兜底起点（1 半单位 = 1×1×1）：机型不覆写 {@link #baseRangeCap()} 时用它。 */
+    public static final int ADJUST_BASE_CAP = 1;
+    /** 单次遍历方块的硬上限：超大范围时截断扫描，避免每 tick 卡顿。 */
+    public static final int ADJUST_SCAN_LIMIT = 4096;
+
+    /** 工作盒的方块坐标闭区间（含端点）。 */
+    public record AdjustBounds(BlockPos min, BlockPos max) {}
+
+    /** 三轴工作范围跨度，以 0.5 方块为单位：1 = 每轴 1 方块，16 = 每轴 16 方块（半径 8）。 */
+    @Persisted
+    @DescSynced
+    public int rangeX = 1;
+    @Persisted
+    @DescSynced
+    public int rangeY = 1;
+    @Persisted
+    @DescSynced
+    public int rangeZ = 1;
+    /** 三轴相对偏移（整数格），上限跟着同一轴的范围跨度走。 */
+    @Persisted
+    @DescSynced
+    public int offsetX = 0;
+    @Persisted
+    @DescSynced
+    public int offsetY = 0;
+    @Persisted
+    @DescSynced
+    public int offsetZ = 0;
+    /** 当前可调节半径上限（半单位）：baseRangeCap() 打底、范围升级每张 ×2，硬上限 ADJUST_RANGE_MAX。 */
+    @DescSynced
+    public int adjustRangeCap = ADJUST_RANGE_MAX;
+
     // ───── 自动 Y 轴：探测结果（不持久化、不同步，两侧各按本地区块计算）─────
     /** 最近一次探测到的世界内容底 / 顶（含端点）。 */
     private int autoExtentMinY;
@@ -159,9 +200,9 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         return level == null ? 319 : level.getMaxY();
     }
 
-    /** 探测采样半径（区块），默认盖住机器周边 48×48 格。 */
-    protected int autoExtentChunkRadius() {
-        return VerticalExtent.DEFAULT_CHUNK_RADIUS;
+    /** 探测采样半径（区块）：按工作盒宽度给，保证采样区盖住设备真正会碰到的区块。 */
+    private int autoExtentChunkRadius() {
+        return (Math.max(adjustSpanX(), adjustSpanZ()) / 2) / 16;
     }
 
     /**
@@ -177,7 +218,9 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         if (now < autoExtentNextProbe) {
             return;
         }
-        VerticalExtent.Extent probed = VerticalExtent.probe(level, worldPosition, autoExtentChunkRadius());
+        // 以工作盒中心取样：面板偏移可以把盒子挪出自身好几个区块，按机器位置取样会漏掉盒下方的地形
+        BlockPos center = new BlockPos(adjustCenterX(), worldPosition.getY(), adjustCenterZ());
+        VerticalExtent.Extent probed = VerticalExtent.probe(level, center, autoExtentChunkRadius());
         autoExtentNextProbe = now + (probed == null ? VerticalExtent.RETRY_TICKS : VerticalExtent.REFRESH_TICKS);
         if (probed != null) {
             autoExtentValid = true;
@@ -850,6 +893,9 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             energyStorage.setEnergy(maxStorageEnergy);
         }
 
+        // 范围升级卸下后 cap 变小、旧档半径低于 1、偏移超出同轴范围：收回合法区间
+        clampAdjustFields();
+
         // ── Sync face maps to arrays for client (server-authoritative mirror) ──
         if (rebuildFaceData()) {
             syncAllFacesToClients();
@@ -921,6 +967,187 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             useEnchantments = !useEnchantments;
             setChanged();
         }
+    }
+
+    // ───── 范围调节面板：服务端模型（1.21.1 对齐）─────
+
+    /** 是否接入范围调节面板：默认不注册，由带范围的机型覆写。 */
+    @Override
+    public boolean supportsRangeAdjust() {
+        return false;
+    }
+
+    /** 无升级时每轴可设上限（半单位）：机型按自己的初始跨度覆写，范围升级每张再 ×2。 */
+    protected int baseRangeCap() {
+        return ADJUST_BASE_CAP;
+    }
+
+    /** 指定行是否只读：Y 轴自动的设备锁住 Y 半径与 Y 偏移两行。 */
+    public boolean isAdjustRowLocked(int row) {
+        return autoYRange() && (row == ADJUST_ROW_RANGE_Y || row == ADJUST_ROW_OFFSET_Y);
+    }
+
+    /** 指定行是否把加减按钮从面板上摘掉。默认跟随 {@link #isAdjustRowLocked(int)}。 */
+    public boolean hidesAdjustRowButton(int row) {
+        return isAdjustRowLocked(row);
+    }
+
+    /** 工作盒中心 X：机器自身 + X 偏移。 */
+    public int adjustCenterX() {
+        return worldPosition.getX() + offsetX;
+    }
+
+    public int adjustCenterZ() {
+        return worldPosition.getZ() + offsetZ;
+    }
+
+    /** 每轴跨度（方块数）= range 半单位值；range=1 只有 1 格，range=16 为 16 格。 */
+    public int adjustSpanX() {
+        return Math.max(1, rangeX);
+    }
+
+    public int adjustSpanY() {
+        return Math.max(1, rangeY);
+    }
+
+    public int adjustSpanZ() {
+        return Math.max(1, rangeZ);
+    }
+
+    /** 盒边界（闭区间）：以中心向正负对称取整展开，奇数跨度时西/北/下层少一格。 */
+    public int adjustMinX() {
+        return adjustCenterX() - (adjustSpanX() - 1) / 2;
+    }
+
+    public int adjustMaxX() {
+        return adjustMinX() + adjustSpanX() - 1;
+    }
+
+    public int adjustMinZ() {
+        return adjustCenterZ() - (adjustSpanZ() - 1) / 2;
+    }
+
+    public int adjustMaxZ() {
+        return adjustMinZ() + adjustSpanZ() - 1;
+    }
+
+    public int adjustMinY() {
+        if (autoYRange()) {
+            return autoRangeMinY();
+        }
+        int cy = worldPosition.getY() + offsetY;
+        return cy - (adjustSpanY() - 1) / 2;
+    }
+
+    public int adjustMaxY() {
+        if (autoYRange()) {
+            return Math.max(autoRangeMinY(), autoRangeMaxY());
+        }
+        return adjustMinY() + adjustSpanY() - 1;
+    }
+
+    /** 指定偏移行的可设上限（格）：等于同一轴的范围跨度，硬上限 ADJUST_RANGE_MAX。 */
+    public int adjustOffsetCap(int row) {
+        int range = switch (row) {
+            case 3 -> adjustSpanX();
+            case 4 -> adjustSpanY();
+            case 5 -> adjustSpanZ();
+            default -> ADJUST_RANGE_MAX;
+        };
+        return Math.min(ADJUST_RANGE_MAX, Math.max(1, range));
+    }
+
+    /** 范围调节面板驱动的工作盒；Y 自动接管的机型忽略 rangeY 与 offsetY。 */
+    public AdjustBounds adjustedBounds() {
+        return new AdjustBounds(
+                new BlockPos(adjustMinX(), adjustMinY(), adjustMinZ()),
+                new BlockPos(adjustMaxX(), adjustMaxY(), adjustMaxZ()));
+    }
+
+    /** 工作盒的世界绝对坐标 AABB（方块边界），供范围线框预览。 */
+    public AABB adjustedRangeBox() {
+        var bounds = adjustedBounds();
+        return new AABB(
+                bounds.min().getX(), bounds.min().getY(), bounds.min().getZ(),
+                bounds.max().getX() + 1, bounds.max().getY() + 1, bounds.max().getZ() + 1);
+    }
+
+    /**
+     * 收尾钳位：范围钳 1..adjustRangeCap，偏移按同轴上上限收回。
+     * 只在越界时写字段；Y 自动接管的机型不动 rangeY / offsetY。
+     */
+    protected void clampAdjustFields() {
+        int cap = Math.max(1, Math.min(ADJUST_RANGE_MAX, adjustRangeCap));
+        if (rangeX < 1 || rangeX > cap) rangeX = Math.max(1, Math.min(rangeX, cap));
+        if (rangeZ < 1 || rangeZ > cap) rangeZ = Math.max(1, Math.min(rangeZ, cap));
+        if (!autoYRange() && (rangeY < 1 || rangeY > cap)) rangeY = Math.max(1, Math.min(rangeY, cap));
+        int capX = adjustOffsetCap(3);
+        if (offsetX < -capX || offsetX > capX) offsetX = Math.max(-capX, Math.min(offsetX, capX));
+        if (!autoYRange()) {
+            int capY = adjustOffsetCap(4);
+            if (offsetY < -capY || offsetY > capY) offsetY = Math.max(-capY, Math.min(offsetY, capY));
+        }
+        int capZ = adjustOffsetCap(5);
+        if (offsetZ < -capZ || offsetZ > capZ) offsetZ = Math.max(-capZ, Math.min(offsetZ, capZ));
+    }
+
+    /** 范围升级：把可调节半径上限按倍率放大，钳在硬上限内。 */
+    @Override
+    public void applyAdjustRangeCapMultiplier(int factor) {
+        if (factor <= 0) return;
+        adjustRangeCap = (int) Math.min(ADJUST_RANGE_MAX, (long) adjustRangeCap * factor);
+    }
+
+    /** GUI 读取指定行的当前值；越界行返回 0。 */
+    public int adjustValue(int row) {
+        return switch (row) {
+            case 0 -> rangeX;
+            case 1 -> rangeY;
+            case 2 -> rangeZ;
+            case 3 -> offsetX;
+            case 4 -> offsetY;
+            case 5 -> offsetZ;
+            default -> 0;
+        };
+    }
+
+    /** 面板显示值：半径行显示 0.5 步进的小数，偏移行显示整数格。 */
+    public String adjustDisplayValue(int row) {
+        int value = adjustValue(row);
+        return row < 3 ? String.valueOf(value / 2.0) : Integer.toString(value);
+    }
+
+    /**
+     * C→S：范围调节面板加减按钮。row 对应 ADJUST_FIELDS，delta 只允许 ±1；
+     * mode：0 步进 ±1，1 直接到最大，-1 直接到最小。
+     */
+    @RPCMethod
+    public void rpcAdjustRange(RPCSender sender, int row, int delta, int mode) {
+        if (!sender.isRemote()) return;
+        if (row < 0 || row >= ADJUST_FIELDS.length || (delta != 1 && delta != -1)) return;
+        if (isAdjustRowLocked(row)) return;
+        int current = adjustValue(row);
+        boolean isRange = row < 3;
+        int min = isRange ? 1 : -adjustOffsetCap(row);
+        int max = isRange ? adjustRangeCap : adjustOffsetCap(row);
+        int next = switch (mode) {
+            case 1 -> max;
+            case -1 -> min;
+            default -> Math.max(min, Math.min(max, current + delta));
+        };
+        if (next == current) return;
+        switch (row) {
+            case 0 -> rangeX = next;
+            case 1 -> rangeY = next;
+            case 2 -> rangeZ = next;
+            case 3 -> offsetX = next;
+            case 4 -> offsetY = next;
+            case 5 -> offsetZ = next;
+            default -> {}
+        }
+        setChanged();
+        // 工作区间变了：扫描类机器的 conditionStart 结果随之失效，必须重评。
+        wakeForConfig();
     }
 
     /**
@@ -1160,6 +1387,8 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         // 容量倍率属于「重算段」的输入，卸载卡后必须回落 1，否则会残留上一轮的容量。
         energyCapacityMultiplier = 1.0;
         fluidCapacityMultiplier = 1.0;
+        // 上限先回到设备自己的基础上限，再由范围升级逐张 ×2 抬高。
+        adjustRangeCap = Math.max(1, Math.min(ADJUST_RANGE_MAX, baseRangeCap()));
         photosynInstalled = false;
         recipeMode = RECIPE_MODE_SMELTING;
         unlimitedEnergyTransfer = false;

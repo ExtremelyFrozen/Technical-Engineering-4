@@ -35,12 +35,26 @@ import java.util.List;
 
 public class MobRipBlockEntity extends RadiusMachineBlockEntity {
 
+    /** 初始 XZ 半径 4.5 → 面板跨度 9 半单位；Y 默认 3 层。 */
+    public static final int BASE_XZ_RANGE = 9;
+
     public MobRipBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
         setCapacity(kFE(20));
         setEfficiency(15);
-        initialRadius = 4; // 9x9 基础（同种植站），radius 升级在此基础上扩展 X/Z
+        initialRadius = 4;
         radius = 4;
+        setDefaultRange(BASE_XZ_RANGE, 3, BASE_XZ_RANGE);
+    }
+
+    @Override
+    protected boolean rangeAdjustReady() {
+        return true;
+    }
+
+    @Override
+    protected int baseRangeCap() {
+        return BASE_XZ_RANGE;
     }
 
     @Override
@@ -78,44 +92,8 @@ public class MobRipBlockEntity extends RadiusMachineBlockEntity {
 
     @Override
     public java.util.List<net.minecraft.world.phys.AABB> getRangeBoxes() {
-        // 生物啃噬者生效范围：同种植站（背面方形，FACING 反方向），
-        // 半径（radius）决定宽轴/深轴扩展（范围增加=改造范围），Y 固定上下各 3 格（不随半径增加）。
-        // 标准坐标：X/Z 水平、Y 垂直。
-        int r = Math.max(0, radius);
-        Direction facing = getFacing();
-        int mx = worldPosition.getX();
-        int my = worldPosition.getY();
-        int mz = worldPosition.getZ();
-        int depth = 2 * r + 1;
-        int minX, maxX, minZ, maxZ;
-        switch (facing) {
-            case NORTH -> { minX = mx - r; maxX = mx + r + 1; minZ = mz + 1; maxZ = mz + 1 + depth; }
-            case SOUTH -> { minX = mx - r; maxX = mx + r + 1; minZ = mz - depth; maxZ = mz; }
-            case EAST  -> { minX = mx - depth; maxX = mx; minZ = mz - r; maxZ = mz + r + 1; }
-            default    -> { minX = mx + 1; maxX = mx + 1 + depth; minZ = mz - r; maxZ = mz + r + 1; }
-        }
-        return java.util.List.of(new net.minecraft.world.phys.AABB(minX, my - 3, minZ, maxX, my + 4, maxZ));
-    }
-
-    /**
-     * 生物啃噬者工作范围 AABB（与 getRangeBoxes 一致）：背面方形（radius 决定 X/Z），
-     * Y 固定上下各 3 格。标准坐标：X/Z 水平、Y 垂直。
-     */
-    private AABB mobRipRangeAABB() {
-        int r = Math.max(0, radius);
-        Direction facing = getFacing();
-        int mx = worldPosition.getX();
-        int my = worldPosition.getY();
-        int mz = worldPosition.getZ();
-        int depth = 2 * r + 1;
-        int minX, maxX, minZ, maxZ;
-        switch (facing) {
-            case NORTH -> { minX = mx - r; maxX = mx + r + 1; minZ = mz + 1; maxZ = mz + 1 + depth; }
-            case SOUTH -> { minX = mx - r; maxX = mx + r + 1; minZ = mz - depth; maxZ = mz; }
-            case EAST  -> { minX = mx - depth; maxX = mx; minZ = mz - r; maxZ = mz + r + 1; }
-            default    -> { minX = mx + 1; maxX = mx + 1 + depth; minZ = mz - r; maxZ = mz + r + 1; }
-        }
-        return new AABB(minX, my - 3, minZ, maxX, my + 4, maxZ);
+        // 范围面板的工作盒：以机器自身为 0 点、XYZ 三轴对称展开；朝向只决定外观。
+        return java.util.List.of(adjustedRangeBox());
     }
 
     @Override
@@ -190,9 +168,8 @@ public class MobRipBlockEntity extends RadiusMachineBlockEntity {
      */
     private boolean tryHurtOneEntity() {
         if (level == null) return false;
-        // 生效范围：同农场背面方形（宽轴 ±radius、深轴 2*radius+1，默认 radius=4 时 9x9，FACING 反方向），
-        // Y 上下各 3 格（共 7 层）。标准坐标：X/Z 水平、Y 垂直。与 getRangeBoxes 一致。
-        AABB box = mobRipRangeAABB();
+        // 生效范围：与范围线框 / 面板完全同源的工作盒。
+        AABB box = adjustedRangeBox();
         List<LivingEntity> entities = level.getEntitiesOfClass(LivingEntity.class, box);
         // Filter out dead entities and creative players
         entities.removeIf(e -> !e.isAlive() || (e instanceof Player p && p.isCreative()));

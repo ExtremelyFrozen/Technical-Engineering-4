@@ -27,12 +27,32 @@ public class BeaconBlockEntity extends RadiusMachineBlockEntity {
     /** Beacon base duration in ticks — used as the nominal duration before batch multiplication */
     private static final int BEACON_BASE_DURATION = 400;
 
+    /** 初始 XZ 半径 32 → 面板跨度 64 半单位；Y 轴由设备接管（见 {@link #autoYRange()}）。 */
+    public static final int BASE_XZ_RANGE = 64;
+
     public BeaconBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
         setCapacity(kFE(20));
         setEfficiency(300);
         initialRadius = 32;
         radius = 32;
+        setDefaultRange(BASE_XZ_RANGE, 1, BASE_XZ_RANGE);
+    }
+
+    @Override
+    protected boolean rangeAdjustReady() {
+        return true;
+    }
+
+    @Override
+    protected int baseRangeCap() {
+        return BASE_XZ_RANGE;
+    }
+
+    /** Y 两行的加减钮保留原样（点了无效），不像采矿场那样摘掉。 */
+    @Override
+    public boolean hidesAdjustRowButton(int row) {
+        return false;
     }
 
     @Override
@@ -70,22 +90,9 @@ public class BeaconBlockEntity extends RadiusMachineBlockEntity {
         return true;
     }
 
-    /**
-     * 模拟信标生效范围：水平 ±radius 方形，Y 轴由自动探测接管（世界内容底到内容顶），
-     * 与 {@link #applyEffect()} 查询框完全一致。
-     */
-    private AABB effectBox() {
-        int r = Math.max(0, radius);
-        int minY = autoRangeMinY();
-        int maxY = Math.max(minY, autoRangeMaxY());
-        return new AABB(
-                worldPosition.getX() - r, minY, worldPosition.getZ() - r,
-                worldPosition.getX() + r + 1, maxY + 1, worldPosition.getZ() + r + 1);
-    }
-
     @Override
     public java.util.List<net.minecraft.world.phys.AABB> getRangeBoxes() {
-        return java.util.List.of(effectBox());
+        return java.util.List.of(adjustedRangeBox());
     }
 
     @Override
@@ -104,7 +111,7 @@ public class BeaconBlockEntity extends RadiusMachineBlockEntity {
     @Override
     public void applyEffect() {
         if (level == null) return;
-        AABB box = effectBox();
+        AABB box = adjustedRangeBox();
         List<Player> players = level.getEntitiesOfClass(Player.class, box);
         ItemStack stack = itemHandler.getStackInSlot(0);
         if (stack.isEmpty()) return;

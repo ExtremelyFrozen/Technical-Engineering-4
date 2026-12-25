@@ -1,11 +1,11 @@
 package com.modularmc.ten.common.item.upgrades;
 
 /**
- * 增益组件·范围（26.1.2 适配版）：每张把工作半径按初始半径的 50% 追加一次。
- * <p>
- * 1.21.1 的范围调节面板尚未迁到 26.1.2，因此这里沿用半径语义：
- * 装卡门禁看 {@code getCurrentRadius() > 0}，副作用通过 {@code setCurrentRadius} 生效。
- * 面板移植后改回 {@code supportsRangeAdjust()} + {@code applyAdjustRangeCapMultiplier}。
+ * 增益组件·范围（26.1.2 过渡版）：
+ * <ul>
+ * <li>已接入范围调节面板的机型（supportsRangeAdjust 为真）：每张把面板可设上限 ×2，不改实际范围。</li>
+ * <li>尚未迁移面板的旧机型：保持旧语义，按初始半径的 50% 追加一次半径。</li>
+ * </ul>
  */
 public class LevelupRg extends UpgradeItem {
 
@@ -21,13 +21,15 @@ public class LevelupRg extends UpgradeItem {
 
     @Override
     public boolean canApply(IUpgradableMachine machine) {
-        // 半径 > 0 的机器才吃范围（与 26.1.2 旧实现一致）
-        return machine.getCurrentRadius() > 0;
+        return machine.supportsRangeAdjust() || machine.getCurrentRadius() > 0;
     }
 
     @Override
     public boolean effect(IUpgradableMachine machine) {
-        // Only called when canApply already returned true, so radius > 0 is guaranteed
+        if (machine.supportsRangeAdjust()) {
+            machine.applyAdjustRangeCapMultiplier(UpgradeConstants.RG_CAP_MULTIPLIER);
+            return true;
+        }
         int addRadius = (int) (machine.getInitialRadius() * UpgradeConstants.RG_RANGE_FRACTION);
         machine.setCurrentRadius(machine.getCurrentRadius() + addRadius);
         return true;
