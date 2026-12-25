@@ -101,8 +101,13 @@ public class CommonProxy {
 
             return CapabilityAdapters.asEnergyHandler(new net.neoforged.neoforge.energy.IEnergyStorage() {
 
+                /** 容量随升级变化，读的时候现算，不缓存开能力那一刻的旧值。 */
+                private int capacity() {
+                    return com.modularmc.ker.component.EnergyUnitData.of(stack).capacity();
+                }
+
                 private int doReceive(int maxReceive) {
-                    int capacity = EnergyUnitItem.maxEnergy();
+                    int capacity = capacity();
                     int stored = data.getEnergy();
                     int canAccept = Math.min(capacity - stored, Math.min(maxReceive, EnergyUnitItem.inputRate()));
                     if (canAccept <= 0) return 0;
@@ -115,7 +120,7 @@ public class CommonProxy {
                 public int receiveEnergy(int maxReceive, boolean simulate) {
                     if (!canReceive() || maxReceive <= 0) return 0;
                     if (simulate) {
-                        int capacity = EnergyUnitItem.maxEnergy();
+                        int capacity = capacity();
                         int stored = data.getEnergy();
                         return Math.min(capacity - stored, Math.min(maxReceive, EnergyUnitItem.inputRate()));
                     }
@@ -142,7 +147,7 @@ public class CommonProxy {
 
                 @Override
                 public int getMaxEnergyStored() {
-                    return EnergyUnitItem.maxEnergy();
+                    return capacity();
                 }
 
                 @Override
@@ -152,7 +157,7 @@ public class CommonProxy {
 
                 @Override
                 public boolean canReceive() {
-                    return EnergyUnitItem.inputRate() > 0 && data.getEnergy() < EnergyUnitItem.maxEnergy();
+                    return EnergyUnitItem.inputRate() > 0 && data.getEnergy() < capacity();
                 }
             });
         }, com.modularmc.ker.common.data.KERItems.ENERGY_CAPACITY.get());
