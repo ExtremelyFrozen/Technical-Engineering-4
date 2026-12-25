@@ -294,7 +294,6 @@ class OldNbtResetContractTest {
             // Verify the base class readTileData is used by processing machines
             // (they don't override it)
             for (String clazz : new String[]{
-                    "FurnaceBlockEntity",
                     "CondenserBlockEntity",
                     "EncfluBlockEntity"
             }) {
@@ -307,6 +306,22 @@ class OldNbtResetContractTest {
                 assertFalse(content.contains("void readTileData"),
                         clazz + " must NOT override readTileData (inherits from CmMachineBlockEntity)");
             }
+        }
+
+        @Test
+        void furnaceReadTileData_onlyHandlesLegacyTwoSlotMigration() throws Exception {
+            // 熔炼机是唯一允许覆盖 readTileData 的加工机：仅做旧 2 槽→6 槽迁移，
+            // 其余字段必须继续委托 super（保留 P5-T1 的旧 NBT 重置行为）。
+            var sourceFile = new java.io.File(
+                    "src/main/java/com/modularmc/ker/common/blockentity/machine/FurnaceBlockEntity.java");
+            assertTrue(sourceFile.exists());
+            var content = java.nio.file.Files.readString(sourceFile.toPath());
+            assertTrue(content.contains("protected void readTileData(ValueInput input)"),
+                    "FurnaceBlockEntity must override readTileData(ValueInput)");
+            assertTrue(content.contains("super.readTileData(input)"),
+                    "FurnaceBlockEntity.readTileData must delegate to super");
+            assertTrue(content.contains("stacks.size() == 2"),
+                    "FurnaceBlockEntity.readTileData must gate migration on legacy 2-slot inventory");
         }
     }
 }

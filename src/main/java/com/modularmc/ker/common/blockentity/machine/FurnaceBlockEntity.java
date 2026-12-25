@@ -3,6 +3,7 @@ package com.modularmc.ker.common.blockentity.machine;
 import com.modularmc.ker.api.blockentity.BatchMath;
 import com.modularmc.ker.api.blockentity.ProcessingMachineBlockEntity;
 import com.modularmc.ker.api.capability.MachineFluidTank;
+import com.modularmc.ker.api.capability.OversizedItemStackCodec;
 import com.modularmc.ker.api.option.IngredientType;
 import com.modularmc.ker.api.option.MachineType;
 import com.modularmc.ker.common.data.KERFluids;
@@ -21,6 +22,7 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 
@@ -29,6 +31,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.syncdata.annotation.DescSynced;
 import com.lowdragmc.lowdraglib2.syncdata.annotation.Persisted;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -625,5 +628,25 @@ public class FurnaceBlockEntity extends ProcessingMachineBlockEntity {
         // 罐与 capability 恒存在——Knowledge 仅门控生产逻辑。
         // 保证卸下 Knowledge 后残留 XP 流体仍可取出。
         return true;
+    }
+
+    /**
+     * 旧档 2 槽 → 6 槽迁移：26 侧旧版熔炼机的 inventory 是长度 2 的物品列表，
+     * 旧输入槽 0 应落在新的中间输入槽（slot 0），旧输出槽 1 应落在新的中间输出槽
+     * （slot 3），避免旧产物被塞进上排输入槽。其余字段沿用基类读档逻辑。
+     */
+    @Override
+    protected void readTileData(ValueInput input) {
+        List<ItemStack> legacy = input.read("inventory", OversizedItemStackCodec.LIST_CODEC)
+                .filter(stacks -> stacks.size() == 2)
+                .orElse(null);
+        super.readTileData(input);
+        if (legacy != null && itemHandler != null && itemHandler.getSlots() == LANES * 2) {
+            for (int i = 0; i < itemHandler.getSlots(); i++) {
+                itemHandler.setStackInSlot(i, ItemStack.EMPTY);
+            }
+            itemHandler.setStackInSlot(inputSlot(0), legacy.get(0));
+            itemHandler.setStackInSlot(outputSlot(0), legacy.get(1));
+        }
     }
 }

@@ -1,15 +1,20 @@
 package com.modularmc.ker.adapterTest;
 
 import com.modularmc.ker.api.blockentity.CmMachineBlockEntity;
+import com.modularmc.ker.api.capability.OversizedItemStackCodec;
 import com.modularmc.ker.common.blockentity.machine.FurnaceBlockEntity;
 import com.modularmc.ker.common.blockentity.machine.IndfurBlockEntity;
 import com.modularmc.ker.common.data.KERBlocks;
 import com.modularmc.ker.common.data.KERItems;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.neoforged.testframework.annotation.TestHolder;
 import net.neoforged.testframework.gametest.EmptyTemplate;
 import net.neoforged.testframework.gametest.ExtendedGameTestHelper;
@@ -111,6 +116,37 @@ public class FurnaceLaneGameTest {
         int limit = furnace.itemHandler.getEffectiveSlotLimit(0, new ItemStack(Items.RAW_IRON, 1));
         helper.assertTrue(limit == 64 * theoreticalB,
                 "input slot limit must be 64 × theoretical B, expected " + (64 * theoreticalB) + ", got " + limit);
+        helper.succeed();
+    }
+
+    /** 旧 2 槽存档迁移：旧输入落 slot 0，旧输出落中间输出槽 slot 3，其余槽清空。 */
+    @TestHolder(value = "furnace_legacy_two_slot_inventory_migrates_to_center_lane", enabledByDefault = true)
+    @GameTest(required = true)
+    @EmptyTemplate(value = "5x5x5", floor = true)
+    public static void legacyTwoSlotInventoryMigrates(ExtendedGameTestHelper helper) {
+        FurnaceBlockEntity furnace = placeMachine(helper, POS, KERBlocks.MACHINE_SMELTER.get(), FurnaceBlockEntity.class);
+        if (furnace == null) return;
+
+        var legacy = java.util.List.of(
+                new ItemStack(Items.RAW_IRON, 12),
+                new ItemStack(Items.IRON_INGOT, 7));
+        var encoded = OversizedItemStackCodec.LIST_CODEC.encodeStart(NbtOps.INSTANCE, legacy);
+        CompoundTag tag = new CompoundTag();
+        tag.put("inventory", encoded.getOrThrow());
+        furnace.loadCustomOnly(TagValueInput.create(
+                ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), tag));
+
+        helper.assertTrue(furnace.itemHandler.getStackInSlot(FurnaceBlockEntity.inputSlot(0)).is(Items.RAW_IRON),
+                "legacy input must land in center input slot 0");
+        helper.assertTrue(furnace.itemHandler.getStackInSlot(FurnaceBlockEntity.inputSlot(0)).getCount() == 12,
+                "legacy input count must be preserved");
+        helper.assertTrue(furnace.itemHandler.getStackInSlot(FurnaceBlockEntity.outputSlot(0)).is(Items.IRON_INGOT),
+                "legacy output must land in center output slot 3");
+        helper.assertTrue(furnace.itemHandler.getStackInSlot(FurnaceBlockEntity.outputSlot(0)).getCount() == 7,
+                "legacy output count must be preserved");
+        helper.assertTrue(furnace.itemHandler.getStackInSlot(FurnaceBlockEntity.inputSlot(1)).isEmpty()
+                        && furnace.itemHandler.getStackInSlot(FurnaceBlockEntity.inputSlot(2)).isEmpty(),
+                "other input slots must stay empty after migration");
         helper.succeed();
     }
 
