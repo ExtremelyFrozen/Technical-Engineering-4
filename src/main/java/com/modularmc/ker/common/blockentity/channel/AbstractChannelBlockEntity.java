@@ -1,5 +1,6 @@
 package com.modularmc.ker.common.blockentity.channel;
 
+import com.modularmc.ker.KER;
 import com.modularmc.ker.KERConstants;
 import com.modularmc.ker.api.blockentity.CmMachineBlockEntity;
 import com.modularmc.ker.api.capability.MachineEnergyStorage;
@@ -57,6 +58,12 @@ import java.util.regex.Pattern;
  */
 public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
 
+    @Override
+    protected boolean enforcesUniqueItemSlots() {
+        // 频道是共享存储，同一物品跨成员槽聚合是核心用法
+        return false;
+    }
+
     /** 频道名输入合法字符（排除目录分隔符 ':' ';'，最长 16 字符）。 */
     private static final Pattern CHANNEL_NAME_PATTERN = Pattern.compile("^[\\w\\u4e00-\\u9fa5\\- ]{1,16}$");
 
@@ -85,7 +92,7 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
 
     @Override
     public boolean hasUpgrade() {
-        return true;
+        return false;
     }
 
     @Override
@@ -210,8 +217,15 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
         ChannelRegistry reg = registry();
         ChannelKey key = joinedKey();
         if (reg != null && key != null) {
-            pushLocalToShared();
+            // 先注销成员使共享容量按剩余成员数重算，再回流本地内容；
+            // 回流异常时不会残留幽灵成员占用共享上限。
             reg.leave(key, memberId());
+            try {
+                pushLocalToShared();
+            } catch (Exception e) {
+                KER.LOGGER.error("[Channel] Failed to push local buffer to shared storage on leave at {}",
+                        worldPosition, e);
+            }
         }
         channelId = "";
         joinedMemberCount = 0;

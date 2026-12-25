@@ -237,6 +237,21 @@ public class ChannelActiveIoGameTest {
         helper.succeed();
     }
 
+    /** 频道是共享存储：同一物品必须允许同时出现在多个槽位，不能套用机器的唯一槽位约束。 */
+    @TestHolder(value = "channel_shared_storage_allows_same_item_in_multiple_slots", enabledByDefault = true)
+    @GameTest(required = true)
+    @EmptyTemplate(value = "5x5x5", floor = true)
+    public static void channelAllowsSameItemInMultipleSlots(ExtendedGameTestHelper helper) {
+        AbstractChannelBlockEntity channel = placeChannel(helper, KERBlocks.CHANNEL_ITEM.get(), "unique_slots");
+        if (channel == null) return;
+
+        channel.itemHandler.setStackInSlot(0, new ItemStack(Items.IRON_INGOT, 8));
+        helper.assertTrue(channel.canPlaceItem(1, new ItemStack(Items.IRON_INGOT, 8)),
+                "channel must allow the same item in another slot for shared-storage aggregation");
+        helper.assertFalse(channel.hasUpgrade(), "channel must not expose an upgrade panel");
+        helper.succeed();
+    }
+
     // ───── 辅助 ─────
 
     private static AbstractChannelBlockEntity placeChannel(ExtendedGameTestHelper helper, Block block,

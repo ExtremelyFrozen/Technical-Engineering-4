@@ -28,6 +28,12 @@ public class CreativeCellBlockEntity extends CmMachineBlockEntity {
     }
 
     @Override
+    protected boolean enforcesUniqueItemSlots() {
+        // 两槽同为充电位，同款电池分放两槽是正常用法
+        return false;
+    }
+
+    @Override
     public int inventorySize() {
         return 2;
     }
