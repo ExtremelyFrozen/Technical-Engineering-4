@@ -324,6 +324,11 @@ public final class TENLangHandler {
         add("info.adjust.offset_x", "X Offset", "X偏移");
         add("info.adjust.offset_y", "Y Offset", "Y偏移");
         add("info.adjust.offset_z", "Z Offset", "Z偏移");
+        // GuideME 指南书（动态物品，键不在注册表前缀下）
+        EN_ENTRIES.put("item.kenergyengineering.guide", "Kenergy Engineering Guide");
+        ZH_ENTRIES.put("item.kenergyengineering.guide", "科能工程指南");
+        EN_ENTRIES.put("item.kenergyengineering.guide.tooltip", "Open the in-game guide");
+        ZH_ENTRIES.put("item.kenergyengineering.guide.tooltip", "打开游戏内指南");
         // 应用工具/武器附魔切换按钮
         add("info.use_enchantments", "Use Enchantments", "应用附魔");
         add("info.use_enchantments_on", "Enchants: On", "附魔: 开启");

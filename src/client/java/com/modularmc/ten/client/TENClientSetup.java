@@ -35,6 +35,11 @@ public class TENClientSetup {
 
         // 注册范围显示（Range Display）客户端渲染器到所有有工作生效范围的机器
         registerRangeDisplayRenderers();
+
+        // 指南书客户端注册：GuideME 缺席时不加载相关类
+        if (net.neoforged.fml.ModList.get().isLoaded("guideme")) {
+            com.modularmc.ten.client.guide.TENGuideMeClient.init();
+        }
     }
 
     /**

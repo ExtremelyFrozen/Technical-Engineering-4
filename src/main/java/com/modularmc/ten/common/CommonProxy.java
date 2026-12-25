@@ -47,6 +47,11 @@ public class CommonProxy {
         // This sends TEN machine recipes and vanilla cooking recipes to clients
         // without requiring JEI on the server.
         TENRecipeSync.init();
+
+        // 指南书物品：GuideME 缺席时直接跳过，避免加载 GuideME 相关类
+        if (net.neoforged.fml.ModList.get().isLoaded("guideme")) {
+            TENGuideItems.init(modBus);
+        }
     }
 
     @SubscribeEvent

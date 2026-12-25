@@ -68,6 +68,8 @@ dependencies {
     // ── 存储/自动化：AE2 + GuideME 依赖 ──
     localRuntime("maven.modrinth:ae2:26.1.10-beta")
     localRuntime("maven.modrinth:guideme:26.1.12-beta")
+    // 指南集成编译期可见 GuideME API；运行时是否在场由 ModList 自判，前端不硬依赖
+    compileOnly("maven.modrinth:guideme:26.1.12-beta")
 
     // ── 能源：Powah + GuideME + Cloth Config 依赖 ──
     localRuntime("maven.modrinth:powah:7.0.4-alpha-neoforge")
