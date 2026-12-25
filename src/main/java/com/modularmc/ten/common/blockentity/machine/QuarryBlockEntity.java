@@ -15,6 +15,7 @@ import com.modularmc.ten.utils.WorkingHelper;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -84,6 +85,32 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
      */
     @Persisted
     public boolean scanCursorInitialized = false;
+
+    /**
+     * 本轮扫描是否真的挖到过东西。到底后据此决定要不要以机器自身为新起点再扫一轮：
+     * 挖到过 → 上层可能因下游被挖空而塌落出新的可挖层，重扫有收益；
+     * 一轮完全空手 → 保持停机，避免无休止重扫空层。
+     */
+    @Persisted
+    public boolean scanPassMined;
+
+    /**
+     * 一轮空手到底、但过程中有方块被当前工具挡下 → 停在记录点等合规工具。
+     * 工具身份（物品或耐久）变化即清除，从 {@link #passStartY} 续扫，不必从头再来。
+     */
+    @Persisted
+    public boolean awaitTool;
+
+    /** 本轮是否有方块因工具挖不动或无掉落而被跳过，决定空手到底是挖尽还是等工具。 */
+    @Persisted
+    public boolean passBlockedByTool;
+
+    /** 本轮扫描起点层，进入 awaitTool 时游标回到这里。 */
+    @Persisted
+    public int passStartY;
+
+    /** 上一次看到的工具特征（物品 + 耐久），用于识别「换了一把合规工具」。 */
+    private String lastToolSignature = "";
 
     /**
      * 极速跳层限步：findNextNonAirLayer 每调用最多跳过 MAX_LAYER_SKIP 层
@@ -221,11 +248,34 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
             if (lastScanRadius != radius || lastMode != mode) {
                 lastScanRadius = radius;
                 lastMode = mode;
+                scanPassMined = false;
+                resetScanCursor();
+            } else if (scanPassMined) {
+                // 到底且本轮确实挖到过方块 → 以机器自身为新起点再扫一轮。
+                // 空手到底的那轮不复位，否则会永远重扫空气层。
+                scanPassMined = false;
                 resetScanCursor();
             }
         } else {
             lastMode = mode;
         }
+        // 工具特征变了（新放一把、换了更高阶、或耐久不同）→ 清除等待，从记录点续扫
+        String signature = toolSignature();
+        if (awaitTool && !signature.equals(lastToolSignature)) {
+            awaitTool = false;
+            passBlockedByTool = false;
+            scanPassMined = false;
+        }
+        lastToolSignature = signature;
+    }
+
+    /** 工具槽首个工具的特征串：物品 id + 耐久，空槽为空串。 */
+    private String toolSignature() {
+        ItemStack tool = itemHandler == null ? ItemStack.EMPTY : itemHandler.getStackInSlot(0);
+        if (tool.isEmpty()) {
+            return "";
+        }
+        return BuiltInRegistries.ITEM.getKey(tool.getItem()) + "@" + tool.getDamageValue();
     }
 
     private void updateMode() {
@@ -269,6 +319,7 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
         int B = getLockedBatchSize();
         for (int i = 0; i < B; i++) {
             if (itemHandler.getStackInSlot(0).isEmpty()) break; // Tool broken/empty → fatal → break
+            if (awaitTool) break; // 机具挡下、等合规工具：停在记录点不再空转
             // 挖尽（本 cycle 中途 scanY→0）：剩余 B−1 次操作已无产出，不再空转耗能。
             // 门禁与 conditionStart()/applyEffect 早退一致（scanCursorInitialized && scanExhausted），
             // 避免 mode 1/2 生成型（永不初始化游标）被误 break。
@@ -286,6 +337,10 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
      */
     @Override
     public boolean conditionStart() {
+        // 无工具与被工具挡下两种「暂无可用工具」都就地停住：不耗能、游标留在原地
+        if (itemHandler == null || awaitTool || itemHandler.getStackInSlot(0).isEmpty()) {
+            return false;
+        }
         if (!scanCursorInitialized) {
             return true;
         }
@@ -398,7 +453,8 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
             initScanCursor();
         }
         if (scanY < 1) {
-            return false; // 挖尽
+            finishPass(); // 轮次收尾：挖尽 / 重扫一轮 / 等合规工具
+            return false;
         }
         int mx = worldPosition.getX();
         int mz = worldPosition.getZ();
@@ -423,12 +479,14 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
             layerHasBlock = true;
             BlockPos pos = new BlockPos(x, scanY, z);
             if (!canBreak(state)) {
-                // 非标记/工具不正确：跳过（无需记入集合，canBreak 本身成本低）
+                // 非标记/工具不正确：跳过；记下「被工具挡下」供到底时区分真挖尽与工具不行
+                passBlockedByTool = true;
                 advanceCursorInLayer();
                 continue;
             }
             List<ItemStack> drops = state.getDrops(WorkingHelper.getLootBuilder(level, pos, effectiveToolForDrops(tool)));
             if (drops.isEmpty()) {
+                passBlockedByTool = true;
                 advanceCursorInLayer();
                 continue;
             }
@@ -442,6 +500,7 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
                 continue;
             }
             fitAll(drops);
+            scanPassMined = true; // 本轮有实际产出，允许到底后再以自身为起点重扫一轮
             level.destroyBlock(pos, false);
             ItemNBTHelper.damage(tool, level, 1);
             advanceCursorInLayer();
@@ -530,10 +589,35 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
     }
 
     /**
+     * 一轮扫到底的收尾：按 {@link QuarryScanDecision} 决定停机、重扫，还是停在记录点等工具。
+     */
+    private void finishPass() {
+        switch (QuarryScanDecision.decide(true, scanPassMined, passBlockedByTool)) {
+            case AWAIT_TOOL -> {
+                // 回到本轮起点等工具，不算挖尽，也不消耗能量
+                awaitTool = true;
+                scanPassMined = false;
+                scanY = passStartY;
+                scanX = -radius;
+                scanZ = -radius;
+            }
+            case RESCAN_FROM_START -> {
+                scanPassMined = false;
+                resetScanCursor();
+            }
+            default -> {
+                // CONTINUE 不会在到底时出现；EXHAUSTED_STOP 保持游标在底部，由 scanExhausted 停机
+            }
+        }
+    }
+
+    /**
      * 半径变化（升级）后复位游标：从 machineY-1 层起点重新扫描。
      */
     private void resetScanCursor() {
         scanY = worldPosition.getY() - 1;
+        passStartY = scanY;
+        passBlockedByTool = false;
         scanX = -radius;
         scanZ = -radius;
     }
@@ -547,6 +631,8 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
         if (scanY < 1 || scanY > startY) {
             scanY = startY;
         }
+        passStartY = scanY;
+        passBlockedByTool = false;
         if (scanFast) {
             int y = findNextNonAirLayer(scanY, 0); // 首次初始化：不限步扫到底
             scanY = y < 1 ? 0 : y;
@@ -574,6 +660,8 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
         // （isServer() 仅对 S→C 方向为 true，此处用于 C→S 会永远不执行）。
         if (sender.isRemote()) {
             scanFast = !scanFast;
+            awaitTool = false;
+            passBlockedByTool = false;
             if (scanCursorInitialized && scanExhausted()) {
                 resetScanCursor();
             }
