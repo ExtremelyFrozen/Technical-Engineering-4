@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "EBE",
+    "DAD",
+    "EBE"
+  ],
+  "key": {
+    "A": "kenergyengineering:duration_levelup_2",
+    "B": "minecraft:diamond",
+    "D": "minecraft:gold_ingot",
+    "E": "minecraft:clock"
+  },
+  "result": {
+    "id": "kenergyengineering:duration_levelup_3"
+  }
+}

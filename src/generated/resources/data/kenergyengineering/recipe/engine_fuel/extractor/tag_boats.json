@@ -1,0 +1,9 @@
+{
+  "type": "kenergyengineering:engine_fuel",
+  "ingredient": "#minecraft:boats",
+  "engines": [
+    "extractor"
+  ],
+  "duration": 400,
+  "rate_multiplier": 1.0
+}

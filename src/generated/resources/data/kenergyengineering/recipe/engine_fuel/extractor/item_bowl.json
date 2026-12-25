@@ -1,0 +1,9 @@
+{
+  "type": "kenergyengineering:engine_fuel",
+  "ingredient": "minecraft:bowl",
+  "engines": [
+    "extractor"
+  ],
+  "duration": 67,
+  "rate_multiplier": 1.0
+}

@@ -542,13 +542,13 @@ class ProcessStepContractTest {
             assertTrue(cookingReturnIdx >= 0,
                     "Source must contain cooking() check");
 
-            int progressAddIdx = content.indexOf("progress++");
+            int progressAddIdx = content.indexOf("advanceProgressBySpeed()");
             assertTrue(progressAddIdx >= 0,
-                    "Source must contain progress++ (P1 target)");
+                    "Source must contain advanceProgressBySpeed() (progression step)");
 
             assertTrue(
                     progressAddIdx > cookingReturnIdx,
-                    "progress += energyConsumed must appear AFTER cooking() check " +
+                    "advanceProgressBySpeed() must appear AFTER cooking() check " +
                             "(cookingCheck=" + cookingReturnIdx +
                             ", progressAdd=" + progressAddIdx + ")"
             );
@@ -633,11 +633,11 @@ class ProcessStepContractTest {
             int realExtractIdx = content.indexOf("extractEnergy(fePerTick, false)");
             assertTrue(realExtractIdx >= 0);
 
-            int progressIdx = content.indexOf("progress++");
+            int progressIdx = content.indexOf("advanceProgressBySpeed()");
             assertTrue(progressIdx >= 0);
 
             assertTrue(progressIdx > realExtractIdx,
-                    "progress++ must appear AFTER both extractEnergy calls " +
+                    "advanceProgressBySpeed() must appear AFTER both extractEnergy calls " +
                             "(realExtract=" + realExtractIdx + ", progress=" + progressIdx + ")");
         }
     }

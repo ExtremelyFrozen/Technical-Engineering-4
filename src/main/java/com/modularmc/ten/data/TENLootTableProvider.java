@@ -20,7 +20,7 @@ import java.util.concurrent.CompletableFuture;
 /**
  * Generates block loot tables for all mod blocks.
  * <p>
- * All 38 blocks in the baseline use a simple self-drop pattern
+ * All 41 blocks in the baseline use a simple self-drop pattern
  * with survives_explosion condition. Fluid blocks ({@code liquid_*})
  * are excluded — they use {@code noLootTable()} in their properties.
  * <p>
@@ -74,6 +74,9 @@ public class TENLootTableProvider implements DataProvider {
         selfDropBlock(cache, lootDir, futures, "machine_enchantment_flusher");
         selfDropBlock(cache, lootDir, futures, "machine_matter_condenser");
         selfDropBlock(cache, lootDir, futures, "machine_farm_manager");
+        selfDropBlock(cache, lootDir, futures, "machine_block_breaker");
+        selfDropBlock(cache, lootDir, futures, "machine_block_former");
+        selfDropBlock(cache, lootDir, futures, "machine_cooler");
 
         // ── Engines (4) ───────────────────────────────────────────────
         selfDropBlock(cache, lootDir, futures, "engine_extraction");

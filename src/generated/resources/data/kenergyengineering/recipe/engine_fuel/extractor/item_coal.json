@@ -1,0 +1,9 @@
+{
+  "type": "kenergyengineering:engine_fuel",
+  "ingredient": "minecraft:coal",
+  "engines": [
+    "extractor"
+  ],
+  "duration": 1067,
+  "rate_multiplier": 1.0
+}

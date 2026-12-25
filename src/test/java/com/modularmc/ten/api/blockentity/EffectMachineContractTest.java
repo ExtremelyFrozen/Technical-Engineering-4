@@ -741,15 +741,15 @@ class EffectMachineContractTest {
 
         @Test
         void farm_scanRow_depth_radiusDriven() throws Exception {
-            // RED before fix: scanRow looped d<9 hardcoded. GREEN: depth must be
-            // derived from radius in lockstep with the width axis.
+            // 背面 9x9 语义：depth 由 radius 推导（2*radius+1），
+            // 循环从背面第一格起（d=1..depth，不含机器本身行）。
             var sourceFile = new java.io.File(FARM_SOURCE);
             assertTrue(sourceFile.exists());
             var content = java.nio.file.Files.readString(sourceFile.toPath());
             assertTrue(content.contains("int depth = 2 * radius + 1"),
                     "RED: scanRow must derive depth from radius (2*radius+1)");
-            assertTrue(content.contains("d < depth"),
-                    "RED: scanRow depth loop must use the radius-derived depth");
+            assertTrue(content.contains("for (int d = 1; d <= depth"),
+                    "RED: scanRow depth loop must start from back row (d=1, exclude machine row)");
         }
     }
 
@@ -766,8 +766,9 @@ class EffectMachineContractTest {
                     "src/main/java/com/modularmc/ten/api/blockentity/EffectMachineBlockEntity.java");
             assertTrue(sourceFile.exists());
             var content = java.nio.file.Files.readString(sourceFile.toPath());
-            assertTrue(content.contains("progress++"),
-                    "P3 target: process() must use progress++ (fixed +1 per tick)");
+            // 26.1.2 升级模型：进度按运行速度推进（advanceProgressBySpeed），不再写死 +1
+            assertTrue(content.contains("advanceProgressBySpeed()"),
+                    "process() must advance progress via advanceProgressBySpeed() (speed-upgrade aware)");
         }
 
         @Test

@@ -94,6 +94,8 @@ public class DataGenerators {
         generator.addProvider(true, new TENRecipeGen(output, event.getLookupProvider()));
         // Vanilla pack/split recipes — separate from mod materials
         generator.addProvider(true, new TENVanillaPackGen(output));
+        // Engine fuel recipes — datapack source of truth for extractor/metalizer/biomass fuels
+        generator.addProvider(true, new TENFuelGen(output));
 
         // Model/blockstate provider — generates all blockstates, block models, and item models
         generator.addProvider(true, new TENModelProvider(output, TEN.MOD_ID));

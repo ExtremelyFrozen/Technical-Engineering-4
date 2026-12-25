@@ -66,6 +66,12 @@ public class BeaconBlockEntity extends RadiusMachineBlockEntity {
     }
 
     @Override
+    public java.util.List<net.minecraft.world.phys.AABB> getRangeBoxes() {
+        // 模拟信标生效范围：以自身为中心的 AABB 球体（inflate(radius)）
+        return java.util.List.of(new net.minecraft.world.phys.AABB(worldPosition).inflate(radius));
+    }
+
+    @Override
     public ModularUI createUI(BlockUIMenuType.BlockUIHolder holder) {
         return buildMachineUI(holder, TENMachineBlockUIFactory.backgroundFor(machineType()), root -> {
             // 输入槽 (79,32)：中心 x=88 与下方宽进度条竖中线 (48+40) 对齐；y=32 中心 41 符合主区中线
@@ -74,6 +80,7 @@ public class BeaconBlockEntity extends RadiusMachineBlockEntity {
             root.addChild(TENMachineBlockUIFactory.energyGaugeModular(this, 8, 18, true));
             // 宽进度条 (48,57)：输入槽在上、进度条在下，上下平行（垂直分离 7px），而非同一水平带平齐
             root.addChild(TENMachineBlockUIFactory.progressGaugeWide(this, 48, 57, true));
+            root.addChild(TENMachineBlockUIFactory.rangeDisplayToggleButton(this));
         });
     }
 

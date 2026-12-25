@@ -6,6 +6,7 @@ import com.modularmc.ten.api.blockentity.CmMachineBlockEntity;
 import com.modularmc.ten.api.option.FaceOption;
 import com.modularmc.ten.api.option.MachineType;
 import com.modularmc.ten.api.option.RedstoneMode;
+import com.modularmc.ten.common.blockentity.machine.CoolerBlockEntity;
 import com.modularmc.ten.utils.ComponentHelper;
 import com.modularmc.ten.utils.DisplayHelper;
 
@@ -15,6 +16,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
+import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.SlotItemHandler;
 
 import com.lowdragmc.lowdraglib2.gui.factory.BlockUIMenuType;
@@ -25,6 +27,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.data.FillDirection;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.FluidSlot;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ItemSlot;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
@@ -88,10 +91,19 @@ public final class TENMachineBlockUIFactory {
     }
 
     public static void addUpgradeSlots(UIElement root, CmMachineBlockEntity machine) {
+        addUpgradeSlots(root, machine.upgradeHandler, machine.upgradeHandler.getSlots());
+    }
+
+    /**
+     * 通用升级槽行（手持容器等非方块机器界面用）：与机器同款 131×36 底条 + 18×18 槽，
+     * 槽位由传入的 {@link IItemHandler} 驱动（如便携式能量单元的 {@code EnergyUnitUpgradeHandler}）。
+     * 槽位坐标与机器升级槽一致（x=32,51,70,89,108,127，y=-28，底条在 y=-37）。
+     */
+    public static void addUpgradeSlots(UIElement root, IItemHandler handler, int slotCount) {
         root.addChild(textureElement(23, -37, 131, 36, sprite(HANDLER, 0, 211, 131, 36), null, null, null, null));
         int[] xs = { 32, 51, 70, 89, 108, 127 };
-        for (int i = 0; i < xs.length; i++) {
-            root.addChild(upgradeSlot(machine, i, xs[i], -28));
+        for (int i = 0; i < xs.length && i < slotCount; i++) {
+            root.addChild(upgradeSlot(handler, i, xs[i], -28));
         }
     }
 
@@ -237,6 +249,15 @@ public final class TENMachineBlockUIFactory {
                 var type = machine.slotType(getSlotIndex());
                 return type.canIn() && machine.valid(getSlotIndex(), stack) && super.mayPlace(stack);
             }
+
+            @Override
+            public int getMaxStackSize(net.minecraft.world.item.ItemStack stack) {
+                // 动态堆叠（容量改革）：上限=底层 itemHandler 的槽位上限（64×B 等），
+                // 不按物品原版 64 封顶。否则 Slot.safeInsert/getMaxStackSize(stack)
+                // 会把 GUI 堆叠/快速移动/取出钳制在原版上限，导致批量堆叠不生效。
+                // 对齐 channelItemSlot 的末影箱动态堆叠实现（P3-T8）。
+                return getMaxStackSize();
+            }
         };
         return itemSlot(slot, x, y, false, size, background);
     }
@@ -253,8 +274,16 @@ public final class TENMachineBlockUIFactory {
      * </ul>
      */
     private static ItemSlot upgradeSlot(CmMachineBlockEntity machine, int index, int x, int y) {
-        SlotItemHandler slot = new SlotItemHandler(machine.upgradeHandler, index, 0, 0);
+        return upgradeSlot(machine.upgradeHandler, index, x, y);
+    }
+
+    /** 升级槽的通用实现：槽位只认传入的 {@link IItemHandler}（机器或手持容器）。 */
+    private static ItemSlot upgradeSlot(IItemHandler handler, int index, int x, int y) {
+        SlotItemHandler slot = new SlotItemHandler(handler, index, 0, 0);
         var itemSlot = itemSlot(slot, x, y, false, 18, IGuiTexture.EMPTY);
+        // 升级槽优先：高 quickMovePriority 使 shift 快速移动时优先把升级物品放入升级槽
+        // （LDLib ModularUIContainerMenu 按 quickMovePriority 降序尝试目标槽）。
+        itemSlot.slotStyle(style -> style.quickMovePriority(1000));
         // Use the standard item-slot background sprite so the slot is visible
         itemSlot.style(style -> style.backgroundTexture(sprite(HANDLER, 227, 0, 18, 18)));
         // Register tooltip: only for empty slots; non-empty preserves native ItemStack tooltip
@@ -364,6 +393,99 @@ public final class TENMachineBlockUIFactory {
     public static RevealProgressBar progressGaugeWide(CmMachineBlockEntity machine, int x, int y, boolean showPercent) {
         return horizontalProgressModular(machine, x, y, 80, 5,
                 TENConstants.PROGRESS_BAR_WIDE_BG, TENConstants.PROGRESS_BAR_WIDE_FILL, showPercent);
+    }
+
+    /**
+     * 冷却器专用冷却剂消耗进度栏（80x5，PROGRESS_BAR_WIDE_COOLANT 素材）。
+     * 绑定 {@link CoolerBlockEntity#getCoolantPercent()}：剩余作用次数 / 总次数。
+     */
+    public static RevealProgressBar coolantProgressBar(CoolerBlockEntity cooler, int x, int y) {
+        var filled = SpriteTexture.of(TENConstants.PROGRESS_BAR_WIDE_COOLANT).setSprite(0, 0, 80, 5);
+        var progress = absolute(new RevealProgressBar(filled), x, y, 80, 5);
+        progress.barContainer(container -> container.style(style -> style.backgroundTexture(SpriteTexture.of(TENConstants.PROGRESS_BAR_WIDE_BG).setSprite(0, 0, 80, 5)))
+                .layout(layout -> layout.paddingAll(0)));
+        progress.barBackground.style(style -> style.backgroundTexture(IGuiTexture.EMPTY));
+        progress.label.setDisplay(false);
+        progress.progressBarStyle(style -> style.fillDirection(FillDirection.LEFT_TO_RIGHT).interpolate(false));
+        progress.bindDataSource(SupplierDataSource.of(() -> (float) cooler.getCoolantPercent()));
+        progress.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> event.hoverTooltips = HoverTooltips.create(
+                ComponentHelper.translated("kenergyengineering.info.coolant_progress")));
+        return progress;
+    }
+
+    /**
+     * 创建范围显示切换按钮（默认位置 (2,66)）。
+     * 见 {@link #rangeDisplayToggleButton(CmMachineBlockEntity, int, int)}。
+     */
+    public static Button rangeDisplayToggleButton(CmMachineBlockEntity machine) {
+        return rangeDisplayToggleButton(machine, 2, 66);
+    }
+
+    /**
+     * 创建范围显示切换按钮（指定位置）。
+     * <p>
+     * 点击经 {@code rpcToServer("rpcToggleRangeVisible")} 显式发包，服务端执行
+     * {@code CmMachineBlockEntity#rpcToggleRangeVisible} 切换 {@code rangeVisible} 开关。
+     * 文本显示当前状态（显示/隐藏），hover 提示说明用途。
+     *
+     * @param machine 目标机器
+     * @param x 按钮 X 坐标
+     * @param y 按钮 Y 坐标
+     * @return 范围显示切换按钮
+     */
+    public static Button rangeDisplayToggleButton(CmMachineBlockEntity machine, int x, int y) {
+        Button button = new Button();
+        button.textStyle(style -> style.textShadow(false));
+        button.setOnClick(event -> machine.rpcToServer("rpcToggleRangeVisible"));
+        Runnable refresh = () -> button.setText(machine.rangeVisible
+                ? ComponentHelper.translated("kenergyengineering.info.range_display_on")
+                : ComponentHelper.translated("kenergyengineering.info.range_display_off"));
+        refresh.run();
+        button.addEventListener(UIEvents.TICK, event -> refresh.run());
+        button.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> event.hoverTooltips = HoverTooltips.create(
+                ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.range_display"),
+                machine.rangeVisible
+                        ? ComponentHelper.translated("kenergyengineering.info.range_display_on_tip")
+                        : ComponentHelper.translated("kenergyengineering.info.range_display_off_tip"),
+                ComponentHelper.translated("kenergyengineering.info.range_display_click")));
+        button.layout(layout -> {
+            layout.positionType(TaffyPosition.ABSOLUTE);
+            layout.left(x);
+            layout.top(y);
+            layout.width(44);
+            layout.height(16);
+        });
+        return button;
+    }
+
+    /**
+     * 创建「应用工具/武器附魔」切换按钮（采矿场/破坏器/啃噬者）。
+     * 点击经 {@code rpcToServer("rpcToggleUseEnchantments")} 发包，服务端切换 {@code useEnchantments}。
+     * 开启时工具/武器的附魔（时运/精准/锋利）生效，关闭时不生效。
+     */
+    public static Button useEnchantmentsToggleButton(CmMachineBlockEntity machine, int x, int y) {
+        Button button = new Button();
+        button.textStyle(style -> style.textShadow(false));
+        button.setOnClick(event -> machine.rpcToServer("rpcToggleUseEnchantments"));
+        Runnable refresh = () -> button.setText(machine.useEnchantments
+                ? ComponentHelper.translated("kenergyengineering.info.use_enchantments_on")
+                : ComponentHelper.translated("kenergyengineering.info.use_enchantments_off"));
+        refresh.run();
+        button.addEventListener(UIEvents.TICK, event -> refresh.run());
+        button.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> event.hoverTooltips = HoverTooltips.create(
+                ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.use_enchantments"),
+                machine.useEnchantments
+                        ? ComponentHelper.translated("kenergyengineering.info.use_enchantments_on_tip")
+                        : ComponentHelper.translated("kenergyengineering.info.use_enchantments_off_tip"),
+                ComponentHelper.translated("kenergyengineering.info.use_enchantments_click")));
+        button.layout(layout -> {
+            layout.positionType(TaffyPosition.ABSOLUTE);
+            layout.left(x);
+            layout.top(y);
+            layout.width(44);
+            layout.height(16);
+        });
+        return button;
     }
 
     /**
@@ -725,7 +847,7 @@ public final class TENMachineBlockUIFactory {
             // D1/P3：七台 Modular 机器统一使用空面板 machine_gui.png（部件素材由 modular 素材族绘制）
             case MachineType.FURNACE, MachineType.PULVERIZER, MachineType.COMPRESSOR, MachineType.REFINER, MachineType.INDUCTION_FURNACE, MachineType.PSIONICANT, MachineType.ENCHANTMENT_FLUSHER -> TENConstants.MACHINE_GUI;
             // GUI 翻新 002（D6）：11 台未翻新机器背景统一切换 MACHINE_GUI（专属背景 PNG 保留回退）
-            case MachineType.MATTER_CONDENSER, MachineType.BEACON, MachineType.MOB_RIPPER, MachineType.QUARRY, MachineType.FARM, MachineType.CELL, MachineType.CREATIVE_CELL, MachineType.ENGINE_SOLAR, MachineType.ENGINE_EXTRACTION, MachineType.ENGINE_METAL, MachineType.ENGINE_BIOMASS -> TENConstants.MACHINE_GUI;
+            case MachineType.MATTER_CONDENSER, MachineType.BEACON, MachineType.MOB_RIPPER, MachineType.QUARRY, MachineType.FARM, MachineType.CELL, MachineType.CREATIVE_CELL, MachineType.ENGINE_SOLAR, MachineType.ENGINE_EXTRACTION, MachineType.ENGINE_METAL, MachineType.ENGINE_BIOMASS, MachineType.BLOCK_BREAKER, MachineType.BLOCK_FORMER, MachineType.COOLER -> TENConstants.MACHINE_GUI;
             default -> HANDLER;
         };
     }

@@ -28,77 +28,77 @@ import static org.junit.jupiter.api.Assertions.*;
 class PhotosynEffectTest {
 
     // ════════════════════════════════════════════════════════════
-    // 光合倍率常量 — 目标值
+    // 光合供能抑制（LevelupSyn）— 26.1.2 三类别口径：增益组件（MODIFIER）
+    //   power 通道 ×0.8（SYN_POWER）；不改速度 / 耗时 / 并行；
+    //   有光时向本机注能 SYN_PHOTOSYN_FE = 10 FE/t；单机上限 SYN_UNIQUE = 1。
     // ════════════════════════════════════════════════════════════
 
-    static final double TIME_MULTIPLIER = 1.5;
-    static final double FE_MULTIPLIER = 0.8;
+    static final double FE_MULTIPLIER = UpgradeConstants.SYN_POWER;
+    static final int PHOTOSYN_FE = UpgradeConstants.SYN_PHOTOSYN_FE;
     static final int BATCH_I = 0;
-    static final int MAX_INSTALL = 1;
+    static final int MAX_INSTALL = UpgradeConstants.SYN_UNIQUE;
 
     // ════════════════════════════════════════════════════════════
-    // Pure computations — target formulas
+    // Pure computations — 与 CmMachineBlockEntity#applyUpgradeEffects 同式
     // ════════════════════════════════════════════════════════════
-
-    static double applyTimeMultiplier(double baseDurationMultiplier) {
-        return baseDurationMultiplier * TIME_MULTIPLIER;
-    }
 
     static double applyFeMultiplier(double basePowerMultiplier) {
         return basePowerMultiplier * FE_MULTIPLIER;
     }
 
+    /** 功率通道线性汇总：1 + Σ(v − 1)，即 base + card − 1。 */
+    static double stackPower(double basePower, double cardPower) {
+        return Math.max(0.1, basePower + cardPower - 1.0);
+    }
+
     // ════════════════════════════════════════════════════════════
-    // A. 光合倍率验证
+    // A. 光合卡面数值验证
     // ════════════════════════════════════════════════════════════
 
     @Nested
     class MultiplierValues {
 
         @Test
-        void timeMultiplierIs1_point5() {
-            assertEquals(1.5, TIME_MULTIPLIER, 1e-12,
-                    "Photosyn: time × 1.5 (50% longer)");
+        void synPower_is0_point8() {
+            assertEquals(0.8, FE_MULTIPLIER, 1e-12,
+                    "Photosyn: FE/t × 0.8 (20% reduction)");
+            assertEquals(0.8, UpgradeConstants.SYN_POWER, 1e-12,
+                    "SYN_POWER constant = 0.8");
         }
 
         @Test
-        void feMultiplierIs0_point8() {
-            assertEquals(0.8, FE_MULTIPLIER, 1e-12,
-                    "Photosyn: FE/t × 0.8 (20% reduction)");
+        void synUniqueLimit_is1() {
+            assertEquals(1, MAX_INSTALL,
+                    "SYN_UNIQUE = 1 per machine");
         }
 
         @Test
         void batchContributionIs0() {
             assertEquals(0, BATCH_I,
-                    "Photosyn: batch_i = 0");
-        }
-
-        @Test
-        void timeMultiplierAppliedIndependently() {
-            // No other upgrades: durationMultiplier starts at 1.0
-            double after = applyTimeMultiplier(1.0);
-            assertEquals(1.5, after, 1e-12,
-                    "time × 1.5 on base multiplier 1.0");
+                    "Photosyn: no batch channel");
         }
 
         @Test
         void feMultiplierAppliedIndependently() {
             double after = applyFeMultiplier(1.0);
             assertEquals(0.8, after, 1e-12,
-                    "FE/t × 0.8 on base multiplier 1.0");
+                    "FE/t × 0.8 on base power 1.0");
         }
 
         @Test
-        void bothMultipliersAppliedTogether() {
-            // Aug reduction 0.75 × Syn time 1.5 = 1.125
-            double duration = UpgradeMultiplicativeStackTest.durationMultiplier(0.25) * TIME_MULTIPLIER;
-            assertEquals(1.125, duration, 1e-12,
-                    "Aug+Syn duration: 0.75 × 1.5 = 1.125");
+        void synDoesNotChangeDuration() {
+            UpgradeEffect eff = UpgradeEffect.ofEfficiency(UpgradeConstants.SYN_POWER);
+            assertEquals(1.0, eff.duration(), 1e-12, "Syn leaves recipe duration untouched");
+            assertEquals(0, eff.speed(), "Syn leaves run speed untouched");
+            assertEquals(0, eff.batch(), "Syn adds no parallel runs");
+            assertEquals(UpgradeConstants.SYN_POWER, eff.power(), 1e-12, "Syn only touches the power channel");
+        }
 
-            // Aug increase 1.30 × Syn FE 0.8 = 1.04
-            double power = UpgradeMultiplicativeStackTest.powerMultiplier(0.30) * FE_MULTIPLIER;
-            assertEquals(1.04, power, 1e-12,
-                    "Aug+Syn power: 1.30 × 0.8 = 1.04");
+        @Test
+        void synStacksLinearlyWithTierAug() {
+            // Aug(I) 功率 ×2 与 Syn 功率 ×0.8：1 + (2 − 1) + (0.8 − 1) = 1.8
+            assertEquals(1.8, stackPower(2.0, FE_MULTIPLIER), 1e-12,
+                    "Aug + Syn: power = 1 + (2 − 1) + (0.8 − 1) = 1.8");
         }
     }
 
@@ -234,12 +234,11 @@ class PhotosynEffectTest {
 
         @Test
         void multiplierActiveEvenWithoutLight() {
-            // 光合供能抑制的 time/FE 倍率是持续的，不依赖光照
-            // 无光时：倍率 ×1.5/×0.8 仍生效
-            // 只是内部 FE 补能不产生（来自太阳能的内部 FE）
-            double noLight = applyTimeMultiplier(1.0);
-            assertEquals(1.5, noLight, 1e-12,
-                    "Time multiplier still active without light");
+            // 光合供能抑制的功率倍率是持续的，不依赖光照（×0.8 始终生效）；
+            // 只有内部 FE 补能需要光照。
+            double noLight = applyFeMultiplier(1.0);
+            assertEquals(0.8, noLight, 1e-12,
+                    "Power multiplier still active without light");
         }
 
         @Test
@@ -437,13 +436,11 @@ class PhotosynEffectTest {
                     "src/main/java/com/modularmc/ten/common/item/upgrades/LevelupSyn.java");
             assertTrue(sourceFile.exists());
             var content = Files.readString(sourceFile.toPath());
-            // P2: uses applyDurationMultiplier/applyPowerMultiplier, not onUpgradeApply
-            assertTrue(content.contains("applyDurationMultiplier"),
-                    "P2: LevelupSyn uses applyDurationMultiplier");
-            assertTrue(content.contains("applyPowerMultiplier"),
-                    "P2: LevelupSyn uses applyPowerMultiplier");
+            // 26.1.2 三类别模型：Syn 是增益组件，功率通道走 ofEfficiency(SYN_POWER)
+            assertTrue(content.contains("UpgradeEffect.ofEfficiency(UpgradeConstants.SYN_POWER)"),
+                    "LevelupSyn declares efficiency channel from SYN_POWER");
             assertTrue(content.contains("applyPhotosyn"),
-                    "P2: LevelupSyn calls applyPhotosyn()");
+                    "LevelupSyn calls applyPhotosyn()");
         }
 
         @Test
@@ -452,8 +449,9 @@ class PhotosynEffectTest {
                     "src/main/java/com/modularmc/ten/common/item/upgrades/LevelupSyn.java");
             assertTrue(sourceFile.exists());
             var content = Files.readString(sourceFile.toPath());
-            assertTrue(content.contains("photosynInstalled"),
-                    "P2: LevelupSyn checks photosynInstalled in effect() for idempotency");
+            // 26.1.2：单机上限由 limitedTo(SYN_UNIQUE) 声明，effect() 只负责置标记
+            assertTrue(content.contains("limitedTo(UpgradeConstants.SYN_UNIQUE)"),
+                    "LevelupSyn declares per-machine limit SYN_UNIQUE");
         }
 
         @Test

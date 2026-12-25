@@ -9,6 +9,7 @@ import com.modularmc.ten.common.item.upgrades.LevelupMagma;
 import com.modularmc.ten.common.item.upgrades.LevelupMineral;
 import com.modularmc.ten.utils.ComponentHelper;
 import com.modularmc.ten.utils.ItemNBTHelper;
+import com.modularmc.ten.utils.MachineActionGuard;
 import com.modularmc.ten.utils.TagHelper;
 import com.modularmc.ten.utils.WorkingHelper;
 
@@ -136,6 +137,17 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
     }
 
     @Override
+    public java.util.List<net.minecraft.world.phys.AABB> getRangeBoxes() {
+        // 采矿场生效范围：水平 ±radius 方形，任意模式下都位于机器自身 Y 之下
+        // （从机器下方一格 machineY-1 向下到 y=0，不含机器本身）。
+        int r = Math.max(0, radius);
+        int top = worldPosition.getY() - 1; // 机器下方一格
+        return java.util.List.of(new net.minecraft.world.phys.AABB(
+                worldPosition.getX() - r, 0, worldPosition.getZ() - r,
+                worldPosition.getX() + r + 1, Math.max(top, 0) + 1, worldPosition.getZ() + r + 1));
+    }
+
+    @Override
     public ModularUI createUI(BlockUIMenuType.BlockUIHolder holder) {
         return buildMachineUI(holder, TENMachineBlockUIFactory.backgroundFor(machineType()), root -> {
             root.addChild(TENMachineBlockUIFactory.machineSlotModular(this, 0, 43, 34));
@@ -155,6 +167,10 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
             root.addChild(TENMachineBlockUIFactory.energyGaugeModular(this, 8, 18, true));
             root.addChild(TENMachineBlockUIFactory.progressGaugeWide(this, 48, 74, true));
             root.addChild(scanModeToggleButton());
+            // 范围显示按钮：Quarry 已有扫描按钮占用 (2,66)，范围按钮放 (2,48)
+            root.addChild(TENMachineBlockUIFactory.rangeDisplayToggleButton(this, 2, 48));
+            // 应用工具附魔切换按钮（右侧）
+            root.addChild(TENMachineBlockUIFactory.useEnchantmentsToggleButton(this, 48, 48));
         });
     }
 
@@ -302,15 +318,15 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
     private void installDynamicOutputLimit() {
         if (itemHandler == null) return;
         int B = getLockedBatchSize();
+        int cap = (int) Math.min(64L * Math.max(1, B), Integer.MAX_VALUE);
         itemHandler.setDynamicSlotLimit((slot, candidate) -> {
             if (slot < 1 || slot >= inventorySize()) return 64; // Not output
-            int limit = Math.min(B + 63, 99);
             // Never go below existing count
             ItemStack existing = itemHandler.getStackInSlot(slot);
             if (!existing.isEmpty()) {
-                limit = Math.max(limit, existing.getCount());
+                return Math.max(cap, existing.getCount());
             }
-            return limit;
+            return cap;
         });
     }
 
@@ -411,7 +427,7 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
                 advanceCursorInLayer();
                 continue;
             }
-            List<ItemStack> drops = state.getDrops(WorkingHelper.getLootBuilder(level, pos, tool));
+            List<ItemStack> drops = state.getDrops(WorkingHelper.getLootBuilder(level, pos, effectiveToolForDrops(tool)));
             if (drops.isEmpty()) {
                 advanceCursorInLayer();
                 continue;
@@ -419,6 +435,11 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
             if (!canFitAll(drops)) {
                 // 容量不足：游标不推进，输出清空后重试同一格（输出防丢，不漏挖）
                 return false;
+            }
+            if (!MachineActionGuard.canBreak(level, MachineActionGuard.Role.QUARRY, pos, state)) {
+                // 领地保护拒绝：跳过这一格，掉落还没入库，不能先塞仓库再放弃破坏
+                advanceCursorInLayer();
+                continue;
             }
             fitAll(drops);
             level.destroyBlock(pos, false);

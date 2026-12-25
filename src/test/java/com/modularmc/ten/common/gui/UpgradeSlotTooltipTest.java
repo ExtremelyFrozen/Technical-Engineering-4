@@ -148,7 +148,8 @@ class UpgradeSlotTooltipTest {
             int braceDepth = 0;
 
             for (String line : lines) {
-                if (line.contains("private static ItemSlot upgradeSlot(")) {
+                // 26.1.2：槽实现拆成通用重载 upgradeSlot(IItemHandler, ...)，这里定位该重载
+                if (line.contains("private static ItemSlot upgradeSlot(IItemHandler")) {
                     inUpgradeSlot = true;
                 }
                 if (inUpgradeSlot) {
@@ -187,7 +188,8 @@ class UpgradeSlotTooltipTest {
 
             for (int i = 0; i < lines.size(); i++) {
                 String line = lines.get(i);
-                if (line.contains("private static ItemSlot upgradeSlot(")) {
+                // 26.1.2：槽实现拆成通用重载 upgradeSlot(IItemHandler, ...)，这里定位该重载
+                if (line.contains("private static ItemSlot upgradeSlot(IItemHandler")) {
                     inUpgradeSlot = true;
                 }
                 if (!inUpgradeSlot) continue;

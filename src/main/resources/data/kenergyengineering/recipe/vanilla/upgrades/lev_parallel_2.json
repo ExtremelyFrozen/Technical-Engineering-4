@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "EBE",
+    "DAD",
+    "EBE"
+  ],
+  "key": {
+    "A": "kenergyengineering:parallel_levelup",
+    "B": "minecraft:gold_ingot",
+    "D": "minecraft:slime_ball",
+    "E": "minecraft:shulker_shell"
+  },
+  "result": {
+    "id": "kenergyengineering:parallel_levelup_2"
+  }
+}

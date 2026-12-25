@@ -305,34 +305,51 @@ public class FormsCombinedIngredient {
 
     // Output helpers
     public ItemStack genItem() {
-        return genItem(Math::random);
+        return genItem(1.0);
+    }
+
+    /** 按概率倍率生成输出：独特组件只给 {@code chance < 1} 的概率输出传非 1 倍率。 */
+    public ItemStack genItem(double chanceMultiplier) {
+        return genItem(chanceMultiplier, Math::random);
+    }
+
+    /** 有效概率 = 原 chance × 倍率，钳到 [0, 1]；非法倍率退回原概率，不影响既有配方。 */
+    public double effectiveChance(double chanceMultiplier) {
+        if (!Double.isFinite(chanceMultiplier) || chanceMultiplier < 0) return chance;
+        return Math.min(1.0, chance * chanceMultiplier);
+    }
+
+    public ItemStack genItem(DoubleSupplier random) {
+        return genItem(1.0, random);
     }
 
     /**
-     * Generate an output item with a controllable random source.
+     * Generate an output item with a controllable random source and chance multiplier.
      * Performs {@code rolls} independent Bernoulli trials, each with
-     * probability {@code chance}. The total output count is the number
-     * of successes multiplied by {@code amountOrCount}.
+     * probability {@code effectiveChance(chanceMultiplier)}. The total output count is
+     * the number of successes multiplied by {@code amountOrCount}.
      * <p>
      * The result is capped at {@link Item#ABSOLUTE_MAX_STACK_SIZE} (99).
      * If the computed total exceeds this limit, an exception is thrown
      * (fast-fail) rather than silently capping — the recipe definition
      * must be fixed to avoid data loss.
      *
-     * @param random a source of doubles in [0, 1) for each trial
+     * @param chanceMultiplier multiplier applied to {@code chance} (1.0 = unchanged)
+     * @param random           a source of doubles in [0, 1) for each trial
      * @return the generated ItemStack (may be empty)
      */
-    public ItemStack genItem(DoubleSupplier random) {
+    public ItemStack genItem(double chanceMultiplier, DoubleSupplier random) {
+        double effective = effectiveChance(chanceMultiplier);
         if (rolls <= 1) {
             if (amountOrCount > Item.ABSOLUTE_MAX_STACK_SIZE) {
                 throw new IllegalStateException(
                         "genItem: amountOrCount=" + amountOrCount + " exceeds ABSOLUTE_MAX_STACK_SIZE=" + Item.ABSOLUTE_MAX_STACK_SIZE + " for key=" + key);
             }
-            return random.getAsDouble() < chance ? symbolItem() : ItemStack.EMPTY;
+            return random.getAsDouble() < effective ? symbolItem() : ItemStack.EMPTY;
         }
         int successCount = 0;
         for (int i = 0; i < rolls; i++) {
-            if (random.getAsDouble() < chance) successCount++;
+            if (random.getAsDouble() < effective) successCount++;
         }
         if (successCount == 0) return ItemStack.EMPTY;
         int totalCount = Math.multiplyExact(successCount, amountOrCount);
@@ -351,11 +368,16 @@ public class FormsCombinedIngredient {
     }
 
     public FluidStack genFluid() {
+        return genFluid(1.0);
+    }
+
+    /** 流体概率输出同样接受倍率；rolls > 1 的流体输出在 create() 阶段已被拒绝。 */
+    public FluidStack genFluid(double chanceMultiplier) {
         if (rolls > 1) {
             throw new IllegalStateException(
                     "genFluid: rolls must be 1 for fluid output, but got rolls=" + rolls + " for key=" + key);
         }
-        return Math.random() < chance ? symbolFluid() : FluidStack.EMPTY;
+        return Math.random() < effectiveChance(chanceMultiplier) ? symbolFluid() : FluidStack.EMPTY;
     }
 
     public FluidStack symbolFluid() {

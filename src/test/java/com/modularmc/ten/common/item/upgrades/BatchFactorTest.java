@@ -242,31 +242,34 @@ class BatchFactorTest {
 
         @Test
         void upgradeClasses_useApplyBatchIncrease() throws Exception {
-            for (String cls : new String[]{"LevelupPower", "LevelupShulker"}) {
-                var sourceFile = new File(
-                        "src/main/java/com/modularmc/ten/common/item/upgrades/" + cls + ".java");
-                assertTrue(sourceFile.exists());
-                var content = Files.readString(sourceFile.toPath());
-                assertTrue(content.contains("applyBatchIncrease"),
-                        cls + " calls applyBatchIncrease()");
-            }
+            // 26.1.2 三类别模型：并行增量只来自增益组件 LevelupParallel（PARALLEL_BATCH），
+            // 整合组件（Power/Shulker）不提供并行增量。
+            var sourceFile = new File(
+                    "src/main/java/com/modularmc/ten/common/item/upgrades/LevelupParallel.java");
+            assertTrue(sourceFile.exists());
+            var content = Files.readString(sourceFile.toPath());
+            assertTrue(content.contains("UpgradeConstants.PARALLEL_BATCH"),
+                    "LevelupParallel reads UpgradeConstants.PARALLEL_BATCH");
+            assertTrue(content.contains("ofBatch("),
+                    "LevelupParallel declares the batch channel");
         }
 
         @Test
         void augAndSyn_batchIncreaseZero() throws Exception {
+            // 整合组件（Aug）与 Syn 都不声明并行通道
             var augFile = new File(
                     "src/main/java/com/modularmc/ten/common/item/upgrades/LevelupAug.java");
             assertTrue(augFile.exists());
             var augContent = Files.readString(augFile.toPath());
-            assertTrue(augContent.contains("applyBatchIncrease(0)"),
-                    "LevelupAug: applyBatchIncrease(0)");
+            assertTrue(augContent.contains("asTier(") && !augContent.contains("ofBatch("),
+                    "LevelupAug: TIER card without batch channel");
 
             var synFile = new File(
                     "src/main/java/com/modularmc/ten/common/item/upgrades/LevelupSyn.java");
             assertTrue(synFile.exists());
             var synContent = Files.readString(synFile.toPath());
-            assertTrue(synContent.contains("applyBatchIncrease(0)"),
-                    "LevelupSyn: applyBatchIncrease(0)");
+            assertTrue(synContent.contains("ofEfficiency(") && !synContent.contains("ofBatch("),
+                    "LevelupSyn: efficiency modifier without batch channel");
         }
     }
 }

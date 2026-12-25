@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "DAD",
+    " C "
+  ],
+  "key": {
+    "A": "kenergyengineering:hydraulic_widget",
+    "B": "minecraft:wheat_seeds",
+    "C": "minecraft:vine",
+    "D": "minecraft:honey_block"
+  },
+  "result": {
+    "id": "kenergyengineering:resprout_levelup"
+  }
+}

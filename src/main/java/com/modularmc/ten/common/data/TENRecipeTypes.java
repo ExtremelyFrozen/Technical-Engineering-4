@@ -1,6 +1,8 @@
 package com.modularmc.ten.common.data;
 
 import com.modularmc.ten.TEN;
+import com.modularmc.ten.api.recipe.EngineFuelRecipe;
+import com.modularmc.ten.api.recipe.EngineFuelRecipeSerializer;
 import com.modularmc.ten.api.recipe.FormsCombinedRecipe;
 import com.modularmc.ten.api.recipe.FormsCombinedRecipeSerializer;
 import com.modularmc.ten.api.recipe.RecipeTypeCm;
@@ -35,6 +37,10 @@ public class TENRecipeTypes {
     public static final DeferredHolder<RecipeType<?>, RecipeType<FormsCombinedRecipe>> INDUCTION_FURNACE_T;
     public static final DeferredHolder<RecipeType<?>, RecipeType<FormsCombinedRecipe>> REFINER_T;
 
+    /** 引擎燃料（数据包配方）：一份燃料在某台引擎上的持续时间与 FE/t 修正倍率。 */
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<EngineFuelRecipe>> ENGINE_FUEL_S;
+    public static final DeferredHolder<RecipeType<?>, RecipeType<EngineFuelRecipe>> ENGINE_FUEL_T;
+
     static {
         PULVERIZER_T = TYPES.register("pulverizer", () -> new RecipeTypeCm<>("pulverizer"));
         COMPRESSOR_T = TYPES.register("compressor", () -> new RecipeTypeCm<>("compressor"));
@@ -55,6 +61,10 @@ public class TENRecipeTypes {
         PSIONICANT_S = SERIALIZERS.register("psionicant", () -> PSIONICANT_S0.asSerializer());
         INDUCTION_FURNACE_S = SERIALIZERS.register("induction_furnace", () -> INDUCTION_FURNACE_S0.asSerializer());
         REFINER_S = SERIALIZERS.register("refiner", () -> REFINER_S0.asSerializer());
+
+        // 引擎燃料：真实数据包配方（非展示记录），走 RecipeSerializer(MapCodec, StreamCodec)
+        ENGINE_FUEL_T = TYPES.register("engine_fuel", () -> new RecipeTypeCm<>("engine_fuel"));
+        ENGINE_FUEL_S = SERIALIZERS.register("engine_fuel", () -> new RecipeSerializer<>(EngineFuelRecipeSerializer.CODEC, EngineFuelRecipeSerializer.STREAM_CODEC));
     }
 
     public static void init() {}

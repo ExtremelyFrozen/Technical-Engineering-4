@@ -1,0 +1,9 @@
+{
+  "type": "kenergyengineering:engine_fuel",
+  "ingredient": "#minecraft:saplings",
+  "engines": [
+    "biomass"
+  ],
+  "duration": 12,
+  "rate_multiplier": 1.0
+}

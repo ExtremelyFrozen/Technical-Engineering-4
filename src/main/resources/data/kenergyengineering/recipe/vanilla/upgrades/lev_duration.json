@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "DAD",
+    " C "
+  ],
+  "key": {
+    "A": "minecraft:clock",
+    "B": "minecraft:redstone",
+    "C": "minecraft:copper_ingot",
+    "D": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "kenergyengineering:duration_levelup"
+  }
+}

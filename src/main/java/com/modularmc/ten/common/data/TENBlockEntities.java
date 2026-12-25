@@ -105,6 +105,18 @@ public class TENBlockEntities {
             () -> beType(type -> (pos, state) -> new QuarryBlockEntity(type, pos, state),
                     TENBlocks.MACHINE_QUARRY.get()));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BlockBreakerBlockEntity>> BLOCK_BREAKER = BLOCK_ENTITIES.register("machine_block_breaker",
+            () -> beType(type -> (pos, state) -> new BlockBreakerBlockEntity(type, pos, state),
+                    TENBlocks.MACHINE_BLOCK_BREAKER.get()));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BlockFormerBlockEntity>> BLOCK_FORMER = BLOCK_ENTITIES.register("machine_block_former",
+            () -> beType(type -> (pos, state) -> new BlockFormerBlockEntity(type, pos, state),
+                    TENBlocks.MACHINE_BLOCK_FORMER.get()));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CoolerBlockEntity>> COOLER = BLOCK_ENTITIES.register("machine_cooler",
+            () -> beType(type -> (pos, state) -> new CoolerBlockEntity(type, pos, state),
+                    TENBlocks.MACHINE_COOLER.get()));
+
     // ── Engines ────────────────────────────────────────────────
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SolarBlockEntity>> SOLAR = BLOCK_ENTITIES.register("engine_solar",
             () -> beType(type -> (pos, state) -> new SolarBlockEntity(type, pos, state),

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "DAD",
+    " C "
+  ],
+  "key": {
+    "A": "kenergyengineering:redstone_ai",
+    "B": "minecraft:piston",
+    "C": "minecraft:iron_block",
+    "D": "kenergyengineering:redstone_conductor"
+  },
+  "result": {
+    "id": "kenergyengineering:press_levelup"
+  }
+}

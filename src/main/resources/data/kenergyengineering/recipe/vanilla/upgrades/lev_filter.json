@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "DAD",
+    " C "
+  ],
+  "key": {
+    "A": "kenergyengineering:redstone_ai",
+    "B": "minecraft:hopper",
+    "C": "minecraft:iron_bars",
+    "D": "kenergyengineering:redstone_conductor"
+  },
+  "result": {
+    "id": "kenergyengineering:filter_levelup"
+  }
+}

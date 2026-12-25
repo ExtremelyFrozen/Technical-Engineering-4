@@ -1,0 +1,9 @@
+{
+  "type": "kenergyengineering:engine_fuel",
+  "ingredient": "minecraft:wooden_pickaxe",
+  "engines": [
+    "extractor"
+  ],
+  "duration": 134,
+  "rate_multiplier": 1.0
+}

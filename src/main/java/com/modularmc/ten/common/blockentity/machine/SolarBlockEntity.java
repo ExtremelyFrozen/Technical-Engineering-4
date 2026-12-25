@@ -3,6 +3,8 @@ package com.modularmc.ten.common.blockentity.machine;
 import com.modularmc.ten.api.blockentity.EngineBlockEntity;
 import com.modularmc.ten.api.option.IngredientType;
 import com.modularmc.ten.api.option.MachineType;
+import com.modularmc.ten.common.blockentity.EngineFuels;
+import com.modularmc.ten.common.blockentity.MatchFuel.FuelProfile;
 import com.modularmc.ten.common.gui.TENMachineBlockUIFactory;
 import com.modularmc.ten.utils.SkyLightHelper;
 
@@ -20,6 +22,9 @@ public class SolarBlockEntity extends EngineBlockEntity {
     /** Base FE/t generation rate for Solar. Pinned by BaseGenerationRateTest. */
     public static final int BASE_GENERATION_RATE = 10;
 
+    /** 晴天一份「光照燃料」的总能量（FE）。 */
+    private static final int SOLAR_CLEAR_SKY_BUDGET = 600;
+
     public SolarBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
         setCapacity(kFE(80));
@@ -29,6 +34,12 @@ public class SolarBlockEntity extends EngineBlockEntity {
     @Override
     public int machineType() {
         return MachineType.ENGINE_SOLAR;
+    }
+
+    /** 光合引擎没有燃料槽，并行运行对它没有「并行燃烧几份」的语义，不开放并行运行。 */
+    @Override
+    public boolean supportsBatch() {
+        return false;
     }
 
     @Override
@@ -64,12 +75,21 @@ public class SolarBlockEntity extends EngineBlockEntity {
         });
     }
 
+    /**
+     * 晴天一份「光照燃料」的总能量（FE）。
+     * 使用共享光照判定 helper（可看到天空、不下雨、昼间三者同时成立）。
+     */
     @Override
-    public int matchFuel(ItemStack stack, boolean simulate) {
-        // 使用共享光照判定 helper（可看到天空、不下雨、昼间三者同时成立）
+    public FuelProfile fuelProfile(ItemStack stack) {
         if (SkyLightHelper.hasEffectiveLight(level, worldPosition)) {
-            return 600;
+            return FuelProfile.of(SOLAR_CLEAR_SKY_BUDGET, BASE_GENERATION_RATE, 1.0);
         }
-        return 0;
+        return FuelProfile.EMPTY;
+    }
+
+    /** 光合引擎不烧物品，燃料由天空条件续杯，不参与 {@code engine_fuel} 配方匹配。 */
+    @Override
+    public String fuelEngineId() {
+        return EngineFuels.SOLAR;
     }
 }

@@ -1,9 +1,11 @@
 package com.modularmc.ten.api.blockentity;
 
+import com.modularmc.ten.api.capability.EnergyDirectRestorable;
 import com.modularmc.ten.api.capability.FluidHandlerResourceAdapter;
 import com.modularmc.ten.api.capability.MachineEnergyStorage;
 import com.modularmc.ten.api.capability.MachineFluidTank;
 import com.modularmc.ten.api.capability.MachineItemHandler;
+import com.modularmc.ten.api.capability.OversizedItemStackCodec;
 import com.modularmc.ten.api.option.FaceOption;
 import com.modularmc.ten.api.option.IngredientType;
 import com.modularmc.ten.api.option.MachineType;
@@ -12,10 +14,9 @@ import com.modularmc.ten.common.blockentity.PipeBlockEntity;
 import com.modularmc.ten.common.blockentity.TransferNetworks;
 import com.modularmc.ten.common.gui.TENMachineBlockUIFactory;
 import com.modularmc.ten.common.item.upgrades.IUpgradableMachine;
-import com.modularmc.ten.common.item.upgrades.LevelupBlast;
-import com.modularmc.ten.common.item.upgrades.LevelupSmoke;
-import com.modularmc.ten.common.item.upgrades.LevelupSyn;
+import com.modularmc.ten.common.item.upgrades.UpgradeCategory;
 import com.modularmc.ten.common.item.upgrades.UpgradeConstants;
+import com.modularmc.ten.common.item.upgrades.UpgradeEffect;
 import com.modularmc.ten.common.item.upgrades.UpgradeItem;
 import com.modularmc.ten.utils.SkyLightHelper;
 
@@ -24,6 +25,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.Containers;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -110,6 +112,22 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     @Persisted
     @DescSynced
     public boolean active = false;
+    /**
+     * 范围显示开关：为有工作生效范围的机器（信标/采矿场/种植站/破坏机/成型机/冷却机/
+     * 生物啃噬者）在开启后由客户端 {@code RangeDisplayBER} 渲染工作范围线框。
+     * 持久化 + 客户端同步（@DescSynced），经 {@link #rpcToggleRangeVisible} 切换。
+     */
+    @Persisted
+    @DescSynced
+    public boolean rangeVisible = false;
+
+    /**
+     * 应用工具/武器附魔开关：控制采矿场/破坏器（工具时运/精准等）与啃噬者（武器伤害附魔）
+     * 是否应用工具槽物品的附魔效果。默认开启（应用附魔），经 {@link #rpcToggleUseEnchantments} 切换。
+     */
+    @Persisted
+    @DescSynced
+    public boolean useEnchantments = true;
 
     // Face config for client display — server-authoritative mirror, rebuilt from faceMode
     // maps in readTileData/doBaseData. NOT @Persisted (derived data; persistence lives in the
@@ -123,6 +141,12 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     // ───── P1-T2/P2: 乘法模型与批处理字段 ─────
     public double durationMultiplier = 1.0;
     public double powerMultiplier = 1.0;
+    /**
+     * 批量升级计数（Shulker +3 / Power +1）。服务端 doBaseData 每 tick 计算；
+     * 客户端 @DescSynced 同步（范围预览 getRangeBoxes 需要读取真实 B，否则客户端恒 1）。
+     */
+    @Persisted
+    @DescSynced
     public int batch = 0;
     public boolean photosynInstalled = false;
 
@@ -131,6 +155,18 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
 
     // ───── Unlimited energy transfer (Stream) ─────
     public boolean unlimitedEnergyTransfer = false;
+
+    // ───── 1.21.1 升级结算字段 ─────
+    /** 每 tick 推进的进度刻度（速度通道 N = (1 + Σ速度增量) × 全局倍率 k）。 */
+    public int runSpeed = 1;
+    /** 全局倍率对并行运行数的放大系数：B = (1 + Σ并行增量) × batchMultiplier。 */
+    public double batchMultiplier = 1.0;
+    /** 储能 / 储液扩充卡的倍率之和（未装卡恒 1.0），全局倍率 k 由 scaledCapacity 另乘。 */
+    public double energyCapacityMultiplier = 1.0;
+    public double fluidCapacityMultiplier = 1.0;
+    /** 本 tick 实际生效的独特组件升级；服务端权威，不持久化。 */
+    @Nullable
+    private UpgradeItem activeSpecialization = null;
 
     /**
      * Locked maxProgress, set during conditionStart() alongside lockedB.
@@ -307,7 +343,13 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         if (upgradeHandler == null) return false;
         for (int i = 0; i < upgradeHandler.getSlots(); i++) {
             ItemStack stack = upgradeHandler.getStackInSlot(i);
-            if (!stack.isEmpty() && upgradeClass.isInstance(stack.getItem())) return true;
+            if (stack.isEmpty() || !upgradeClass.isInstance(stack.getItem())) continue;
+            // 旧档可能同时插着多张独特组件升级：只有本 tick 生效的那张能被 marker 查询命中
+            if (stack.getItem() instanceof UpgradeItem up && up.category() == UpgradeCategory.SPECIALIZATION
+                    && up != activeSpecialization) {
+                continue;
+            }
+            return true;
         }
         return false;
     }
@@ -363,7 +405,27 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         markDirty();
     }
 
+    /**
+     * 机器朝向：优先读方块状态的 FACING 属性（与方块实际朝向一致，权威）。
+     * 无 FACING 属性时回退到 {@link #facingVal}（持久化镜像，供 GUI/恢复使用）。
+     * <p>
+     * 修复：放置时方块 FACING 由 {@code getStateForPlacement} 设为玩家朝向反方向，
+     * 但 facingVal 默认 NORTH 且未同步，导致面配置/工作范围与方块朝向脱节。
+     * 统一以方块状态为权威朝向。
+     */
     public Direction getFacing() {
+        BlockState state = getBlockState();
+        if (state.hasProperty(com.modularmc.ten.common.block.machine.HorizontalMachineBlock.FACING)) {
+            Direction d = state.getValue(com.modularmc.ten.common.block.machine.HorizontalMachineBlock.FACING);
+            // 同步镜像字段，保持 GUI/持久化一致
+            facingVal = d.get3DDataValue();
+            return d;
+        }
+        if (state.hasProperty(com.modularmc.ten.common.block.machine.DirectionalMachineBlock.FACING)) {
+            Direction d = state.getValue(com.modularmc.ten.common.block.machine.DirectionalMachineBlock.FACING);
+            facingVal = d.get3DDataValue();
+            return d;
+        }
         return Direction.from3DDataValue(facingVal);
     }
 
@@ -453,7 +515,47 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
      *         recalculable per tick. Used for storage/throughput amplification.
      */
     public int getTheoreticalBatchSize() {
-        return Math.max(1, Math.min(1 + batch, 19));
+        // 不支持并行运行的机器恒返回 1：全局倍率对它们只作用于速度与耗时，
+        // 不能把堆叠 / 流体 / 储能的容量凭空放大。
+        if (!supportsBatch()) return 1;
+        int parallel = 1 + batch;
+        int scaled = (int) Math.round(parallel * Math.max(1.0, batchMultiplier));
+        return Math.max(1, Math.min(scaled, 19));
+    }
+
+    /**
+     * 按运行耗时倍率缩放一份配方的刻度：max(1, round(基础耗时 × durationMultiplier))。
+     * 进程启动时用它锁定 maxProgress，周期内倍率漂移不影响已经开跑的这一份。
+     */
+    protected int scaledDuration(int baseTicks) {
+        if (baseTicks <= 0) return 1;
+        return Math.max(1, (int) Math.round(baseTicks * durationMultiplier));
+    }
+
+    /**
+     * 按运行速度推进一次进度：返回本 tick 实际推进的进度。
+     * 速度恒为自然数，所以一次推进就是整 N 格，不需要余数累积。
+     */
+    protected int advanceProgressBySpeed() {
+        int step = Math.max(1, runSpeed);
+        progress += step;
+        return step;
+    }
+
+    /**
+     * 容量结算：base × 并行数 × 全局倍率 k × 扩充卡倍率。
+     * <p>
+     * 支持并行的机器由 getTheoreticalBatchSize() 带上 k（B = (1 + Σ并行增) × k）；
+     * 不支持的机器（细胞、能量单元）parallel 恒 1，这里单独补乘一次 k。
+     * 用 long 结算后钳到 int 上限，避免 ×8 扩充叠 4 倍全局倍率时溢出。
+     */
+    protected int scaledCapacity(int base, double expansion) {
+        if (base <= 0) return 0;
+        double k = Math.max(1.0, batchMultiplier);
+        double parallel = supportsBatch() ? getTheoreticalBatchSize() : 1.0;
+        double extraK = supportsBatch() ? 1.0 : k;
+        long scaled = Math.round(base * parallel * extraK * Math.max(0.1, expansion));
+        return (int) Math.min(scaled, Integer.MAX_VALUE);
     }
 
     /**
@@ -498,7 +600,8 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         // theoreticalB from upgrades (batch field), used for storage/throughput.
         // Base FE (efficientIn) is already computed by applyUpgradeEffects above.
         int theoreticalB = getTheoreticalBatchSize();
-        int effectiveStorage = safeMultiply(initialEnergyStorage, theoreticalB);
+        // 容量：base × 并行数 × 全局倍率 k × 扩充卡倍率（1.21.1 scaledCapacity 口径）
+        int effectiveStorage = scaledCapacity(initialEnergyStorage, energyCapacityMultiplier);
         int effectiveReceive = safeMultiply(initialEnergyReceive, theoreticalB);
         int effectiveExtract = Math.max(
                 safeMultiply(initialEnergyExtract, theoreticalB),
@@ -543,6 +646,17 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         fluidExt = maxExtractFluid;
         upgSize = MAX_UPGRADE_SLOTS;
 
+        // ── 流体容量批量缩放：tank 容量 × theoreticalB（对齐能量 initial×B 语义）──
+        // 各机器构造时以初始容量创建 tank；批处理升级（batch）按理论 B 放大存储上限。
+        // 每 tank 基于自身 initialCapacity 独立缩放（兼容多 tank 不同初始容量的机器）。
+        // setCapacity 会截断超出新容量的存量，但 batch 只会增大容量，不缩容。
+        if (!tanks.isEmpty()) {
+            for (var tank : tanks) {
+                int effectiveFluidCapacity = scaledCapacity(tank.getInitialCapacity(), fluidCapacityMultiplier);
+                tank.setCapacity(Math.max(effectiveFluidCapacity, tank.getFluidAmount()));
+            }
+        }
+
         if (energyStorage.getEnergyStored() > maxStorageEnergy) {
             energyStorage.setEnergy(maxStorageEnergy);
         }
@@ -560,6 +674,62 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         if (rebuildFaceData()) {
             syncAllFacesToClients();
         }
+    }
+
+    // ───── 范围显示（Range Display）─────
+
+    /**
+     * 有工作生效范围的机器应覆写此方法返回其工作范围（AABB 列表，世界坐标）。
+     * 无范围/默认返回空列表 → 不渲染。
+     * <p>
+     * 已覆写机器：模拟信标（AABB 球形）、采矿场（水平方形向下）、种植站（背面方形）、
+     * 生物啃噬者（背面方形+高度层）、破坏机/成型机（朝向条带：B 格深×宽轴）、冷却机（正面一格）。
+     * <p>
+     * 由客户端 {@code RangeDisplayBER} 读取用于渲染线框（客户端 BlockEntityRenderer，
+     * 参考 just-dire-things 的 AreaAffectingBER）。服务端不渲染粒子，仅提供数据。
+     */
+    public List<AABB> getRangeBoxes() {
+        return java.util.Collections.emptyList();
+    }
+
+    /**
+     * C→S：切换范围显示开关（GUI 按钮调用）。
+     * 同其它 RPC：C→S 方向服务端执行时 sender 为 ofClient(player)（isRemote()=true）。
+     */
+    @RPCMethod
+    public void rpcToggleRangeVisible(RPCSender sender) {
+        if (sender.isRemote()) {
+            rangeVisible = !rangeVisible;
+            setChanged();
+        }
+    }
+
+    /**
+     * C→S：切换是否应用工具/武器附魔（采矿场/破坏器/啃噬者按钮）。
+     * 同其它 RPC：C→S 方向服务端执行时 sender 为 ofClient(player)（isRemote()=true）。
+     */
+    @RPCMethod
+    public void rpcToggleUseEnchantments(RPCSender sender) {
+        if (sender.isRemote()) {
+            useEnchantments = !useEnchantments;
+            setChanged();
+        }
+    }
+
+    /**
+     * 返回用于掉落生成的工具：开关开启时返回真实工具（附魔生效），
+     * 关闭时返回无附魔的工具副本（时运/精准等不生效）。
+     * 供采矿场/破坏器在 {@code state.getDrops(lootBuilder)} 时使用。
+     */
+    protected ItemStack effectiveToolForDrops(ItemStack tool) {
+        if (useEnchantments || tool.isEmpty()) {
+            return tool;
+        }
+        // 移除全部附魔组件（Enchantments/数据组件中的附魔），保留工具本体
+        ItemStack copy = tool.copy();
+        copy.set(net.minecraft.core.component.DataComponents.ENCHANTMENTS,
+                net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY);
+        return copy;
     }
 
     /**
@@ -656,6 +826,16 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     }
 
     /**
+     * 外部推进进度（冷却器等）：默认作用于单流水线 {@code progress}。
+     * 多流水线机器以后覆写此方法，把推进量分派到自己的各条流水线，
+     * 避免只改到一台机器的单进度镜像上。
+     */
+    public void advanceProgress(int ticks) {
+        progress = Math.min(maxProgress, progress + ticks);
+        setChanged();
+    }
+
+    /**
      * @return true if maxProgress is locked (lockedMaxProgress != 0)
      */
     public boolean hasLockedMaxProgress() {
@@ -704,20 +884,41 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         return true;
     }
 
+    /**
+     * 设备级升级白名单：默认全收，特定设备（能量单元）按族收窄。
+     * 放入拦截与效果结算共用这一判定，避免出现「装不进却生效」或相反的错位。
+     */
+    public boolean acceptsUpgrade(UpgradeItem item) {
+        return true;
+    }
+
     public boolean validUpgrade(int slot, ItemStack stack) {
-        // Slots 0..MAX_UPGRADE_SLOTS-1 (0..5) are always valid for compatible upgrades
         if (!supportsUpgradeSlots()) return false;
         if (slot < 0 || slot >= MAX_UPGRADE_SLOTS) return false;
         if (!(stack.getItem() instanceof UpgradeItem upgradeItem)) return false;
-        // LevelupSyn: max 1 per machine (enforced at install time)
-        if (stack.getItem() instanceof LevelupSyn && hasUpgrade(LevelupSyn.class)) return false;
-        // P3: Blast ↔ Smoke mutual exclusion — they cannot coexist.
-        // When inserting Blast, reject if Smoke is already installed (any slot).
-        // When inserting Smoke, reject if Blast is already installed.
-        // Replacing same-type upgrade is fine (stack already in slot).
-        if (stack.getItem() instanceof LevelupBlast && hasUpgrade(LevelupSmoke.class)) return false;
-        if (stack.getItem() instanceof LevelupSmoke && hasUpgrade(LevelupBlast.class)) return false;
-        return upgradeItem.canApply(this);
+        if (!upgradeItem.canApply(this)) return false;
+        if (!acceptsUpgrade(upgradeItem)) return false;
+
+        int sameKind = 0;
+        int specializations = 0;
+        int tiers = 0;
+        // initMachine() 构造 handler 时本字段尚未赋值，需容忍 null
+        if (upgradeHandler != null) {
+            for (int i = 0; i < upgradeHandler.getSlots(); i++) {
+                ItemStack other = upgradeHandler.getStackInSlot(i);
+                if (other.isEmpty() || !(other.getItem() instanceof UpgradeItem installed)) continue;
+                if (installed.getClass() == upgradeItem.getClass()) sameKind++;
+                if (installed.category() == UpgradeCategory.SPECIALIZATION) specializations++;
+                if (installed.category() == UpgradeCategory.TIER) tiers++;
+            }
+        }
+        // 单机数量上限由升级组件自己声明（光合供能抑制等）。
+        if (sameKind >= upgradeItem.maxPerMachine()) return false;
+        // 整合组件（全局倍率）与独特组件（唯一效果）整机各只能有一个，槽里已有同类时直接拒绝插入。
+        // 旧存档里已存在的多张由 applyUpgradeEffects 取最高档 / 取第一个兜底。
+        if (upgradeItem.category() == UpgradeCategory.TIER && tiers > 0) return false;
+        if (upgradeItem.category() == UpgradeCategory.SPECIALIZATION && specializations > 0) return false;
+        return true;
     }
 
     public IngredientType tankType(int tank) {
@@ -738,13 +939,19 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         maxReceiveFluid = initialFluidReceive;
         maxExtractFluid = initialFluidExtract;
         upgradeSize = MAX_UPGRADE_SLOTS;
-        // P1-T2/P2: 重置乘法模型字段
+        // 重置乘法模型字段
         durationMultiplier = 1.0;
         powerMultiplier = 1.0;
+        runSpeed = 1;
+        batchMultiplier = 1.0;
         batch = 0;
+        // 容量倍率属于「重算段」的输入，卸载卡后必须回落 1，否则会残留上一轮的容量。
+        energyCapacityMultiplier = 1.0;
+        fluidCapacityMultiplier = 1.0;
         photosynInstalled = false;
         recipeMode = RECIPE_MODE_SMELTING;
         unlimitedEnergyTransfer = false;
+        activeSpecialization = null;
         // NOTE: lockedB and lockedMaxProgress are NOT reset here —
         // batch/duration lock lifecycle is managed independently by
         // conditionStart/clearLockedBatch/lockBatchForNewOperation.
@@ -752,31 +959,89 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     }
 
     /**
-     * Apply effects from all installed upgrades in all 6 slots.
-     * <p>
-     * Incompatible upgrades (e.g. from old saves where machine type has changed,
-     * or upgrades that fail {@link UpgradeItem#canApply}) are silently skipped.
-     * Upgrades that don't pass canApply still have their effect() skipped to
-     * prevent unintended stat modifications, but the item remains in the slot
-     * so the player can retrieve it.
-     * <p>
-     * After iterating all upgrades, efficientIn is computed ONCE from
-     * initialEfficientIn × powerMultiplier (single round, no per-slot
-     * accumulation drift). See P2-T1/T2.
+     * 三类别结算（每次 doBaseData 在重置后调用一次）：
+     * 整合组件取最高档、独特组件取第一个、增益组件线性叠加。
+     * 置入阶段已经拦住了第二张整合组件 / 独特组件卡，这里的「取最高档 / 取第一个」只是
+     * 旧存档等绕过校验的多张残留的兜底。数值系数先汇总再一次写入，避免逐卡乘性累积。
      */
     protected void applyUpgradeEffects() {
         if (upgradeHandler == null) return;
+
+        Map<Class<? extends UpgradeItem>, Integer> seen = new HashMap<>();
+        List<UpgradeItem> applicable = new ArrayList<>();
         for (int i = 0; i < upgradeHandler.getSlots(); i++) {
             ItemStack stack = upgradeHandler.getStackInSlot(i);
-            if (stack.getItem() instanceof UpgradeItem upgradeItem) {
-                // Skip incompatible upgrades: canApply must pass first
-                if (!upgradeItem.canApply(this)) continue;
-                upgradeItem.effect(this);
+            if (!(stack.getItem() instanceof UpgradeItem up)) continue;
+            if (!up.canApply(this)) continue;
+            if (!acceptsUpgrade(up)) continue;
+            int count = seen.merge(up.getClass(), 1, Integer::sum);
+            if (count > up.maxPerMachine()) continue;
+            applicable.add(up);
+        }
+
+        UpgradeItem bestTier = null;
+        UpgradeItem specialization = null;
+        List<UpgradeItem> active = new ArrayList<>();
+        double power = 1.0;
+        int speedAdd = 0;
+        double duration = 1.0;
+        int batchAdd = 0;
+        double energyCapacity = 0.0;
+        double fluidCapacity = 0.0;
+
+        for (UpgradeItem up : applicable) {
+            switch (up.category()) {
+                case TIER -> {
+                    if (bestTier == null || up.tier() > bestTier.tier()) bestTier = up;
+                }
+                case SPECIALIZATION -> {
+                    if (specialization == null) specialization = up;
+                }
+                case MODIFIER -> {
+                    UpgradeEffect e = up.modifiers();
+                    power += e.power() - 1.0;
+                    speedAdd += e.speed();
+                    duration += e.duration() - 1.0;
+                    batchAdd += e.batch();
+                    // 容量通道按卡面倍率直接相加（两张 ×8 = ×16），其余三通道是 1 + Σ(倍率 − 1)
+                    if (e.energyCapacity() != 1.0) energyCapacity += e.energyCapacity();
+                    if (e.fluidCapacity() != 1.0) fluidCapacity += e.fluidCapacity();
+                    active.add(up);
+                }
             }
         }
+        double tierK = 1.0;
+        if (bestTier != null) {
+            UpgradeEffect e = bestTier.modifiers();
+            tierK = Math.max(1.0, e.power());
+            power += e.power() - 1.0;
+            duration += e.duration() - 1.0;
+            batchAdd += e.batch();
+            active.add(bestTier);
+        }
+        activeSpecialization = specialization;
+
+        // 1 + Σ(k-1) 线性叠加，钳正数下限；只乘一次，避免每卡逐次舍入漂移。
+        // 实际耗时 = 配方耗时 × 耗时倍率 ÷ N，耗电 = 功率 × 耗时；速度与耗时各自生效。
+        double totalPower = Math.max(0.1, power);
+        applyPowerMultiplier(totalPower);
+        // N = (1 + Σ速度增量) × 全局倍率 k
+        runSpeed = (int) Math.max(1, Math.round((1.0 + speedAdd) * tierK));
+        applyDurationMultiplier(Math.max(0.05, duration));
+        // B = (1 + Σ并行增量) × k
+        batchMultiplier = tierK;
+        if (batchAdd > 0) applyBatchIncrease(batchAdd);
+
+        // 容量通道：只记录扩充卡倍率之和（没装卡回落 1），全局倍率 k 由 scaledCapacity 统一乘上，
+        // 这样非并行设备（能量单元、细胞）也能吃到 k。
+        energyCapacityMultiplier = Math.max(1.0, energyCapacity);
+        fluidCapacityMultiplier = Math.max(1.0, fluidCapacity);
+
+        // 模式 marker / 范围 / 光合标记等副作用只对实际生效的卡调用
+        for (UpgradeItem up : active) up.effect(this);
+        if (specialization != null) specialization.effect(this);
+
         upgradeSize = MAX_UPGRADE_SLOTS;
-        // Single computation after all upgrades: base FE/t with power multiplier
-        // This avoids per-slot repeated rounding and per-tick re-multiplication drift.
         efficientIn = Math.max(1, (int) Math.round(initialEfficientIn * powerMultiplier));
     }
 
@@ -850,42 +1115,74 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
 
     // Capability access
     public IEnergyStorage getEnergyStorage(@Nullable Direction side) {
-        if (energyStorage == null) return null;
-        return new IEnergyStorage() {
+        if (energyStorage == null) {
+            return null;
+        }
+        return new MachineEnergyWrapper(side);
+    }
 
-            @Override
-            public int receiveEnergy(int maxReceive, boolean simulate) {
-                if (!signalAllowRun() || !canReceiveEnergy(side)) return 0;
-                return energyStorage.receiveEnergy(Math.min(maxReceive, maxReceiveEnergy), simulate);
-            }
+    /**
+     * 机器能量侧面包装：面配置/信号门控应用于外部传输，同时实现
+     * {@link EnergyDirectRestorable} 供事务回滚绕过门控直接恢复能量。
+     */
+    private final class MachineEnergyWrapper implements IEnergyStorage, EnergyDirectRestorable {
 
-            @Override
-            public int extractEnergy(int maxExtract, boolean simulate) {
-                if (!canExternalExtract()) return 0;
-                if (!signalAllowRun() || !canExtractEnergy(side)) return 0;
-                return energyStorage.extractEnergy(Math.min(maxExtract, maxExtractEnergy), simulate);
-            }
+        private final Direction side;
 
-            @Override
-            public int getEnergyStored() {
-                return signalAllowRun() || side == null ? energyStorage.getEnergyStored() : 0;
-            }
+        MachineEnergyWrapper(Direction side) {
+            this.side = side;
+        }
 
-            @Override
-            public int getMaxEnergyStored() {
-                return maxStorageEnergy;
+        @Override
+        public int receiveEnergy(int maxReceive, boolean simulate) {
+            if (!signalAllowRun() || !canReceiveEnergy(side)) {
+                return 0;
             }
+            return energyStorage.receiveEnergy(Math.min(maxReceive, maxReceiveEnergy), simulate);
+        }
 
-            @Override
-            public boolean canExtract() {
-                return canExternalExtract() && canExtractEnergy(side);
+        @Override
+        public int extractEnergy(int maxExtract, boolean simulate) {
+            if (!canExternalExtract()) {
+                return 0;
             }
+            if (!signalAllowRun() || !canExtractEnergy(side)) {
+                return 0;
+            }
+            return energyStorage.extractEnergy(Math.min(maxExtract, maxExtractEnergy), simulate);
+        }
 
-            @Override
-            public boolean canReceive() {
-                return canReceiveEnergy(side);
-            }
-        };
+        @Override
+        public int getEnergyStored() {
+            return signalAllowRun() || side == null ? energyStorage.getEnergyStored() : 0;
+        }
+
+        @Override
+        public int getMaxEnergyStored() {
+            return maxStorageEnergy;
+        }
+
+        @Override
+        public boolean canExtract() {
+            return canExternalExtract() && canExtractEnergy(side);
+        }
+
+        @Override
+        public boolean canReceive() {
+            return canReceiveEnergy(side);
+        }
+
+        // ── EnergyDirectRestorable：事务回滚绕过门控直接读写 ──
+
+        @Override
+        public int getEnergyDirect() {
+            return energyStorage.getEnergyStored();
+        }
+
+        @Override
+        public void setEnergyDirect(int energy) {
+            energyStorage.setEnergy(energy);
+        }
     }
 
     public IItemHandler getItemHandler(@Nullable Direction side) {
@@ -1041,13 +1338,15 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     protected void readTileData(ValueInput input) {
         if (energyStorage != null) energyStorage.setEnergy(input.getInt("energy").orElse(0));
         if (itemHandler != null) {
-            input.read("inventory", Codec.list(ItemStack.OPTIONAL_CODEC)).ifPresent(stacks -> {
+            // 使用自定义 oversized codec 支持超 99 堆叠（批量 64×B）持久化
+            input.read("inventory", OversizedItemStackCodec.LIST_CODEC).ifPresent(stacks -> {
                 for (int i = 0; i < Math.min(stacks.size(), itemHandler.getSlots()); i++) {
                     itemHandler.setStackInSlot(i, stacks.get(i));
                 }
             });
         }
         if (upgradeHandler != null) {
+            // 升级槽正常堆叠（≤64），沿用原生 codec
             input.read("upgrades", Codec.list(ItemStack.OPTIONAL_CODEC)).ifPresent(stacks -> {
                 for (int i = 0; i < Math.min(stacks.size(), upgradeHandler.getSlots()); i++) {
                     upgradeHandler.setStackInSlot(i, stacks.get(i));
@@ -1090,7 +1389,8 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             for (int i = 0; i < itemHandler.getSlots(); i++) {
                 stacks.add(itemHandler.getStackInSlot(i));
             }
-            output.store("inventory", Codec.list(ItemStack.OPTIONAL_CODEC), stacks);
+            // 使用自定义 oversized codec 支持超 99 堆叠（批量 64×B）持久化
+            output.store("inventory", OversizedItemStackCodec.LIST_CODEC, stacks);
         }
         if (upgradeHandler != null) {
             var stacks = new java.util.ArrayList<ItemStack>();
@@ -1181,6 +1481,11 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
 
     /** 推送全部 6 面 × 3 类型 faceData 到 tracking 客户端（逐面复用 rpcSyncFaceInfo）。 */
     private void syncAllFacesToClients() {
+        // 客户端 createUI 重建 menu 时无 server level，rpcToTracking 会抛
+        // "BlockEntity is not on a server"（面配置修复 5c672bf 引入的回归）——服务端才推送。
+        if (level == null || level.isClientSide()) {
+            return;
+        }
         for (Direction d : Direction.values()) {
             int idx = d.get3DDataValue();
             rpcToTracking("rpcSyncFaceInfo", idx, energyFaceData[idx], itemFaceData[idx], fluidFaceData[idx]);
@@ -1273,6 +1578,43 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             if (accepted > 0) {
                 itemHandler.extractItem(slot, accepted, false);
                 remaining -= accepted;
+            }
+        }
+    }
+
+    // ───── 主动能量 IO（能量单元/发电机向相邻机器主动推送）─────
+
+    /**
+     * 能量主动输出：向相邻能量接收方（机器/Cable）主动推送能量。
+     * 修复：能量单元（Cell/CreativeCell）仅被动暴露 capability，Cable 可抽取，
+     * 但相邻机器（无 Cable 时）无法直接获得能量。主动推送使能量单元能直接供电相邻机器。
+     * <p>
+     * 仅对 energyFaceMode 为 OUT/BOTH 的面推送；每 tick 最多 {@link #maxExtractEnergy}。
+     */
+    protected void doActiveEnergyIo() {
+        if (level == null || level.isClientSide() || energyStorage == null) {
+            return;
+        }
+        for (Direction direction : Direction.values()) {
+            int mode = energyFaceMode.getOrDefault(direction, initialFaceModeEnergy());
+            if (mode != FaceOption.OUT && mode != FaceOption.BOTH) {
+                continue;
+            }
+            if (canExtractEnergy(direction) && !canExternalExtract()) {
+                continue;
+            }
+            IEnergyStorage sink = TransferNetworks.getEnergy(level, worldPosition.relative(direction), direction.getOpposite());
+            if (sink == null || !sink.canReceive()) {
+                continue;
+            }
+            // 本机可推能量 = min(储能, maxExtractEnergy)
+            int available = Math.min(energyStorage.getEnergyStored(), maxExtractEnergy);
+            if (available <= 0) {
+                continue;
+            }
+            int accepted = sink.receiveEnergy(available, false);
+            if (accepted > 0) {
+                energyStorage.extractEnergy(accepted, false);
             }
         }
     }
@@ -1519,7 +1861,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     public boolean isType(String type) {
         return switch (type) {
             case "MACHINE_PROCESS" -> machineType() == MachineType.MACHINE_PROCESS || machineType() == MachineType.FURNACE || machineType() == MachineType.PULVERIZER || machineType() == MachineType.COMPRESSOR || machineType() == MachineType.REFINER || machineType() == MachineType.INDUCTION_FURNACE || machineType() == MachineType.PSIONICANT || machineType() == MachineType.MATTER_CONDENSER || machineType() == MachineType.ENCHANTMENT_FLUSHER;
-            case "MACHINE_EFFECT" -> machineType() == MachineType.MACHINE_EFFECT || machineType() == MachineType.BEACON || machineType() == MachineType.MOB_RIPPER || machineType() == MachineType.FARM;
+            case "MACHINE_EFFECT" -> machineType() == MachineType.MACHINE_EFFECT || machineType() == MachineType.BEACON || machineType() == MachineType.MOB_RIPPER || machineType() == MachineType.FARM || machineType() == MachineType.BLOCK_BREAKER || machineType() == MachineType.BLOCK_FORMER || machineType() == MachineType.COOLER;
             case "FURNACE" -> machineType() == MachineType.FURNACE;
             case "BEACON" -> machineType() == MachineType.BEACON;
             // Quarry-mode upgrades (LevelupIce/Magma/Mineral) must be QUARRY-only:

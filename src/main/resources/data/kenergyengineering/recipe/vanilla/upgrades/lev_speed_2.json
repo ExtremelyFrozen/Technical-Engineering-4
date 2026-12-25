@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "EBE",
+    "DAD",
+    "EBE"
+  ],
+  "key": {
+    "A": "kenergyengineering:speed_levelup",
+    "B": "minecraft:gold_ingot",
+    "D": "minecraft:redstone",
+    "E": "minecraft:gunpowder"
+  },
+  "result": {
+    "id": "kenergyengineering:speed_levelup_2"
+  }
+}

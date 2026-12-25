@@ -1,0 +1,9 @@
+{
+  "type": "kenergyengineering:engine_fuel",
+  "ingredient": "#minecraft:logs",
+  "engines": [
+    "biomass"
+  ],
+  "duration": 90,
+  "rate_multiplier": 1.0
+}

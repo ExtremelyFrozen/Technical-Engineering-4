@@ -1,0 +1,9 @@
+{
+  "type": "kenergyengineering:engine_fuel",
+  "ingredient": "minecraft:dried_kelp_block",
+  "engines": [
+    "extractor"
+  ],
+  "duration": 2667,
+  "rate_multiplier": 1.0
+}

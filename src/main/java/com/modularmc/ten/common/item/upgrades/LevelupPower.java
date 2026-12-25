@@ -1,29 +1,27 @@
 package com.modularmc.ten.common.item.upgrades;
 
-import com.modularmc.ten.api.blockentity.CmMachineBlockEntity;
 
+/** 整合组件·二档：全局倍率 ×3.00，耗时按倒数缩短，总能耗不变。 */
 public class LevelupPower extends UpgradeItem {
 
     public LevelupPower() {
         super(0.35);
+        configure();
     }
 
     public LevelupPower(Properties properties) {
         super(0.35, properties);
+        configure();
+    }
+
+    private void configure() {
+        asTier("core", 2, UpgradeEffect.global(UpgradeConstants.TIER_MULTIPLY[1]));
     }
 
     @Override
     public boolean canApply(IUpgradableMachine machine) {
-        return true; // Repeatable on all upgradable machines (up to 6 slots)
-    }
-
-    @Override
-    public boolean effect(IUpgradableMachine machine) {
-        if (machine instanceof CmMachineBlockEntity cm) {
-            cm.applyDurationMultiplier(UpgradeConstants.POWER_DURATION); // time ×0.60 (-40%)
-            cm.applyPowerMultiplier(UpgradeConstants.POWER_POWER);       // power ×1.50 (+50%)
-            cm.applyBatchIncrease(UpgradeConstants.POWER_BATCH);         // batch +1
-        }
-        return true;
+        // 信标模拟机不支持整合组件
+        return !machine.isType("BEACON");
     }
 }
+

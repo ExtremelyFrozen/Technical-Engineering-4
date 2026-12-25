@@ -457,12 +457,13 @@ class P2ExtremeValuesTest {
                     "src/main/java/com/modularmc/ten/common/item/upgrades/LevelupSyn.java");
             assertTrue(sourceFile.exists());
             var content = Files.readString(sourceFile.toPath());
-            assertTrue(content.contains("applyDurationMultiplier"),
-                    "P2: LevelupSyn uses applyDurationMultiplier");
-            assertTrue(content.contains("applyPowerMultiplier"),
-                    "P2: LevelupSyn uses applyPowerMultiplier");
+            // 26.1.2 三类别模型：Syn 是增益组件，功率通道取 SYN_POWER，单机上限取 SYN_UNIQUE
+            assertTrue(content.contains("UpgradeConstants.SYN_POWER"),
+                    "LevelupSyn references SYN_POWER");
+            assertTrue(content.contains("asModifier("),
+                    "LevelupSyn registers as MODIFIER category");
             assertTrue(content.contains("applyPhotosyn"),
-                    "P2: LevelupSyn calls applyPhotosyn()");
+                    "LevelupSyn calls applyPhotosyn()");
         }
 
         @Test

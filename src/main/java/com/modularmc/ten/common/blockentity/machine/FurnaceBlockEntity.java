@@ -140,7 +140,7 @@ public class FurnaceBlockEntity extends ProcessingMachineBlockEntity {
             maxProgress = Math.max(1, (int) Math.ceil(baseTickTime() * durationMultiplier));
             lockMaxProgressForNewOperation(maxProgress);
 
-            int B_theory = 1 + batch;
+            int B_theory = getTheoreticalBatchSize();
             ItemStack input = itemHandler.getStackInSlot(0);
             ItemStack result = recipeOpt.get().value().assemble(new SingleRecipeInput(input));
             int inputCount = input.getCount();

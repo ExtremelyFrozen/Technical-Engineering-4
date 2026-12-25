@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "DAD",
+    " C "
+  ],
+  "key": {
+    "A": "kenergyengineering:redstone_conductor",
+    "B": "#c:gears/tin",
+    "C": "minecraft:lapis_lazuli",
+    "D": "minecraft:copper_ingot"
+  },
+  "result": {
+    "id": "kenergyengineering:efficiency_levelup"
+  }
+}

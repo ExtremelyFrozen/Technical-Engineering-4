@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "DAD",
+    " C "
+  ],
+  "key": {
+    "A": "kenergyengineering:redstone_ai",
+    "B": "minecraft:shulker_shell",
+    "C": "#c:glass_blocks/colorless",
+    "D": "#c:gears/tin"
+  },
+  "result": {
+    "id": "kenergyengineering:parallel_levelup"
+  }
+}

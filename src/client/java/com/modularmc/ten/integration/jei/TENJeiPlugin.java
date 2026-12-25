@@ -3,9 +3,12 @@ package com.modularmc.ten.integration.jei;
 
 import com.modularmc.ten.TEN;
 import com.modularmc.ten.api.recipe.FormsCombinedRecipe;
+import com.modularmc.ten.api.option.CoolantRecipe;
+import com.modularmc.ten.api.option.Coolants;
 import com.modularmc.ten.client.TENClientRecipeCache;
 import com.modularmc.ten.common.blockentity.EngineFuelRecipe;
-import com.modularmc.ten.common.blockentity.MatchFuel;
+import com.modularmc.ten.common.blockentity.EngineFuels;
+import com.modularmc.ten.common.blockentity.MatchFuel.FuelProfile;
 import com.modularmc.ten.common.blockentity.machine.BiomassBlockEntity;
 import com.modularmc.ten.common.blockentity.machine.ExtractorBlockEntity;
 import com.modularmc.ten.common.blockentity.machine.MetalizerBlockEntity;
@@ -73,6 +76,10 @@ public class TENJeiPlugin implements IModPlugin {
             new mezz.jei.api.recipe.RecipeType<>(TEN.id("metalizer_fuel"), EngineFuelRecipe.class);
     public static final mezz.jei.api.recipe.RecipeType<EngineFuelRecipe> BIOMASS_FUEL =
             new mezz.jei.api.recipe.RecipeType<>(TEN.id("biomass_fuel"), EngineFuelRecipe.class);
+
+    // ── Cooler coolant recipe type（冷却剂无 RecipeType，条目由标签查询合成）────
+    public static final mezz.jei.api.recipe.RecipeType<CoolantRecipe> COOLER_COOLANT =
+            new mezz.jei.api.recipe.RecipeType<>(TEN.id("cooler_coolant"), CoolantRecipe.class);
 
     // ═══════════════════════════════════════════════════════════════════
     //  Runtime coordination
@@ -183,6 +190,12 @@ public class TENJeiPlugin implements IModPlugin {
                         TENBlocks.ENGINE_BIOMASS.get().getName())
         );
 
+        registration.addRecipeCategories(
+                new CoolantJeiCategory(helper, TEN.id("cooler_coolant"), COOLER_COOLANT,
+                        icon("machine_cooler"),
+                        TENBlocks.MACHINE_COOLER.get().getName())
+        );
+
         TEN.LOGGER.info("TEN JEI plugin categories registered — uid: {}", UID);
     }
 
@@ -201,26 +214,39 @@ public class TENJeiPlugin implements IModPlugin {
         var clientLevel = Minecraft.getInstance().level;
         if (clientLevel == null) return;
 
+        // 燃料配方来自客户端同步缓存（数据包配方为事实源，不再走硬编码 MatchFuel 表）。
+        List<com.modularmc.ten.api.recipe.EngineFuelRecipe> fuelRecipes = TENClientRecipeCache.getEngineFuelRecipes();
+
         List<EngineFuelRecipe> extractorRecipes = new ArrayList<>();
         List<EngineFuelRecipe> metalizerRecipes = new ArrayList<>();
         List<EngineFuelRecipe> biomassRecipes = new ArrayList<>();
+        List<CoolantRecipe> coolantRecipes = new ArrayList<>();
 
         for (ItemStack stack : allStacks) {
             if (stack == null || stack.isEmpty()) continue;
 
-            int extractorValue = MatchFuel.getExtractorFuelValue(clientLevel, stack);
-            if (extractorValue > 0) {
-                extractorRecipes.add(new EngineFuelRecipe(stack, extractorValue, ExtractorBlockEntity.BASE_GENERATION_RATE));
+            // 冷却剂：准入与分档全部来自 c:coolants 标签（见 Coolants）
+            var coolantValue = Coolants.get(stack);
+            if (coolantValue != null) {
+                coolantRecipes.add(new CoolantRecipe(stack, coolantValue));
             }
 
-            int metalValue = MatchFuel.getMetalFuelValue(stack);
-            if (metalValue > 0) {
-                metalizerRecipes.add(new EngineFuelRecipe(stack, metalValue, MetalizerBlockEntity.BASE_GENERATION_RATE));
+            FuelProfile extractor = EngineFuels.profile(fuelRecipes, clientLevel, EngineFuels.EXTRACTOR,
+                    ExtractorBlockEntity.BASE_GENERATION_RATE, stack);
+            if (!extractor.isEmpty()) {
+                extractorRecipes.add(new EngineFuelRecipe(stack, extractor.budget(), extractor.rate()));
             }
 
-            int biomassValue = MatchFuel.getBiomassFuelValue(stack);
-            if (biomassValue > 0) {
-                biomassRecipes.add(new EngineFuelRecipe(stack, biomassValue, BiomassBlockEntity.BASE_GENERATION_RATE));
+            FuelProfile metal = EngineFuels.profile(fuelRecipes, clientLevel, EngineFuels.METALIZER,
+                    MetalizerBlockEntity.BASE_GENERATION_RATE, stack);
+            if (!metal.isEmpty()) {
+                metalizerRecipes.add(new EngineFuelRecipe(stack, metal.budget(), metal.rate()));
+            }
+
+            FuelProfile biomass = EngineFuels.profile(fuelRecipes, clientLevel, EngineFuels.BIOMASS,
+                    BiomassBlockEntity.BASE_GENERATION_RATE, stack);
+            if (!biomass.isEmpty()) {
+                biomassRecipes.add(new EngineFuelRecipe(stack, biomass.budget(), biomass.rate()));
             }
         }
 
@@ -230,6 +256,10 @@ public class TENJeiPlugin implements IModPlugin {
         registration.addRecipes(EXTRACTOR_FUEL, dedupSorted(extractorRecipes, byItemIdThenComponents));
         registration.addRecipes(METALIZER_FUEL, dedupSorted(metalizerRecipes, byItemIdThenComponents));
         registration.addRecipes(BIOMASS_FUEL, dedupSorted(biomassRecipes, byItemIdThenComponents));
+
+        Comparator<CoolantRecipe> coolantSortKey = Comparator.comparing(
+                (CoolantRecipe r) -> r.ingredients().get(0).getItem().toString());
+        registration.addRecipes(COOLER_COOLANT, dedupCoolants(coolantRecipes, coolantSortKey));
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -392,6 +422,21 @@ public class TENJeiPlugin implements IModPlugin {
         return result;
     }
 
+    private static List<CoolantRecipe> dedupCoolants(List<CoolantRecipe> recipes, Comparator<CoolantRecipe> sortKey) {
+        if (recipes.isEmpty()) return List.of();
+        recipes.sort(sortKey);
+        List<CoolantRecipe> result = new ArrayList<>();
+        result.add(recipes.get(0));
+        for (int i = 1; i < recipes.size(); i++) {
+            ItemStack current = recipes.get(i).ingredients().get(0);
+            ItemStack last = result.get(result.size() - 1).ingredients().get(0);
+            if (!ItemStack.isSameItemSameComponents(current, last)) {
+                result.add(recipes.get(i));
+            }
+        }
+        return result;
+    }
+
     // ── Catalyst Registration ────────────────────────────────────────────
     @Override
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
@@ -409,6 +454,7 @@ public class TENJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(engineIcon("extraction"), EXTRACTOR_FUEL);
         registration.addRecipeCatalyst(engineIcon("metal"), METALIZER_FUEL);
         registration.addRecipeCatalyst(engineIcon("biomass"), BIOMASS_FUEL);
+        registration.addRecipeCatalyst(icon("machine_cooler"), COOLER_COOLANT);
     }
 
     @Override

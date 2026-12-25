@@ -1,0 +1,9 @@
+{
+  "type": "kenergyengineering:engine_fuel",
+  "ingredient": "minecraft:ladder",
+  "engines": [
+    "extractor"
+  ],
+  "duration": 200,
+  "rate_multiplier": 1.0
+}

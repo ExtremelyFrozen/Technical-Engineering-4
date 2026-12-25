@@ -17,6 +17,12 @@ public abstract class ProcessingMachineBlockEntity extends CmMachineBlockEntity 
         return MachineType.MACHINE_PROCESS;
     }
 
+    /** 加工机按 lockedB 并行处理，并行运行升级有效。 */
+    @Override
+    public boolean supportsBatch() {
+        return true;
+    }
+
     /**
      * Base processing time in ticks at 1 FE/t energy input.
      * Higher energy input reduces processing time proportionally.
@@ -76,8 +82,8 @@ public abstract class ProcessingMachineBlockEntity extends CmMachineBlockEntity 
                         "Energy under-extraction: expected " + fePerTick + " FE but extracted less. Machine state may be inconsistent.");
             }
 
-            // ── Step 6: Advance progress by exactly 1 tick ──
-            progress++;
+            // ── Step 6: 进度按运行速度推进（基准 1，可被超频回路与全局倍率调整）──
+            advanceProgressBySpeed();
 
             // Per-tick processing hook — called only when this tick actually
             // processes (energy consumed, progress advanced). Subclasses override

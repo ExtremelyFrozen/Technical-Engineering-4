@@ -19,6 +19,9 @@ public class MachineType {
     public static final int MOB_RIPPER = 21;
     public static final int QUARRY = 22;
     public static final int FARM = 23;
+    public static final int BLOCK_BREAKER = 24;
+    public static final int BLOCK_FORMER = 25;
+    public static final int COOLER = 26;
     public static final int ENGINE_SOLAR = 30;
     public static final int ENGINE_EXTRACTION = 31;
     public static final int ENGINE_METAL = 32;

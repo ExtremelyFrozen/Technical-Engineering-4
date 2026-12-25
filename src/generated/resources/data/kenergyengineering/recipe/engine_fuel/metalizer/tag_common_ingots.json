@@ -1,0 +1,9 @@
+{
+  "type": "kenergyengineering:engine_fuel",
+  "ingredient": "#kenergyengineering:common_ingots",
+  "engines": [
+    "metalizer"
+  ],
+  "duration": 250,
+  "rate_multiplier": 1.0
+}

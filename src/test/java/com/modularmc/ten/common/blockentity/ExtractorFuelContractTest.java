@@ -1,55 +1,69 @@
 package com.modularmc.ten.common.blockentity;
 
+import com.modularmc.ten.api.blockentity.EngineBlockEntity;
+import com.modularmc.ten.common.blockentity.machine.BiomassBlockEntity;
+import com.modularmc.ten.common.blockentity.machine.ExtractorBlockEntity;
+import com.modularmc.ten.common.blockentity.machine.MetalizerBlockEntity;
+import com.modularmc.ten.common.blockentity.machine.SolarBlockEntity;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Static contract verification for the non-null Level requirement.
+ * Static contract verification for the datapack-driven engine fuel API.
  * <p>
- * The key test here is a compile-time assertion: {@code getExtractorFuelValue}
- * must accept a {@code Level} (not {@code @Nullable Level}). Since we cannot
- * create a real Level outside the game, we verify at class-load time that
- * the method exists with the expected signature.
+ * 旧硬编码表（{@code MatchFuel.getExtractorFuelValue/matchMetal/matchPlant}）已删除，
+ * 引擎燃料改由 {@code EngineFuels.profile(...)} 从 {@code engine_fuel} 配方查询；
+ * 各引擎子类只声明自己的 {@code fuelEngineId()}。
  * <p>
  * Run with: {@code gradlew test --tests "*ExtractorFuelContractTest"}
  */
 class ExtractorFuelContractTest {
 
     @Test
-    void getExtractorFuelValue_acceptsLevelSignature() {
-        // Compile-time contract: this must compile without error.
-        // The method signature is: int getExtractorFuelValue(Level, ItemStack)
-        // Using reflection to verify the parameter type at runtime.
-        var methods = MatchFuel.class.getMethods();
-        boolean found = false;
-        for (var m : methods) {
-            if (m.getName().equals("getExtractorFuelValue")) {
-                Class<?>[] params = m.getParameterTypes();
-                assertEquals(2, params.length, "getExtractorFuelValue must have 2 parameters");
-                assertEquals("net.minecraft.world.level.Level", params[0].getName(),
-                        "First parameter must be Level (non-nullable)");
-                assertEquals("net.minecraft.world.item.ItemStack", params[1].getName(),
-                        "Second parameter must be ItemStack");
-                found = true;
-                break;
-            }
+    void legacyHardcodedMatchFuelMethodsAreGone() {
+        for (var m : MatchFuel.class.getMethods()) {
+            assertNotEquals("getExtractorFuelValue", m.getName(), "legacy hardcoded query must be removed");
+            assertNotEquals("getMetalFuelValue", m.getName(), "legacy hardcoded query must be removed");
+            assertNotEquals("getBiomassFuelValue", m.getName(), "legacy hardcoded query must be removed");
+            assertNotEquals("matchFuel", m.getName(), "legacy hardcoded consumer must be removed");
+            assertNotEquals("matchMetal", m.getName(), "legacy hardcoded consumer must be removed");
+            assertNotEquals("matchPlant", m.getName(), "legacy hardcoded consumer must be removed");
         }
-        assertTrue(found, "getExtractorFuelValue method must exist");
     }
 
     @Test
-    void matchFuel_acceptsLevelSignature() {
-        var methods = MatchFuel.class.getMethods();
-        boolean found = false;
-        for (var m : methods) {
-            if (m.getName().equals("matchFuel") && m.getParameterCount() == 3) {
-                Class<?>[] params = m.getParameterTypes();
-                assertEquals("net.minecraft.world.level.Level", params[0].getName(),
-                        "First parameter must be Level (non-nullable)");
-                found = true;
-                break;
-            }
-        }
-        assertTrue(found, "matchFuel(Level, ItemStack, boolean) must exist");
+    void engineFuels_levelSignatureExists() throws Exception {
+        var m = EngineFuels.class.getMethod("profile",
+                net.minecraft.world.level.Level.class, String.class, int.class, net.minecraft.world.item.ItemStack.class);
+        assertEquals(FuelProfileMarker.TYPE, m.getReturnType().getName());
+    }
+
+    @Test
+    void engineFuels_recipeListSignatureExistsForDisplayLayers() throws Exception {
+        var m = EngineFuels.class.getMethod("profile",
+                java.util.List.class, net.minecraft.world.level.Level.class, String.class, int.class,
+                net.minecraft.world.item.ItemStack.class);
+        assertEquals(FuelProfileMarker.TYPE, m.getReturnType().getName());
+    }
+
+    @Test
+    void engineBaseDeclaresFuelEngineIdAndProfileQuery() throws Exception {
+        assertNotNull(EngineBlockEntity.class.getMethod("fuelEngineId"));
+        assertNotNull(EngineBlockEntity.class.getMethod("fuelProfile", net.minecraft.world.item.ItemStack.class));
+    }
+
+    @Test
+    void engineSubclassesDeclareTheirEngineId() throws Exception {
+        assertNotNull(ExtractorBlockEntity.class.getDeclaredMethod("fuelEngineId"));
+        assertNotNull(MetalizerBlockEntity.class.getDeclaredMethod("fuelEngineId"));
+        assertNotNull(BiomassBlockEntity.class.getDeclaredMethod("fuelEngineId"));
+        assertNotNull(SolarBlockEntity.class.getDeclaredMethod("fuelEngineId"));
+        // 光伏引擎不烧物品：自己覆写 fuelProfile（天空光照），不再走物品配方
+        assertNotNull(SolarBlockEntity.class.getDeclaredMethod("fuelProfile", net.minecraft.world.item.ItemStack.class));
+    }
+
+    /** 仅用于字符串比较，避免在测试里加载 Minecraft 类签名。 */
+    private static final class FuelProfileMarker {
+        static final String TYPE = MatchFuel.FuelProfile.class.getName();
     }
 }

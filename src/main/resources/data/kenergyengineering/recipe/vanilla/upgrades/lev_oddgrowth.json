@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "DAD",
+    " C "
+  ],
+  "key": {
+    "A": "kenergyengineering:hydraulic_widget",
+    "B": "minecraft:bone_meal",
+    "C": "minecraft:spore_blossom",
+    "D": "minecraft:glowstone_dust"
+  },
+  "result": {
+    "id": "kenergyengineering:oddgrowth_levelup"
+  }
+}

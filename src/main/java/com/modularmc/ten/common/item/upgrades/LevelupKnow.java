@@ -1,13 +1,16 @@
 package com.modularmc.ten.common.item.upgrades;
 
+
 public class LevelupKnow extends UpgradeItem {
 
     public LevelupKnow() {
         super(0);
+        asSpecialization();
     }
 
     public LevelupKnow(Properties properties) {
         super(0, properties);
+        asSpecialization();
     }
 
     @Override
@@ -25,3 +28,4 @@ public class LevelupKnow extends UpgradeItem {
         return true;
     }
 }
+

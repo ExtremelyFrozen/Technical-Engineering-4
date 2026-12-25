@@ -3,7 +3,7 @@ package com.modularmc.ten.common.blockentity.machine;
 import com.modularmc.ten.api.blockentity.EngineBlockEntity;
 import com.modularmc.ten.api.option.IngredientType;
 import com.modularmc.ten.api.option.MachineType;
-import com.modularmc.ten.common.blockentity.MatchFuel;
+import com.modularmc.ten.common.blockentity.EngineFuels;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
@@ -13,7 +13,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 
 public class ExtractorBlockEntity extends EngineBlockEntity {
 
-    /** Base FE/t generation rate for Extractor. Shared with JEI registration. */
+    /** 引擎基础产能（FE/t），与 setEfficiency 一致，供 JEI 燃料页显示。 */
     public static final int BASE_GENERATION_RATE = 30;
 
     public ExtractorBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
@@ -39,8 +39,7 @@ public class ExtractorBlockEntity extends EngineBlockEntity {
 
     @Override
     public boolean valid(int slot, ItemStack stack) {
-        if (level == null) return false;
-        return MatchFuel.getExtractorFuelValue(level, stack) > 0;
+        return !fuelProfile(stack).isEmpty();
     }
 
     @Override
@@ -54,8 +53,7 @@ public class ExtractorBlockEntity extends EngineBlockEntity {
     }
 
     @Override
-    public int matchFuel(ItemStack stack, boolean simulate) {
-        if (level == null) return 0;
-        return MatchFuel.matchFuel(level, stack, simulate);
+    public String fuelEngineId() {
+        return EngineFuels.EXTRACTOR;
     }
 }

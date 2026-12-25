@@ -17,6 +17,7 @@ public class TENKeybinds {
 
     public static final String KEY_CATEGORY = "key.categories." + TEN.MOD_ID;
     public static final String KEY_TOGGLE_CHARGE = "key." + TEN.MOD_ID + ".toggle_charge";
+    public static final String KEY_OPEN_UNIT = "key." + TEN.MOD_ID + ".open_unit";
 
     public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(net.minecraft.resources.Identifier.parse(KEY_CATEGORY));
 
@@ -26,8 +27,16 @@ public class TENKeybinds {
             GLFW.GLFW_KEY_V,
             CATEGORY));
 
+    /** 打开手持便携式能量单元的配置界面；默认 P，避开 G（GuideME / Curios 已占）。 */
+    public static final Lazy<KeyMapping> OPEN_UNIT = Lazy.of(() -> new KeyMapping(
+            KEY_OPEN_UNIT,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_P,
+            CATEGORY));
+
     @SubscribeEvent
     public static void registerBindings(RegisterKeyMappingsEvent event) {
         event.register(TOGGLE_CHARGE.get());
+        event.register(OPEN_UNIT.get());
     }
 }

@@ -33,7 +33,9 @@ public class CellBlockEntity extends CmMachineBlockEntity {
 
     @Override
     public IngredientType slotType(int slot) {
-        return IngredientType.IGNORE;
+        // 能量单元两个槽都需要玩家放入带 FE 的电池/物品（充放电），必须可进可出（BOTH）。
+        // 修复：原 IGNORE 的 canIn()/canOut() 均为 false，导致 GUI 无法放入物品。
+        return IngredientType.BOTH;
     }
 
     @Override
@@ -91,6 +93,10 @@ public class CellBlockEntity extends CmMachineBlockEntity {
                 }
             }
         }
+
+        // 主动能量输出：向相邻能量接收方推送能量（修复：不能只靠管道抽取，
+        // 相邻机器应能直接获得能量单元的电力）
+        doActiveEnergyIo();
     }
 
     @Override
@@ -100,6 +106,13 @@ public class CellBlockEntity extends CmMachineBlockEntity {
 
     @Override
     public boolean supportsUpgradeSlots() {
-        return false;
+        // 能量单元只吃「容量」这条线：整合组件给全局倍率，储能扩充当容量倍率。
+        return true;
+    }
+
+    @Override
+    public boolean acceptsUpgrade(com.modularmc.ten.common.item.upgrades.UpgradeItem item) {
+        if (item.category() == com.modularmc.ten.common.item.upgrades.UpgradeCategory.TIER) return true;
+        return item instanceof com.modularmc.ten.common.item.upgrades.LevelupEnergyStorage;
     }
 }

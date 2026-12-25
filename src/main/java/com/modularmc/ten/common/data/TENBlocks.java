@@ -43,8 +43,8 @@ public class TENBlocks {
     private static final List<DeferredHolder<Block, Block>> STORAGE_BLOCKS = new ArrayList<>(4);
     /** Raw storage blocks (raw_tin_block, raw_nickel_block). */
     private static final List<DeferredHolder<Block, Block>> RAW_STORAGE_BLOCKS = new ArrayList<>(2);
-    /** Machine blocks (all 12 machines). */
-    private static final List<DeferredHolder<Block, ?>> MACHINES = new ArrayList<>(12);
+    /** Machine blocks (all 15 machines). */
+    private static final List<DeferredHolder<Block, ?>> MACHINES = new ArrayList<>(15);
     /** Engine blocks (all 4 engines). */
     private static final List<DeferredHolder<Block, ?>> ENGINES = new ArrayList<>(4);
     /** Cable blocks (all 4 cables). */
@@ -166,6 +166,9 @@ public class TENBlocks {
     public static final DeferredHolder<Block, HorizontalMachineBlock> MACHINE_ENCHFLU = machine("machine_enchantment_flusher", "Enchantment Flusher", "祛魔机");
     public static final DeferredHolder<Block, HorizontalMachineBlock> MACHINE_CONDENSER = machine("machine_matter_condenser", "Matter Condenser", "物质结晶器");
     public static final DeferredHolder<Block, HorizontalMachineBlock> MACHINE_FARM = machine("machine_farm_manager", "Farm Manager", "农场管理机");
+    public static final DeferredHolder<Block, HorizontalMachineBlock> MACHINE_BLOCK_BREAKER = machine("machine_block_breaker", "Block Breaker", "方块破坏器");
+    public static final DeferredHolder<Block, HorizontalMachineBlock> MACHINE_BLOCK_FORMER = machine("machine_block_former", "Block Former", "方块成型器");
+    public static final DeferredHolder<Block, HorizontalMachineBlock> MACHINE_COOLER = machine("machine_cooler", "Cooler", "冷却器");
 
     // ═══════════════════════════════════════════════════
     // Engines

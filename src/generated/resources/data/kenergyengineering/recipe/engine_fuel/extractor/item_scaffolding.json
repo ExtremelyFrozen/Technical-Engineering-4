@@ -1,0 +1,9 @@
+{
+  "type": "kenergyengineering:engine_fuel",
+  "ingredient": "minecraft:scaffolding",
+  "engines": [
+    "extractor"
+  ],
+  "duration": 267,
+  "rate_multiplier": 1.0
+}

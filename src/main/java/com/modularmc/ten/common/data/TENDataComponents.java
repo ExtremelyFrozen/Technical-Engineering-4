@@ -4,8 +4,10 @@ import com.modularmc.ten.TEN;
 
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -13,6 +15,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -24,6 +27,7 @@ import java.util.List;
  * <ul>
  * <li>{@link #CHANNEL_CONFIG} — 频道连接器复制/应用的面配置载荷
  * （能量/物品/流体三组面模式 + 频道名）。</li>
+ * <li>{@link #ENERGY_UNIT} — 便携式能量单元状态（存量、充能开关、6 个升级槽）。</li>
  * </ul>
  */
 public final class TENDataComponents {
@@ -33,6 +37,42 @@ public final class TENDataComponents {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ChannelConfigComponent>> CHANNEL_CONFIG = DATA_COMPONENTS.registerComponentType("channel_config",
             builder -> builder.persistent(ChannelConfigComponent.CODEC)
                     .networkSynchronized(ChannelConfigComponent.STREAM_CODEC));
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<EnergyUnitComponent>> ENERGY_UNIT = DATA_COMPONENTS.registerComponentType("energy_unit",
+            builder -> builder.persistent(EnergyUnitComponent.CODEC)
+                    .networkSynchronized(EnergyUnitComponent.STREAM_CODEC));
+
+    /**
+     * 便携式能量单元状态载荷：存量、充能开关与 6 个升级槽（定长，空槽为 {@link ItemStack#EMPTY}，槽内数量恒为 1）。
+     * <p>
+     * 旧版的 {@code CUSTOM_DATA}（energy/charging 键）只作读档迁移来源，见
+     * {@code EnergyUnitData#of(ItemStack)}。
+     */
+    public record EnergyUnitComponent(int energy, boolean charging, List<ItemStack> upgrades) {
+
+        /** 升级槽数，与 {@code EnergyUnitData.UPGRADE_SLOTS} 对齐。 */
+        public static final int UPGRADE_SLOTS = 6;
+
+        public EnergyUnitComponent {
+            List<ItemStack> normalized = new ArrayList<>(UPGRADE_SLOTS);
+            for (int i = 0; i < UPGRADE_SLOTS; i++) {
+                ItemStack stack = upgrades != null && i < upgrades.size() ? upgrades.get(i) : ItemStack.EMPTY;
+                normalized.add(stack == null || stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1));
+            }
+            upgrades = List.copyOf(normalized);
+        }
+
+        public static final Codec<EnergyUnitComponent> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.INT.optionalFieldOf("energy", 0).forGetter(EnergyUnitComponent::energy),
+                Codec.BOOL.optionalFieldOf("charging", true).forGetter(EnergyUnitComponent::charging),
+                ItemStack.OPTIONAL_CODEC.listOf().optionalFieldOf("upgrades", List.of()).forGetter(EnergyUnitComponent::upgrades)).apply(instance, EnergyUnitComponent::new));
+
+        public static final StreamCodec<RegistryFriendlyByteBuf, EnergyUnitComponent> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, EnergyUnitComponent::energy,
+                ByteBufCodecs.BOOL, EnergyUnitComponent::charging,
+                ItemStack.OPTIONAL_LIST_STREAM_CODEC, EnergyUnitComponent::upgrades,
+                EnergyUnitComponent::new);
+    }
 
     /**
      * 频道连接器配置载荷：按 {@link net.minecraft.core.Direction#values()} 序

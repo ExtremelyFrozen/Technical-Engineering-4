@@ -1,0 +1,9 @@
+{
+  "type": "kenergyengineering:engine_fuel",
+  "ingredient": "minecraft:bamboo_slab",
+  "engines": [
+    "extractor"
+  ],
+  "duration": 100,
+  "rate_multiplier": 1.0
+}

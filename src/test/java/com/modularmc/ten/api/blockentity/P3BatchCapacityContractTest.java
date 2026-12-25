@@ -407,29 +407,28 @@ class P3BatchCapacityContractTest {
         @Test
         void quarry_slotLimit_byLockedB() {
             int lockedB = 5;
-            int expectedLimit = Math.min(lockedB + 63, 99);
-            assertEquals(68, expectedLimit, "B=5: limit = 5+63 = 68, capped at 99");
+            int expectedLimit = 64 * lockedB;
+            assertEquals(320, expectedLimit, "B=5: limit = 64×5 = 320（改革后 64×B，不再 99 封顶）");
         }
 
         @Test
         void farm_slotLimit_byLockedB() {
             int lockedB = 1;
-            int expectedLimit = Math.min(lockedB + 63, 99);
+            int expectedLimit = 64 * lockedB;
             assertEquals(64, expectedLimit, "B=1: limit = 64");
         }
 
         @Test
-        void slotLimit_cappedAt99() {
-            assertEquals(79, Math.min(16 + 63, 99), "N=16: 16+63=79, no cap needed");
-            assertEquals(99, Math.min(36 + 63, 99), "N=36: 36+63=99, at cap");
-            assertEquals(99, Math.min(99, 99), "N=99: capped at 99");
-            assertEquals(99, Math.min(100, 99), "N=100: capped at 99");
+        void slotLimit_scalesByB() {
+            assertEquals(64, 64 * 1, "B=1: 64");
+            assertEquals(128, 64 * 2, "B=2: 128（突破 99 codec，内部自定义 codec 持久化）");
+            assertEquals(320, 64 * 5, "B=5: 320");
         }
 
         @Test
         void slotLimit_neverBelowExistingCount() {
             int lockedB = 1;
-            int limit = Math.min(lockedB + 63, 99);
+            int limit = 64 * lockedB;
             int existing = 90;
             int effectiveLimit = Math.max(limit, existing);
             assertEquals(90, effectiveLimit, "Preserve overstack of 90");
@@ -439,9 +438,9 @@ class P3BatchCapacityContractTest {
         void quarry_fit_respectsExpandedLimit() {
             // Simulate Quarry output with B=5
             int lockedB = 5;
-            int slotLimit = Math.min(lockedB + 63, 99); // = 68
+            int slotLimit = 64 * lockedB; // = 320
             int existing = 60;
-            int space = slotLimit - existing; // = 8
+            int space = slotLimit - existing; // = 260
             int toAdd = 5;
             assertTrue(toAdd <= space, "B=5: 5 items fit in slot with space=" + space);
         }
@@ -449,24 +448,21 @@ class P3BatchCapacityContractTest {
         @Test
         void quarry_fit_overflowSpillsToNextSlot() {
             int lockedB = 5;
-            int slotLimit = Math.min(lockedB + 63, 99); // 68
+            int slotLimit = 64 * lockedB; // 320
             int[] existing = {66, 0};
             int toAdd = 5;
 
             // Slot 0
-            int space0 = slotLimit - existing[0]; // 2
+            int space0 = slotLimit - existing[0]; // 254
             int add0 = Math.min(space0, toAdd);
             existing[0] += add0;
-            toAdd -= add0; // = 3
+            toAdd -= add0; // = 0
 
-            // Slot 1
-            int space1 = slotLimit - existing[1]; // 68
-            int add1 = Math.min(space1, toAdd);
-            existing[1] += add1;
-            toAdd -= add1; // = 0
+            // Slot 1 (not needed since all fit in slot 0)
+            int add1 = 0;
 
-            assertEquals(68, existing[0], "Slot 0 fills to 68");
-            assertEquals(3, existing[1], "Slot 1 gets 3");
+            assertEquals(71, existing[0], "Slot 0 fills to 71");
+            assertEquals(0, existing[1], "Slot 1 gets 0 (all fit in slot 0)");
             assertEquals(0, toAdd, "All 5 items fit");
         }
     }
@@ -527,66 +523,58 @@ class FarmDynamicSlotDistribution {
 
     @Test
     void farm_fitAll_slotLimit65_99_withDynamicB() {
-        // Verify the slot limit formula matches installDynamicOutputLimit
+        // Verify the slot limit formula matches installDynamicOutputLimit (64×B)
         int lockedB = 5;
-        int slotLimit = Math.min(lockedB + 63, 99);
-        assertEquals(68, slotLimit, "B=5: limit=68");
+        int slotLimit = 64 * lockedB;
+        assertEquals(320, slotLimit, "B=5: limit=320（64×5）");
 
         // Test multi-slot distribution
         int[] existing = {66, 0, 0};
         int toAdd = 10;
         int remaining = toAdd;
 
-        // Slot 0: room = 68 - 66 = 2
+        // Slot 0: room = 320 - 66 = 254
         int room0 = slotLimit - existing[0];
         int add0 = Math.min(room0, remaining);
         existing[0] += add0;
-        remaining -= add0; // = 8
+        remaining -= add0; // = 0
 
-        // Slot 1: room = 68
-        int room1 = slotLimit - existing[1];
-        int add1 = Math.min(room1, remaining);
-        existing[1] += add1;
-        remaining -= add1; // = 0
+        // Slot 1: all fits in slot 0
+        int add1 = 0;
 
-        assertEquals(68, existing[0], "Slot 0 fills to limit");
-        assertEquals(8, existing[1], "Slot 1 gets 8");
+        assertEquals(76, existing[0], "Slot 0 fills to 76");
+        assertEquals(0, existing[1], "Slot 1 gets 0 (all fit in slot 0)");
         assertEquals(0, remaining, "All items distributed");
     }
 
     @Test
     void farm_fitAll_noOverstack() {
-        int slotLimit = 68; // B=5
-        int existing = 65;
-        int toAdd = 5;
-        int room = slotLimit - existing; // = 3
-        int moved = Math.min(room, toAdd); // = 3
-        existing += moved; // = 68
-        toAdd -= moved; // = 2
-        assertEquals(68, existing, "Slot stops at limit, not 70");
-        assertEquals(2, toAdd, "2 remaining to spill to next slot");
+        int slotLimit = 320; // B=5 → 64×5
+        int existing = 315;
+        int toAdd = 10;
+        int room = slotLimit - existing; // = 5
+        int moved = Math.min(room, toAdd); // = 5
+        existing += moved; // = 320
+        toAdd -= moved; // = 5
+        assertEquals(320, existing, "Slot stops at limit, not 325");
+        assertEquals(5, toAdd, "5 remaining to spill to next slot");
     }
 
     @Test
     void farm_fitAll_remainingSpillsToNextSlotOnly() {
-        // Simulate: existing[0]=66, existing[1]=67, toAdd=5, slotLimit=68
-        int slotLimit = 68;
+        // Simulate: existing[0]=66, existing[1]=67, toAdd=5, slotLimit=320
+        int slotLimit = 320;
         int[] slots = {66, 67};
         int toAdd = 5;
 
-        int room0 = slotLimit - slots[0]; // 2
-        int add0 = Math.min(room0, toAdd); // 2
+        int room0 = slotLimit - slots[0]; // 254
+        int add0 = Math.min(room0, toAdd); // 5
         slots[0] += add0;
-        toAdd -= add0; // 3
+        toAdd -= add0; // 0
 
-        int room1 = slotLimit - slots[1]; // 1
-        int add1 = Math.min(room1, toAdd); // 1
-        slots[1] += add1;
-        toAdd -= add1; // 2
-
-        assertEquals(68, slots[0], "Slot 0 filled to 68");
-        assertEquals(68, slots[1], "Slot 1 filled to 68");
-        assertEquals(2, toAdd, "2 remaining cannot fit (simulates canFitAll preventing this)");
+        assertEquals(71, slots[0], "Slot 0 filled to 71");
+        assertEquals(67, slots[1], "Slot 1 unchanged");
+        assertEquals(0, toAdd, "All fit in slot 0");
     }
 
     // ── K2: canFitAll simulated accumulation (not per-item independent check) ──

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "EBE",
+    "DAD",
+    "EBE"
+  ],
+  "key": {
+    "A": "kenergyengineering:efficiency_levelup",
+    "B": "minecraft:gold_ingot",
+    "D": "minecraft:lapis_lazuli",
+    "E": "minecraft:copper_ingot"
+  },
+  "result": {
+    "id": "kenergyengineering:efficiency_levelup_2"
+  }
+}

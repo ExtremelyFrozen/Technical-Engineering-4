@@ -2,7 +2,9 @@
 package com.modularmc.ten.client;
 
 import com.modularmc.ten.TEN;
+import com.modularmc.ten.api.recipe.EngineFuelRecipe;
 import com.modularmc.ten.api.recipe.FormsCombinedRecipe;
+import com.modularmc.ten.common.blockentity.EngineFuels;
 import com.modularmc.ten.common.data.TENRecipeTypes;
 import com.modularmc.ten.network.JeiSyncState;
 
@@ -14,6 +16,7 @@ import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -48,6 +51,8 @@ public final class TENClientRecipeCache {
     static final JeiSyncState STATE = new JeiSyncState();
 
     private static final Map<RecipeType<?>, List<FormsCombinedRecipe>> CACHED = new HashMap<>();
+    /** 客户端同步到的引擎燃料配方（{@code engine_fuel}），已按「精确物品优先」排好查询顺序。 */
+    private static volatile List<EngineFuelRecipe> ENGINE_FUELS = List.of();
     private static final AtomicBoolean initCalled = new AtomicBoolean(false);
 
     private TENClientRecipeCache() {}
@@ -80,6 +85,7 @@ public final class TENClientRecipeCache {
         synchronized (TENClientRecipeCache.class) {
             CACHED.clear();
         }
+        ENGINE_FUELS = List.of();
         TEN.LOGGER.debug("TENClientRecipeCache: session started");
     }
 
@@ -88,6 +94,7 @@ public final class TENClientRecipeCache {
         synchronized (TENClientRecipeCache.class) {
             CACHED.clear();
         }
+        ENGINE_FUELS = List.of();
         TEN.LOGGER.debug("TENClientRecipeCache: session ended, cache cleared");
     }
 
@@ -98,12 +105,18 @@ public final class TENClientRecipeCache {
         if (!STATE.isSessionAccepting()) return;
 
         Set<RecipeType<?>> eventTypes = event.getRecipeTypes();
+        RecipeMap fuelMap = event.getRecipeMap();
+        // 引擎燃料是独立配方类型，不参与下面「五类机器配方齐全才收快照」的门禁：
+        // 26.1.2 每次配方同步都是整包下发，直接整包替换燃料列表即可。
+        if (fuelMap != null) {
+            ENGINE_FUELS = collectFuelRecipes(fuelMap);
+        }
         if (eventTypes == null || !eventTypes.containsAll(TARGET_TYPE_SET)) {
             TEN.LOGGER.debug("TENClientRecipeCache: partial or null event — not marking snapshot complete");
             return;
         }
 
-        RecipeMap recipeMap = event.getRecipeMap();
+        RecipeMap recipeMap = fuelMap;
         if (recipeMap == null) {
             TEN.LOGGER.debug("TENClientRecipeCache: null recipe map — ignoring event");
             return;
@@ -147,12 +160,30 @@ public final class TENClientRecipeCache {
         }
     }
 
+    /** 客户端同步到的引擎燃料配方（按查询优先级排好序，只读）。 */
+    public static List<EngineFuelRecipe> getEngineFuelRecipes() {
+        return ENGINE_FUELS;
+    }
+
     // Package-private for use by TENJeiPlugin
     public static JeiSyncState getState() {
         return STATE;
     }
 
     // ── Recipe collection ────────────────────────────────────────────
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static List<EngineFuelRecipe> collectFuelRecipes(RecipeMap recipeMap) {
+        Collection<RecipeHolder<?>> raw = (Collection) recipeMap.byType((RecipeType) TENRecipeTypes.ENGINE_FUEL_T.get());
+        if (raw == null || raw.isEmpty()) return List.of();
+        List<EngineFuelRecipe> fuels = new ArrayList<>();
+        for (RecipeHolder<?> holder : raw) {
+            if (holder.value() instanceof EngineFuelRecipe fuel) {
+                fuels.add(fuel);
+            }
+        }
+        return EngineFuels.sortForLookup(fuels);
+    }
 
     @SuppressWarnings("rawtypes")
     private static List<FormsCombinedRecipe> collectRecipes(RecipeMap recipeMap, RecipeType<?> targetType) {

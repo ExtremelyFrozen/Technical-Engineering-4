@@ -17,6 +17,12 @@ public abstract class EffectMachineBlockEntity extends CmMachineBlockEntity {
         return MachineType.MACHINE_EFFECT;
     }
 
+    /** 效果机按 lockedB 并行处理，并行运行升级有效。 */
+    @Override
+    public boolean supportsBatch() {
+        return true;
+    }
+
     @Override
     public void tick() {
         doBaseData();
@@ -91,7 +97,7 @@ public abstract class EffectMachineBlockEntity extends CmMachineBlockEntity {
             }
 
             // ── Step 6: Advance progress by exactly 1 tick ──
-            progress++;
+            advanceProgressBySpeed();
 
             // ── Step 7: Completion check — >= maxProgress ──
             if (progress >= maxProgress) {

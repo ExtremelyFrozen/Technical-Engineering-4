@@ -62,23 +62,33 @@ class UpgradeTooltipAndFeatureContractTest {
 
         /** Generic format keys have correct EN and ZH templates. */
         @Test
-        void genericDurationKey_hasPercentTemplate() {
-            String en = TENLangHandler.EN_ENTRIES.get("kenergyengineering.upgrade_tip.duration.percent");
+        void genericDurationKey_hasPlaceholderTemplate() {
+            String en = TENLangHandler.EN_ENTRIES.get("kenergyengineering.upgrade_tip.run.duration");
             assertNotNull(en);
             assertTrue(en.contains("%s"), "Duration EN template must contain %s placeholder");
-            String zh = TENLangHandler.ZH_ENTRIES.get("kenergyengineering.upgrade_tip.duration.percent");
+            String zh = TENLangHandler.ZH_ENTRIES.get("kenergyengineering.upgrade_tip.run.duration");
             assertNotNull(zh);
             assertTrue(zh.contains("%s"), "Duration ZH template must contain %s placeholder");
         }
 
         @Test
-        void genericPowerKey_hasXTemplate() {
-            String en = TENLangHandler.EN_ENTRIES.get("kenergyengineering.upgrade_tip.power.multiplier");
+        void genericPowerKey_hasPlaceholderTemplate() {
+            String en = TENLangHandler.EN_ENTRIES.get("kenergyengineering.upgrade_tip.run.power");
             assertNotNull(en);
-            assertTrue(en.startsWith("x"), "Power EN template must start with x");
-            String zh = TENLangHandler.ZH_ENTRIES.get("kenergyengineering.upgrade_tip.power.multiplier");
+            assertTrue(en.contains("%s"), "Power EN template must contain %s placeholder");
+            String zh = TENLangHandler.ZH_ENTRIES.get("kenergyengineering.upgrade_tip.run.power");
             assertNotNull(zh);
-            assertTrue(zh.startsWith("x"), "Power ZH template must start with x");
+            assertTrue(zh.contains("%s"), "Power ZH template must contain %s placeholder");
+        }
+
+        @Test
+        void genericGlobalKey_hasXTemplate() {
+            String en = TENLangHandler.EN_ENTRIES.get("kenergyengineering.upgrade_tip.global.multiply");
+            assertNotNull(en);
+            assertTrue(en.contains("x%s"), "Global EN template must contain x%s");
+            String zh = TENLangHandler.ZH_ENTRIES.get("kenergyengineering.upgrade_tip.global.multiply");
+            assertNotNull(zh);
+            assertTrue(zh.contains("x%s"), "Global ZH template must contain x%s");
         }
 
         @Test
@@ -98,10 +108,10 @@ class UpgradeTooltipAndFeatureContractTest {
         }
 
         @Test
-        void genericRangeKey_hasPercentTemplate() {
-            String en = TENLangHandler.EN_ENTRIES.get("kenergyengineering.upgrade_tip.range.add");
+        void genericRangeKey_hasMultiplierTemplate() {
+            String en = TENLangHandler.EN_ENTRIES.get("kenergyengineering.upgrade_tip.range.mult");
             assertNotNull(en);
-            assertTrue(en.contains("%s%%"), "Range EN template must contain %s%%");
+            assertTrue(en.contains("x%s"), "Range EN template must contain x%s");
             assertFalse(en.contains("%+d"), "Range EN template must not contain %+d");
         }
 
@@ -219,28 +229,27 @@ class UpgradeTooltipAndFeatureContractTest {
 
         @Test
         void aug_constants_referencedByEffect() throws Exception {
-            assertEffectReferences("LevelupAug.java", "UpgradeConstants.AUG_DURATION");
-            assertEffectReferences("LevelupAug.java", "UpgradeConstants.AUG_POWER");
+            // 26.1.2 三类别模型：整合组件按 TIER_MULTIPLY 取档（Aug I 档 = 下标 0）
+            assertEffectReferences("LevelupAug.java", "UpgradeConstants.TIER_MULTIPLY[0]");
+            assertEffectReferences("LevelupAug.java", "asTier(");
         }
 
         @Test
         void power_constants_referencedByEffect() throws Exception {
-            assertEffectReferences("LevelupPower.java", "UpgradeConstants.POWER_DURATION");
-            assertEffectReferences("LevelupPower.java", "UpgradeConstants.POWER_POWER");
-            assertEffectReferences("LevelupPower.java", "UpgradeConstants.POWER_BATCH");
+            assertEffectReferences("LevelupPower.java", "UpgradeConstants.TIER_MULTIPLY[1]");
+            assertEffectReferences("LevelupPower.java", "asTier(");
         }
 
         @Test
         void shulker_constants_referencedByEffect() throws Exception {
-            assertEffectReferences("LevelupShulker.java", "UpgradeConstants.SHULKER_DURATION");
-            assertEffectReferences("LevelupShulker.java", "UpgradeConstants.SHULKER_POWER");
-            assertEffectReferences("LevelupShulker.java", "UpgradeConstants.SHULKER_BATCH");
+            assertEffectReferences("LevelupShulker.java", "UpgradeConstants.TIER_MULTIPLY[2]");
+            assertEffectReferences("LevelupShulker.java", "asTier(");
         }
 
         @Test
         void syn_constants_referencedByEffect() throws Exception {
-            assertEffectReferences("LevelupSyn.java", "UpgradeConstants.SYN_DURATION");
             assertEffectReferences("LevelupSyn.java", "UpgradeConstants.SYN_POWER");
+            assertEffectReferences("LevelupSyn.java", "UpgradeConstants.SYN_UNIQUE");
         }
 
         @Test
@@ -270,18 +279,13 @@ class UpgradeTooltipAndFeatureContractTest {
         void formatter_references_constants() throws Exception {
             var source = readSource("UpgradeTooltipFormatter.java",
                     "src/main/java/com/modularmc/ten/common/item/upgrades/");
-            assertTrue(source.contains("UpgradeConstants.AUG_DURATION"));
-            assertTrue(source.contains("UpgradeConstants.AUG_POWER"));
-            assertTrue(source.contains("UpgradeConstants.POWER_DURATION"));
-            assertTrue(source.contains("UpgradeConstants.POWER_POWER"));
-            assertTrue(source.contains("UpgradeConstants.POWER_BATCH"));
-            assertTrue(source.contains("UpgradeConstants.SHULKER_DURATION"));
-            assertTrue(source.contains("UpgradeConstants.SHULKER_POWER"));
-            assertTrue(source.contains("UpgradeConstants.SHULKER_BATCH"));
-            assertTrue(source.contains("UpgradeConstants.SYN_DURATION"));
-            assertTrue(source.contains("UpgradeConstants.SYN_POWER"));
+            // 26.1.2：整合组件/增益组件数值由 modifiers() 读取，卡面专有维度引用共享常量
+            assertTrue(source.contains("effect.power()"), "formatter must read tier power from modifiers()");
+            assertTrue(source.contains("effect.speed()"), "formatter must read speed channel from modifiers()");
+            assertTrue(source.contains("effect.duration()"), "formatter must read duration channel from modifiers()");
+            assertTrue(source.contains("effect.batch()"), "formatter must read batch channel from modifiers()");
             assertTrue(source.contains("UpgradeConstants.SYN_PHOTOSYN_FE"));
-            assertTrue(source.contains("UpgradeConstants.RG_RANGE_FRACTION"));
+            assertTrue(source.contains("UpgradeConstants.RG_CAP_MULTIPLIER"));
             assertTrue(source.contains("UpgradeConstants.POTION_AMPLIFIER"));
         }
     }
@@ -294,11 +298,15 @@ class UpgradeTooltipAndFeatureContractTest {
     class GenericFormatKeysExist {
 
         private static final String[] GENERIC_KEYS = {
-            "kenergyengineering.upgrade_tip.duration.percent",
-            "kenergyengineering.upgrade_tip.power.multiplier",
+            "kenergyengineering.upgrade_tip.global.multiply",
+            "kenergyengineering.upgrade_tip.run.speed",
+            "kenergyengineering.upgrade_tip.run.duration",
+            "kenergyengineering.upgrade_tip.run.power",
+            "kenergyengineering.upgrade_tip.storage.energy",
+            "kenergyengineering.upgrade_tip.storage.fluid",
             "kenergyengineering.upgrade_tip.batch.add",
             "kenergyengineering.upgrade_tip.photosyn.fe",
-            "kenergyengineering.upgrade_tip.range.add",
+            "kenergyengineering.upgrade_tip.range.mult",
             "kenergyengineering.upgrade_tip.potion.amplifier",
             "kenergyengineering.upgrade_tip.unknown.0"
         };
@@ -344,12 +352,16 @@ class UpgradeTooltipAndFeatureContractTest {
     class FormatPlaceholderBarrier {
 
         private static final String[][] FORMAT_KEYS = {
-            {"kenergyengineering.upgrade_tip.batch.add",          "%s"},
-            {"kenergyengineering.upgrade_tip.photosyn.fe",       "%s"},
-            {"kenergyengineering.upgrade_tip.potion.amplifier",  "%s"},
-            {"kenergyengineering.upgrade_tip.range.add",         "%s%%"},
-            {"kenergyengineering.upgrade_tip.duration.percent",  "%s%%"},
-            {"kenergyengineering.upgrade_tip.power.multiplier",  "x%s"},
+            {"kenergyengineering.upgrade_tip.global.multiply",     "x%s"},
+            {"kenergyengineering.upgrade_tip.run.speed",           "%s"},
+            {"kenergyengineering.upgrade_tip.run.duration",        "%s"},
+            {"kenergyengineering.upgrade_tip.run.power",           "%s"},
+            {"kenergyengineering.upgrade_tip.storage.energy",      "%s"},
+            {"kenergyengineering.upgrade_tip.storage.fluid",       "%s"},
+            {"kenergyengineering.upgrade_tip.batch.add",           "%s"},
+            {"kenergyengineering.upgrade_tip.photosyn.fe",         "%s"},
+            {"kenergyengineering.upgrade_tip.potion.amplifier",    "%s"},
+            {"kenergyengineering.upgrade_tip.range.mult",          "x%s"},
         };
 
         @Test
@@ -558,33 +570,34 @@ class UpgradeTooltipAndFeatureContractTest {
                     "setRecipeMode must have conditional guard for first-wins");
         }
 
-        // ── P3: Blast ↔ Smoke mutual exclusion in validUpgrade ────
+        // ── 26.1.2 三类别模型：Blast / Smoke 均为独特组件（SPECIALIZATION） ────
 
         @Test
-        void validUpgrade_hasBlastSmokeExclusion() throws Exception {
+        void validUpgrade_enforcesSingleSpecialization() throws Exception {
             var sourceFile = new File(
                     "src/main/java/com/modularmc/ten/api/blockentity/CmMachineBlockEntity.java");
             assertTrue(sourceFile.exists());
             var content = Files.readString(sourceFile.toPath());
 
-            assertTrue(content.contains("LevelupBlast") && content.contains("hasUpgrade(LevelupSmoke.class)"),
-                    "validUpgrade must reject Blast when Smoke is installed: "
-                    + "check for LevelupBlast + hasUpgrade(LevelupSmoke.class)");
-            assertTrue(content.contains("LevelupSmoke") && content.contains("hasUpgrade(LevelupBlast.class)"),
-                    "validUpgrade must reject Smoke when Blast is installed: "
-                    + "check for LevelupSmoke + hasUpgrade(LevelupBlast.class)");
+            // 独特组件整机只生效一张：validUpgrade 按 SPECIALIZATION 类别计数拦截，
+            // 不再针对 Blast/Smoke 写点名判断。
+            assertTrue(content.contains("UpgradeCategory.SPECIALIZATION") && content.contains("specializations > 0"),
+                    "validUpgrade must reject a second SPECIALIZATION card (covers Blast/Smoke exclusion)");
+            assertTrue(content.contains("activeSpecialization"),
+                    "hasUpgrade must only match the active SPECIALIZATION card");
         }
 
         @Test
-        void validUpgrade_importsBlastAndSmoke() throws Exception {
-            var sourceFile = new File(
-                    "src/main/java/com/modularmc/ten/api/blockentity/CmMachineBlockEntity.java");
-            var content = Files.readString(sourceFile.toPath());
+        void blastAndSmoke_areSpecializationCards() throws Exception {
+            var blast = readSource("LevelupBlast.java", "src/main/java/com/modularmc/ten/common/item/upgrades/");
+            var smoke = readSource("LevelupSmoke.java", "src/main/java/com/modularmc/ten/common/item/upgrades/");
 
-            assertTrue(content.contains("import com.modularmc.ten.common.item.upgrades.LevelupBlast;"),
-                    "CmMachineBlockEntity must import LevelupBlast");
-            assertTrue(content.contains("import com.modularmc.ten.common.item.upgrades.LevelupSmoke;"),
-                    "CmMachineBlockEntity must import LevelupSmoke");
+            assertTrue(blast.contains("asSpecialization()"), "LevelupBlast must be a SPECIALIZATION card");
+            assertTrue(smoke.contains("asSpecialization()"), "LevelupSmoke must be a SPECIALIZATION card");
+            assertTrue(blast.contains("setRecipeMode(IUpgradableMachine.RECIPE_MODE_BLASTING)"),
+                    "LevelupBlast.effect sets RECIPE_MODE_BLASTING");
+            assertTrue(smoke.contains("setRecipeMode(IUpgradableMachine.RECIPE_MODE_SMOKING)"),
+                    "LevelupSmoke.effect sets RECIPE_MODE_SMOKING");
         }
 
         // ── P3: Furnace getCurrentRecipe switches on recipeMode ───
@@ -602,14 +615,14 @@ class UpgradeTooltipAndFeatureContractTest {
     }
 
     // ════════════════════════════════════════════════════════════
-    // J. Blast/Smoke tooltip — mutual exclusion semantics
+    // J. Blast/Smoke tooltip — 26.1.2 口径：只写卡面专有能力，互斥由槽位拦截
     // ════════════════════════════════════════════════════════════
 
     @Nested
     class BlastSmokeTooltipSemantics {
 
         @Test
-        void blastTooltip_mentionsExclusive() throws Exception {
+        void blastTooltip_statesBlastFurnaceSmelting() throws Exception {
             var sourceFile = new File(
                     "src/main/java/com/modularmc/ten/data/lang/TENLangHandler.java");
             var content = Files.readString(sourceFile.toPath());
@@ -618,12 +631,12 @@ class UpgradeTooltipAndFeatureContractTest {
             assertTrue(blastStart >= 0);
             String blastLine = content.substring(blastStart, blastStart + 200);
 
-            assertTrue(blastLine.contains("exclusive") || blastLine.contains("互斥"),
-                    "Blast tooltip must mention exclusive with Smoke");
+            assertTrue(blastLine.contains("Enables Blast Furnace smelting"),
+                    "Blast tooltip must state blast furnace smelting");
         }
 
         @Test
-        void smokeTooltip_mentionsExclusive() throws Exception {
+        void smokeTooltip_statesSmokerSmelting() throws Exception {
             var sourceFile = new File(
                     "src/main/java/com/modularmc/ten/data/lang/TENLangHandler.java");
             var content = Files.readString(sourceFile.toPath());
@@ -632,8 +645,8 @@ class UpgradeTooltipAndFeatureContractTest {
             assertTrue(smokeStart >= 0);
             String smokeLine = content.substring(smokeStart, smokeStart + 200);
 
-            assertTrue(smokeLine.contains("exclusive") || smokeLine.contains("互斥"),
-                    "Smoke tooltip must mention exclusive with Blast");
+            assertTrue(smokeLine.contains("Enables Smoker smelting"),
+                    "Smoke tooltip must state smoker smelting");
         }
     }
 

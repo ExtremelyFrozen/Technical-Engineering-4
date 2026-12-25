@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "kenergyengineering:item/upgrade/energy_expand_levelup_2"
+  }
+}

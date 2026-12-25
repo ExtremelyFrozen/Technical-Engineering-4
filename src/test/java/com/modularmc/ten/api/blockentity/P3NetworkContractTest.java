@@ -69,16 +69,19 @@ class P3NetworkContractTest {
         void engineGeneratesEnergyInternally() throws Exception {
             var src = readMainSource(ENGINE_SRC);
             // Engine tick must call energyStorage.receiveEnergy to store generated energy
-            assertTrue(src.contains("energyStorage.receiveEnergy(getActualEfficiency(), false)"),
+            // (产出 = 实际写入量，受储能余量与剩余燃料预算双重封顶)
+            assertTrue(src.contains("energyStorage.receiveEnergy(requested, false)"),
                     "P3-T2: Engine must generate energy via energyStorage.receiveEnergy");
+            assertTrue(src.contains("safeMultiply(getActualEfficiency(), batchSize)"),
+                    "P3-T2: Engine requested output must scale getActualEfficiency by batch size");
         }
 
         @Test
         void engineFuelConsumptionRateMatchesEfficientIn() throws Exception {
             var src = readMainSource(ENGINE_SRC);
-            // Fuel consumed at efficientIn rate per tick, never negative
-            assertTrue(src.contains("fuel = Math.max(fuel - efficientIn, 0)"),
-                    "P3-T2: Engine fuel consumption must use efficientIn rate, never negative");
+            // Fuel consumed at the same amount actually accepted, never negative
+            assertTrue(src.contains("fuel = Math.max(fuel - accepted, 0)"),
+                    "P3-T2: Engine fuel consumption must equal accepted output, never negative");
         }
 
         @Test
@@ -517,8 +520,12 @@ class P3NetworkContractTest {
             // The extractEnergy must use Math.min(maxExtract, maxExtractEnergy)
             int extractIdx = src.indexOf("extractEnergy(int maxExtract, boolean simulate)");
             assertTrue(extractIdx >= 0);
-            String methodBody = src.substring(extractIdx, extractIdx + 300);
-            assertTrue(methodBody.contains("maxExtractEnergy"),
+            // 方法体含多道前置守卫（canExternalExtract / signalAllowRun / canExtractEnergy），
+            // 300 字符窗口会截断，放宽到下一方法起始之前
+            int methodEnd = src.indexOf("public int getEnergyStored()", extractIdx);
+            assertTrue(methodEnd > extractIdx, "extractEnergy method body must end before getEnergyStored");
+            String methodBody = src.substring(extractIdx, methodEnd);
+            assertTrue(methodBody.contains("Math.min(maxExtract, maxExtractEnergy)"),
                     "P3-T6: getEnergyStorage.extractEnergy must bound by maxExtractEnergy");
         }
 
@@ -567,9 +574,10 @@ class P3NetworkContractTest {
         @Test
         void doBaseDataScalesStorageAndThroughputByTheoreticalB() throws Exception {
             var cmSrc = readMainSource(CM_SRC);
-            // doBaseData must scale storage, receive, and extract by theoreticalB
-            assertTrue(cmSrc.contains("safeMultiply(initialEnergyStorage, theoreticalB)"),
-                    "P3-T6: doBaseData must scale storage by theoreticalB");
+            // 26.1.2 三类别模型：容量走 scaledCapacity(base, 扩充倍率)（内部含并行数 × 全局倍率 k），
+            // 吞吐（接收/抽取）仍按 theoreticalB 放大。
+            assertTrue(cmSrc.contains("scaledCapacity(initialEnergyStorage, energyCapacityMultiplier)"),
+                    "P3-T6: doBaseData must scale storage via scaledCapacity(initialEnergyStorage, energyCapacityMultiplier)");
             assertTrue(cmSrc.contains("safeMultiply(initialEnergyReceive, theoreticalB)"),
                     "P3-T6: doBaseData must scale receive by theoreticalB");
             // extract should be max of scaled initExtract and scaled baseFE

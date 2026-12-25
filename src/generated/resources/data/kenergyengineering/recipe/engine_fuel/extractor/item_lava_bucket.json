@@ -1,0 +1,9 @@
+{
+  "type": "kenergyengineering:engine_fuel",
+  "ingredient": "minecraft:lava_bucket",
+  "engines": [
+    "extractor"
+  ],
+  "duration": 13334,
+  "rate_multiplier": 1.0
+}

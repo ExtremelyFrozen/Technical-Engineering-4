@@ -1,13 +1,16 @@
 package com.modularmc.ten.common.item.upgrades;
 
+
 public class LevelupPotion extends UpgradeItem {
 
     public LevelupPotion() {
         super(0);
+        asSpecialization();
     }
 
     public LevelupPotion(Properties properties) {
         super(0, properties);
+        asSpecialization();
     }
 
     @Override
@@ -20,3 +23,4 @@ public class LevelupPotion extends UpgradeItem {
         return true;
     }
 }
+

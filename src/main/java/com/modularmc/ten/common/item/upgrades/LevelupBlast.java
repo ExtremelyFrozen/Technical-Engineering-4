@@ -1,13 +1,16 @@
 package com.modularmc.ten.common.item.upgrades;
 
+
 public class LevelupBlast extends UpgradeItem {
 
     public LevelupBlast() {
         super(0);
+        asSpecialization();
     }
 
     public LevelupBlast(Properties properties) {
         super(0, properties);
+        asSpecialization();
     }
 
     @Override
@@ -21,3 +24,4 @@ public class LevelupBlast extends UpgradeItem {
         return true;
     }
 }
+

@@ -5,6 +5,9 @@ import com.modularmc.ten.api.option.IngredientType;
 import com.modularmc.ten.api.option.MachineType;
 import com.modularmc.ten.common.block.machine.HorizontalMachineBlock;
 import com.modularmc.ten.common.gui.TENMachineBlockUIFactory;
+import com.modularmc.ten.common.item.upgrades.LevelupOddGrowth;
+import com.modularmc.ten.common.item.upgrades.LevelupReseed;
+import com.modularmc.ten.common.item.upgrades.UpgradeConstants;
 import com.modularmc.ten.config.ConfigHolder;
 import com.modularmc.ten.utils.WorkingHelper;
 
@@ -27,6 +30,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.syncdata.annotation.DescSynced;
 import com.lowdragmc.lowdraglib2.syncdata.annotation.Persisted;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -38,6 +42,12 @@ public class FarmBlockEntity extends RadiusMachineBlockEntity {
         setEfficiency(10);
         initialRadius = 4;
         radius = 4;
+    }
+
+    /** 农场有收获动作，奇异催生 / 幼芽复种两张独特组件只放行本机。 */
+    @Override
+    public boolean supportsHarvestSpecialization() {
+        return true;
     }
 
     @Persisted
@@ -83,6 +93,26 @@ public class FarmBlockEntity extends RadiusMachineBlockEntity {
     }
 
     @Override
+    public java.util.List<net.minecraft.world.phys.AABB> getRangeBoxes() {
+        // 种植站生效范围：机器背面（FACING 反方向）方形（宽轴 ±radius、深轴 2*radius+1，
+        // radius=4 时 9x9），Y=机器自身一层。范围完全在机器背面（深轴从背面第一格起），不含机器本身。
+        int r = Math.max(0, radius);
+        Direction facing = getFacing();
+        int mx = worldPosition.getX();
+        int my = worldPosition.getY();
+        int mz = worldPosition.getZ();
+        int depth = 2 * r + 1; // 9 格深
+        int minX, maxX, minZ, maxZ;
+        switch (facing) {
+            case NORTH -> { minX = mx - r; maxX = mx + r + 1; minZ = mz + 1; maxZ = mz + 1 + depth; }       // 背面=+Z
+            case SOUTH -> { minX = mx - r; maxX = mx + r + 1; minZ = mz - depth; maxZ = mz; }                 // 背面=-Z
+            case EAST  -> { minX = mx - depth; maxX = mx; minZ = mz - r; maxZ = mz + r + 1; }                 // 背面=-X
+            default    -> { minX = mx + 1; maxX = mx + 1 + depth; minZ = mz - r; maxZ = mz + r + 1; }        // 背面=+X (WEST)
+        }
+        return java.util.List.of(new net.minecraft.world.phys.AABB(minX, my, minZ, maxX, my + 1, maxZ));
+    }
+
+    @Override
     public ModularUI createUI(BlockUIMenuType.BlockUIHolder holder) {
         return buildMachineUI(holder, TENMachineBlockUIFactory.backgroundFor(machineType()), root -> {
             root.addChild(TENMachineBlockUIFactory.machineSlotModular(this, 0, 43, 16));
@@ -100,6 +130,7 @@ public class FarmBlockEntity extends RadiusMachineBlockEntity {
         }, root -> {
             root.addChild(TENMachineBlockUIFactory.energyGaugeModular(this, 8, 18, true));
             root.addChild(TENMachineBlockUIFactory.progressGaugeWide(this, 48, 74, true));
+            root.addChild(TENMachineBlockUIFactory.rangeDisplayToggleButton(this));
         });
     }
 
@@ -211,11 +242,10 @@ public class FarmBlockEntity extends RadiusMachineBlockEntity {
         int maturity = 0;
 
         // Scan (2*radius+1) blocks along the depth axis (back direction).
-        // Depth follows radius in lockstep with the width axis, keeping the
-        // scanned area square and matching the pre-upgrade 9x9 footprint at
-        // the default radius of 4 (Deviation #3 fix).
+        // 背面方形：深轴从机器背面第一格起 2*radius+1 格（不含机器本身行），
+        // 宽轴 ±radius（radius=4 时 9x9），与 getRangeBoxes 一致。
         int depth = 2 * radius + 1;
-        for (int d = 0; d < depth; d++) {
+        for (int d = 1; d <= depth; d++) {
             int dx, dz;
             switch (facing) {
                 case NORTH -> {
@@ -256,6 +286,7 @@ public class FarmBlockEntity extends RadiusMachineBlockEntity {
                     if (canFitAll(drops)) {
                         fitAll(drops);
                         level.setBlock(pos, scanState.setValue(CropBlock.AGE, 1), 3);
+                        afterHarvest(pos);
                     }
                 } else if (age >= maxAge - 1) {
                     maturity++;
@@ -273,6 +304,7 @@ public class FarmBlockEntity extends RadiusMachineBlockEntity {
                     if (canFitAll(drops)) {
                         fitAll(drops);
                         level.setBlock(pos, scanState.setValue(ageProp, Math.max(0, maxAge - 1)), 3);
+                        afterHarvest(pos);
                     }
                 } else if (age >= maxAge - 1) {
                     maturity++;
@@ -287,6 +319,7 @@ public class FarmBlockEntity extends RadiusMachineBlockEntity {
                 if (canFitAll(drops)) {
                     fitAll(drops);
                     level.destroyBlock(pos, false);
+                    afterHarvest(pos);
                 }
                 continue;
             }
@@ -304,6 +337,69 @@ public class FarmBlockEntity extends RadiusMachineBlockEntity {
             }
         }
         return maturity;
+    }
+
+    /** 收获后触发独特组件：两张卡整机互斥，只可能命中一张。 */
+    private void afterHarvest(BlockPos pos) {
+        if (level == null) return;
+        if (hasUpgrade(LevelupOddGrowth.class)) {
+            growOneAround(pos);
+        } else if (hasUpgrade(LevelupReseed.class)) {
+            spreadSeed(pos);
+        }
+    }
+
+    /**
+     * 奇异催生：收获后从目标同层周围 8 格中随机选 1 株可生长作物，推进 1 个生长刻度。
+     * 候选只在还有生长空间的作物里挑；满龄、茎类与目标格本身不参与抽取。
+     * 不用骨粉物品、不产生掉落。
+     */
+    private void growOneAround(BlockPos center) {
+        List<BlockPos> candidates = new ArrayList<>();
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (dx == 0 && dz == 0) continue;
+                BlockPos target = new BlockPos(center.getX() + dx, center.getY(), center.getZ() + dz);
+                if (growthAge(level.getBlockState(target)) == null) continue;
+                candidates.add(target);
+            }
+        }
+        if (candidates.isEmpty()) return;
+
+        for (int i = 0; i < UpgradeConstants.FARM_GROW_TARGETS && !candidates.isEmpty(); i++) {
+            BlockPos target = candidates.remove(level.getRandom().nextInt(candidates.size()));
+            BlockState state = level.getBlockState(target);
+            IntegerProperty ageProp = growthAge(state);
+            if (ageProp == null) continue;
+            int age = state.getValue(ageProp);
+            int maxAge = ageProp.getPossibleValues().stream().max(Integer::compare).orElse(0);
+            level.setBlock(target, state.setValue(ageProp, Math.min(maxAge, age + UpgradeConstants.FARM_GROW_AGE_STEPS)), 3);
+        }
+    }
+
+    /** 可催生的作物年龄属性；非作物、茎类与已满龄目标返回 null。 */
+    private static IntegerProperty growthAge(BlockState state) {
+        if (state.getBlock() instanceof StemBlock) return null;
+        IntegerProperty prop = findAgeProperty(state);
+        if (prop == null) return null;
+        int age = state.getValue(prop);
+        int maxAge = prop.getPossibleValues().stream().max(Integer::compare).orElse(0);
+        return age >= maxAge ? null : prop;
+    }
+
+    /** 幼芽复种：25% 概率把种子槽的作物种子铺到四邻空耕地，不消耗种子槽物品。 */
+    private void spreadSeed(BlockPos center) {
+        if (Math.random() >= UpgradeConstants.FARM_RESEED_CHANCE) return;
+        ItemStack seed = getSeed();
+        if (seed.isEmpty() || !(seed.getItem() instanceof BlockItem bi)) return;
+        Block plantBlock = bi.getBlock();
+        if (!(plantBlock instanceof CropBlock)) return;
+        for (int[] offset : UpgradeConstants.FARM_RESEED_OFFSETS) {
+            BlockPos target = new BlockPos(center.getX() + offset[0], center.getY(), center.getZ() + offset[1]);
+            if (!level.getBlockState(target).isAir()) continue;
+            if (!level.getBlockState(target.below()).is(Blocks.FARMLAND)) continue;
+            level.setBlock(target, plantBlock.defaultBlockState(), 3);
+        }
     }
 
     private static boolean isBushCrop(BlockState state) {
@@ -456,15 +552,15 @@ public class FarmBlockEntity extends RadiusMachineBlockEntity {
     private void installDynamicOutputLimit() {
         if (itemHandler == null) return;
         int B = getLockedBatchSize();
+        int cap = (int) Math.min(64L * Math.max(1, B), Integer.MAX_VALUE);
         itemHandler.setDynamicSlotLimit((slot, candidate) -> {
             if (slot < 6 || slot >= inventorySize()) return 64; // Not output
-            int limit = Math.min(B + 63, 99);
             // Never go below existing count
             ItemStack existing = itemHandler.getStackInSlot(slot);
             if (!existing.isEmpty()) {
-                limit = Math.max(limit, existing.getCount());
+                return Math.max(cap, existing.getCount());
             }
-            return limit;
+            return cap;
         });
     }
 

@@ -502,9 +502,9 @@ class ProcessingMachineContractTest {
                     "src/main/java/com/modularmc/ten/api/blockentity/ProcessingMachineBlockEntity.java");
             assertTrue(sourceFile.exists());
             var content = java.nio.file.Files.readString(sourceFile.toPath());
-            assertTrue(content.contains("progress++"),
-                    "P1 target: process() must use progress++ (fixed +1 per tick). " +
-                    "RED until P1-T1 implementation.");
+            // 26.1.2 升级模型：进度按运行速度推进（advanceProgressBySpeed），不再写死 +1
+            assertTrue(content.contains("advanceProgressBySpeed()"),
+                    "process() must advance progress via advanceProgressBySpeed() (speed-upgrade aware)");
         }
 
         @Test

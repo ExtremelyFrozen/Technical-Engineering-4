@@ -1,0 +1,9 @@
+{
+  "type": "kenergyengineering:engine_fuel",
+  "ingredient": "#minecraft:flowers",
+  "engines": [
+    "biomass"
+  ],
+  "duration": 8,
+  "rate_multiplier": 1.0
+}

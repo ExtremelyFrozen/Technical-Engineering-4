@@ -42,6 +42,8 @@ public class TENConstants {
                                                                                                                            // 横向进度条灰底槽
     public static final Identifier PROGRESS_BAR_WIDE_FILL = TEN.id("textures/gui/modular/progress_bar_wide_fill.png"); // 80x5
                                                                                                                        // 横向进度条绿填充
+    public static final Identifier PROGRESS_BAR_WIDE_COOLANT = TEN.id("textures/gui/modular/progress_bar_wide_coolant.png"); // 80x5
+                                                                                                                             // 冷却器冷却剂消耗进度栏
     public static final Identifier ITEM_SLOT_SMALL_CHARGE = TEN.id("textures/gui/modular/item_slot_small_charge.png"); // 18x18
                                                                                                                        // 槽+右下绿流入符号（充电）
     public static final Identifier ITEM_SLOT_SMALL_DISCHARGE = TEN.id("textures/gui/modular/item_slot_small_discharge.png"); // 18x18

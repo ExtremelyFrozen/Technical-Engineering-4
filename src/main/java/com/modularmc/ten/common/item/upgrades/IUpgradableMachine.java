@@ -62,6 +62,16 @@ public interface IUpgradableMachine {
         }
     }
 
+    default void applyAdjustRangeCapMultiplier(int factor) {}
+
+    /**
+     * 该机器是否接入范围调节面板（面板的 XYZ 盒就是它的工作区）。
+     * 26.1.2 尚未移植范围调节面板，默认返回 false。
+     */
+    default boolean supportsRangeAdjust() {
+        return false;
+    }
+
     /**
      * Mark that a Photosynthetic Suppressor (LevelupSyn) is installed.
      * Duplicate calls are silently ignored (safe idempotency).
@@ -71,6 +81,24 @@ public interface IUpgradableMachine {
      */
     default void applyPhotosyn() {
         // Default no-op
+    }
+
+    /**
+     * 该机器是否真的消费并行运行（`getLockedBatchSize()` / 每 lane 的 `laneB`）。
+     * 加工 / 配方 / 效果三类基类返回 true，熔炼机返回 true，光伏引擎返回 false。
+     */
+    default boolean supportsBatch() {
+        return false;
+    }
+
+    /** 是否消费副产物维度（粉碎机返回 true）。 */
+    default boolean supportsByproductTuning() {
+        return false;
+    }
+
+    /** 是否有「收获」动作（农场管理器返回 true）。 */
+    default boolean supportsHarvestSpecialization() {
+        return false;
     }
 
     // ───── Recipe mode (Blast/Smoke) ─────

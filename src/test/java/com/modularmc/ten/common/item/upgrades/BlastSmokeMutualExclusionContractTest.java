@@ -81,26 +81,23 @@ class BlastSmokeMutualExclusionContractTest {
             assertTrue(sourceFile.exists());
             var content = Files.readString(sourceFile.toPath());
 
-            // Check that validUpgrade has both exclusion checks
-            assertTrue(content.contains("LevelupBlast") && content.contains("hasUpgrade(LevelupSmoke.class)"),
-                    "validUpgrade must reject Blast when Smoke is installed: "
-                    + "check for LevelupBlast + hasUpgrade(LevelupSmoke.class)");
-            assertTrue(content.contains("LevelupSmoke") && content.contains("hasUpgrade(LevelupBlast.class)"),
-                    "validUpgrade must reject Smoke when Blast is installed: "
-                    + "check for LevelupSmoke + hasUpgrade(LevelupBlast.class)");
+            // 26.1.2 三类别模型：Blast / Smoke 同属独特组件（SPECIALIZATION），
+            // validUpgrade 按类别只放第一张，互斥由通用规则保证而不是点名判断。
+            assertTrue(content.contains("upgradeItem.category() == UpgradeCategory.SPECIALIZATION && specializations > 0"),
+                    "validUpgrade must reject a second SPECIALIZATION card (Blast ↔ Smoke exclusion)");
+            assertTrue(content.contains("activeSpecialization"),
+                    "hasUpgrade must only match the active SPECIALIZATION card");
         }
 
         @Test
         void validUpgrade_importsBlastAndSmoke() throws Exception {
-            var sourceFile = new File(
-                    "src/main/java/com/modularmc/ten/api/blockentity/CmMachineBlockEntity.java");
-            var content = Files.readString(sourceFile.toPath());
-
-            // Must import both LevelupBlast and LevelupSmoke
-            assertTrue(content.contains("import com.modularmc.ten.common.item.upgrades.LevelupBlast;"),
-                    "CmMachineBlockEntity must import LevelupBlast");
-            assertTrue(content.contains("import com.modularmc.ten.common.item.upgrades.LevelupSmoke;"),
-                    "CmMachineBlockEntity must import LevelupSmoke");
+            // Blast / Smoke 自身声明为 SPECIALIZATION，互斥判定不再依赖机器类的 import
+            var blastFile = new File("src/main/java/com/modularmc/ten/common/item/upgrades/LevelupBlast.java");
+            var smokeFile = new File("src/main/java/com/modularmc/ten/common/item/upgrades/LevelupSmoke.java");
+            assertTrue(Files.readString(blastFile.toPath()).contains("asSpecialization()"),
+                    "LevelupBlast must be a SPECIALIZATION card");
+            assertTrue(Files.readString(smokeFile.toPath()).contains("asSpecialization()"),
+                    "LevelupSmoke must be a SPECIALIZATION card");
         }
     }
 
@@ -157,7 +154,7 @@ class BlastSmokeMutualExclusionContractTest {
     }
 
     // ════════════════════════════════════════════════════════════
-    // D. Tooltip text — updated for mutual exclusion
+    // D. Tooltip text — 26.1.2 口径：只写卡面能力，互斥不进文案
     // ════════════════════════════════════════════════════════════
 
     @Nested
@@ -173,9 +170,8 @@ class BlastSmokeMutualExclusionContractTest {
             assertTrue(blastStart >= 0);
             String blastLine = content.substring(blastStart, blastStart + 200);
 
-            // Must mention exclusive/mutual exclusion semantics
-            assertTrue(blastLine.contains("exclusive") || blastLine.contains("互斥"),
-                    "Blast tooltip must mention exclusive with Smoke");
+            assertTrue(blastLine.contains("Enables Blast Furnace smelting"),
+                    "Blast tooltip must state blast furnace smelting (exclusion is enforced by slot rules)");
         }
 
         @Test
@@ -188,8 +184,8 @@ class BlastSmokeMutualExclusionContractTest {
             assertTrue(smokeStart >= 0);
             String smokeLine = content.substring(smokeStart, smokeStart + 200);
 
-            assertTrue(smokeLine.contains("exclusive") || smokeLine.contains("互斥"),
-                    "Smoke tooltip must mention exclusive with Blast");
+            assertTrue(smokeLine.contains("Enables Smoker smelting"),
+                    "Smoke tooltip must state smoker smelting (exclusion is enforced by slot rules)");
         }
     }
 }

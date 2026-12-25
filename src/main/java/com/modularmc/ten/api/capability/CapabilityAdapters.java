@@ -89,12 +89,16 @@ public final class CapabilityAdapters {
 
         @Override
         protected Integer createSnapshot() {
+            // 优先直接读取真实能量（绕过 getEnergyStored 的 signal/面模式门控，避免快照失真）
+            if (storage instanceof EnergyDirectRestorable direct) {
+                return direct.getEnergyDirect();
+            }
             return storage.getEnergyStored();
         }
 
         @Override
         protected void revertToSnapshot(Integer snapshot) {
-            int current = storage.getEnergyStored();
+            int current = storage instanceof EnergyDirectRestorable direct ? direct.getEnergyDirect() : storage.getEnergyStored();
             if (current == snapshot) {
                 return;
             }
@@ -104,15 +108,22 @@ public final class CapabilityAdapters {
                 machine.setEnergy(snapshot);
                 return;
             }
+            // 机器侧面包装（EnergyDirectRestorable）：回滚绕过面配置/信号门控直接置回，
+            // 避免门控挡住回滚导致能量残留与 warn 刷屏。
+            if (storage instanceof EnergyDirectRestorable direct) {
+                direct.setEnergyDirect(snapshot);
+                return;
+            }
             // 兜底：循环差值恢复（逐轮 extract/receive 直至完全恢复或单轮无进展）。
             // 解决 per-call 速率限制把单次差值截断导致的能量残留泄漏；
-            // 若门控关闭致无进展（receiveEnergy/extractEnergy 返回 0），记录告警而非静默丢能量。
+            // 若门控关闭致无进展（receiveEnergy/extractEnergy 返回 0），降级 debug 记录
+            // （第三方/非 KER 存储且门控关闭属边界场景，避免高频刷屏）。
             if (current > snapshot) {
                 int remaining = current - snapshot;
                 while (remaining > 0) {
                     int recovered = storage.extractEnergy(remaining, false);
                     if (recovered <= 0) {
-                        LOGGER.warn("Energy revert: unable to fully restore, {} FE cannot be extracted", remaining);
+                        LOGGER.debug("Energy revert: unable to fully restore, {} FE cannot be extracted", remaining);
                         break;
                     }
                     remaining -= recovered;
@@ -122,7 +133,7 @@ public final class CapabilityAdapters {
                 while (remaining > 0) {
                     int recovered = storage.receiveEnergy(remaining, false);
                     if (recovered <= 0) {
-                        LOGGER.warn("Energy revert: unable to fully restore, {} FE cannot be injected", remaining);
+                        LOGGER.debug("Energy revert: unable to fully restore, {} FE cannot be injected", remaining);
                         break;
                     }
                     remaining -= recovered;

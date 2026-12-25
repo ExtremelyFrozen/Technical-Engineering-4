@@ -172,8 +172,8 @@ public class TENModelProvider implements DataProvider {
                 };
                 generatedItemModel(cache, itemModelPath, futures, name,
                         modId + ":item/mold/" + mouldName);
-            } else if (name.endsWith("_levelup")) {
-                // Upgrade items
+            } else if (name.contains("_levelup")) {
+                // Upgrade items（含 efficiency_levelup_2 等多级变体，贴图统一在 item/upgrade/ 下）
                 generatedItemModel(cache, itemModelPath, futures, name,
                         modId + ":item/upgrade/" + name);
             } else if (name.contains("_dust") || name.contains("_ingot") || name.contains("_nugget") || name.contains("_plate") || name.contains("_gear") || name.contains("_rod") || name.contains("_wire")) {
@@ -209,10 +209,9 @@ public class TENModelProvider implements DataProvider {
                     generatedItemModel(cache, itemModelPath, futures, name,
                             modId + ":item/crafting/" + name);
                 } else if (name.equals("channel_connector")) {
-                    // TODO(channel_connector): 正式纹理未到位，临时复用 spanner 纹理；
-                    // 纹理就绪后改为 modId + ":item/channel_connector" 并移除本分支。
+                    // 正式纹理已就绪（textures/item/channel_connector.png），不再复用 spanner
                     generatedItemModel(cache, itemModelPath, futures, name,
-                            modId + ":item/spanner");
+                            modId + ":item/channel_connector");
                 } else {
                     generatedItemModel(cache, itemModelPath, futures, name,
                             modId + ":item/" + name);
@@ -280,7 +279,8 @@ public class TENModelProvider implements DataProvider {
             "machine_smelter", "machine_pulverizer", "machine_compressor", "machine_refiner",
             "machine_induction_furnace", "machine_psionicant", "machine_beacon_simulator",
             "machine_mob_ripper", "machine_quarry", "machine_enchantment_flusher",
-            "machine_matter_condenser", "machine_farm_manager"
+            "machine_matter_condenser", "machine_farm_manager",
+            "machine_block_breaker", "machine_block_former", "machine_cooler"
     };
 
     private static final String[] CELL_NAMES = {

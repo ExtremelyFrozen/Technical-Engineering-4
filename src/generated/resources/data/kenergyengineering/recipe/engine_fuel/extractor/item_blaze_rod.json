@@ -1,0 +1,9 @@
+{
+  "type": "kenergyengineering:engine_fuel",
+  "ingredient": "minecraft:blaze_rod",
+  "engines": [
+    "extractor"
+  ],
+  "duration": 1600,
+  "rate_multiplier": 1.0
+}

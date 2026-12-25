@@ -132,7 +132,7 @@ public class TENItems {
     // ══════════════════════════════════════════════════════════════════
 
     public static final DeferredHolder<Item, SpannerItem> SPANNER = tool("spanner", "Spanner", "扳手", () -> new SpannerItem(new Item.Properties().setId(itemKey("spanner"))));
-    public static final DeferredHolder<Item, EnergyUnitItem> ENERGY_CAPACITY = tool("energy_capacity", "Energy Unit", "能量单元", () -> new EnergyUnitItem(new Item.Properties().setId(itemKey("energy_capacity"))));
+    public static final DeferredHolder<Item, EnergyUnitItem> ENERGY_CAPACITY = tool("energy_capacity", "Energy Module", "能量模块", () -> new EnergyUnitItem(new Item.Properties().setId(itemKey("energy_capacity"))));
     public static final DeferredHolder<Item, ChannelConnectorItem> CHANNEL_CONNECTOR = tool("channel_connector", "Channel Connector", "频道连接器", () -> new ChannelConnectorItem(new Item.Properties().setId(itemKey("channel_connector"))));
 
     // ══════════════════════════════════════════════════════════════════
@@ -152,6 +152,28 @@ public class TENItems {
     public static final DeferredHolder<Item, UpgradeItem> ICE_LEVELUP = upgrade("ice_levelup", "Upgrade: Frozen Soil Drilling", "升级：地下冻土开采", () -> new LevelupIce(new Item.Properties().setId(itemKey("ice_levelup"))));
     public static final DeferredHolder<Item, UpgradeItem> MAGMA_LEVELUP = upgrade("magma_levelup", "Upgrade: Mantle Drilling", "升级：地幔深层钻井", () -> new LevelupMagma(new Item.Properties().setId(itemKey("magma_levelup"))));
     public static final DeferredHolder<Item, UpgradeItem> MINERAL_LEVELUP = upgrade("mineral_levelup", "Upgrade: Mineral Detection", "升级：矿物探测仪器", () -> new LevelupMineral(new Item.Properties().setId(itemKey("mineral_levelup"))));
+    public static final DeferredHolder<Item, UpgradeItem> PRESS_LEVELUP = upgrade("press_levelup", "Upgrade: Byproduct Press", "升级：副产物压榨", () -> new LevelupPress(new Item.Properties().setId(itemKey("press_levelup"))));
+    public static final DeferredHolder<Item, UpgradeItem> FILTER_LEVELUP = upgrade("filter_levelup", "Upgrade: Byproduct Filter", "升级：副产物筛选", () -> new LevelupFilter(new Item.Properties().setId(itemKey("filter_levelup"))));
+    public static final DeferredHolder<Item, UpgradeItem> ODDGROWTH_LEVELUP = upgrade("oddgrowth_levelup", "Upgrade: Odd Growth", "升级：奇异催生", () -> new LevelupOddGrowth(new Item.Properties().setId(itemKey("oddgrowth_levelup"))));
+    public static final DeferredHolder<Item, UpgradeItem> RESPROUT_LEVELUP = upgrade("resprout_levelup", "Upgrade: Sprout Reseed", "升级：幼芽复种", () -> new LevelupReseed(new Item.Properties().setId(itemKey("resprout_levelup"))));
+    public static final DeferredHolder<Item, UpgradeItem> EFFICIENCY_LEVELUP = upgrade("efficiency_levelup", "Upgrade: Flux Efficiency Circuit I", "升级：节能回路 I", () -> new LevelupEfficiency(new Item.Properties().setId(itemKey("efficiency_levelup")), 1));
+    public static final DeferredHolder<Item, UpgradeItem> EFFICIENCY_LEVELUP_2 = upgrade("efficiency_levelup_2", "Upgrade: Flux Efficiency Circuit II", "升级：节能回路 II", () -> new LevelupEfficiency(new Item.Properties().setId(itemKey("efficiency_levelup_2")), 2));
+    public static final DeferredHolder<Item, UpgradeItem> EFFICIENCY_LEVELUP_3 = upgrade("efficiency_levelup_3", "Upgrade: Flux Efficiency Circuit III", "升级：节能回路 III", () -> new LevelupEfficiency(new Item.Properties().setId(itemKey("efficiency_levelup_3")), 3));
+    public static final DeferredHolder<Item, UpgradeItem> PARALLEL_LEVELUP = upgrade("parallel_levelup", "Upgrade: Parallel Processing Core I", "升级：并行处理核心 I", () -> new LevelupParallel(new Item.Properties().setId(itemKey("parallel_levelup")), 1));
+    public static final DeferredHolder<Item, UpgradeItem> PARALLEL_LEVELUP_2 = upgrade("parallel_levelup_2", "Upgrade: Parallel Processing Core II", "升级：并行处理核心 II", () -> new LevelupParallel(new Item.Properties().setId(itemKey("parallel_levelup_2")), 2));
+    public static final DeferredHolder<Item, UpgradeItem> PARALLEL_LEVELUP_3 = upgrade("parallel_levelup_3", "Upgrade: Parallel Processing Core III", "升级：并行处理核心 III", () -> new LevelupParallel(new Item.Properties().setId(itemKey("parallel_levelup_3")), 3));
+    public static final DeferredHolder<Item, UpgradeItem> DURATION_LEVELUP = upgrade("duration_levelup", "Upgrade: Streamlined Process I", "升级：工序精简 I", () -> new LevelupDuration(new Item.Properties().setId(itemKey("duration_levelup")), 1));
+    public static final DeferredHolder<Item, UpgradeItem> DURATION_LEVELUP_2 = upgrade("duration_levelup_2", "Upgrade: Streamlined Process II", "升级：工序精简 II", () -> new LevelupDuration(new Item.Properties().setId(itemKey("duration_levelup_2")), 2));
+    public static final DeferredHolder<Item, UpgradeItem> DURATION_LEVELUP_3 = upgrade("duration_levelup_3", "Upgrade: Streamlined Process III", "升级：工序精简 III", () -> new LevelupDuration(new Item.Properties().setId(itemKey("duration_levelup_3")), 3));
+    public static final DeferredHolder<Item, UpgradeItem> SPEED_LEVELUP = upgrade("speed_levelup", "Upgrade: Overclock Circuit I", "升级：超频回路 I", () -> new LevelupSpeed(new Item.Properties().setId(itemKey("speed_levelup")), 1));
+    public static final DeferredHolder<Item, UpgradeItem> SPEED_LEVELUP_2 = upgrade("speed_levelup_2", "Upgrade: Overclock Circuit II", "升级：超频回路 II", () -> new LevelupSpeed(new Item.Properties().setId(itemKey("speed_levelup_2")), 2));
+    public static final DeferredHolder<Item, UpgradeItem> SPEED_LEVELUP_3 = upgrade("speed_levelup_3", "Upgrade: Overclock Circuit III", "升级：超频回路 III", () -> new LevelupSpeed(new Item.Properties().setId(itemKey("speed_levelup_3")), 3));
+    public static final DeferredHolder<Item, UpgradeItem> ENERGY_EXPAND_LEVELUP = upgrade("energy_expand_levelup", "Upgrade: Energy Storage Expansion I", "升级：储能扩充 I", () -> new LevelupEnergyStorage(new Item.Properties().setId(itemKey("energy_expand_levelup")), 1));
+    public static final DeferredHolder<Item, UpgradeItem> ENERGY_EXPAND_LEVELUP_2 = upgrade("energy_expand_levelup_2", "Upgrade: Energy Storage Expansion II", "升级：储能扩充 II", () -> new LevelupEnergyStorage(new Item.Properties().setId(itemKey("energy_expand_levelup_2")), 2));
+    public static final DeferredHolder<Item, UpgradeItem> ENERGY_EXPAND_LEVELUP_3 = upgrade("energy_expand_levelup_3", "Upgrade: Energy Storage Expansion III", "升级：储能扩充 III", () -> new LevelupEnergyStorage(new Item.Properties().setId(itemKey("energy_expand_levelup_3")), 3));
+    public static final DeferredHolder<Item, UpgradeItem> FLUID_EXPAND_LEVELUP = upgrade("fluid_expand_levelup", "Upgrade: Fluid Storage Expansion I", "升级：储液扩充 I", () -> new LevelupFluidStorage(new Item.Properties().setId(itemKey("fluid_expand_levelup")), 1));
+    public static final DeferredHolder<Item, UpgradeItem> FLUID_EXPAND_LEVELUP_2 = upgrade("fluid_expand_levelup_2", "Upgrade: Fluid Storage Expansion II", "升级：储液扩充 II", () -> new LevelupFluidStorage(new Item.Properties().setId(itemKey("fluid_expand_levelup_2")), 2));
+    public static final DeferredHolder<Item, UpgradeItem> FLUID_EXPAND_LEVELUP_3 = upgrade("fluid_expand_levelup_3", "Upgrade: Fluid Storage Expansion III", "升级：储液扩充 III", () -> new LevelupFluidStorage(new Item.Properties().setId(itemKey("fluid_expand_levelup_3")), 3));
 
     // ══════════════════════════════════════════════════════════════════
     // Helpers

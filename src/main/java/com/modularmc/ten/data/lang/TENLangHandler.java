@@ -37,9 +37,11 @@ public final class TENLangHandler {
         addLevels();
         addSpannerInfo();
         addMachineInfo();
+        addCoolant();
         addAdvancements();
         addJeiEngine();
         addEmi();
+        addJade();
     }
 
     // ── Directions ──────────────────────────────────────────────────
@@ -75,7 +77,8 @@ public final class TENLangHandler {
         add("energy_capacity.charging_on", "Charging enabled", "全身充能已开启");
         add("energy_capacity.charging_off", "Charging disabled", "全身充能已关闭");
         add("key.categories." + TEN.MOD_ID, "Kenergy Engineering", "Kenergy Engineering");
-        add("key." + TEN.MOD_ID + ".toggle_charge", "Toggle Energy Unit Charging", "切换能量单元充能");
+        add("key." + TEN.MOD_ID + ".toggle_charge", "Toggle Energy Module Charging", "切换能量模块充能");
+        add("key." + TEN.MOD_ID + ".open_unit", "Open Portable Device Config", "打开便携式设备配置界面");
     }
 
     // ── Pipe Filter ─────────────────────────────────────────────────
@@ -133,74 +136,76 @@ public final class TENLangHandler {
 
     // ── Upgrade Tips ────────────────────────────────────────────────
     private static void addUpgradeTips() {
-        // ── Generic format keys (shared across upgrades, consumed by UpgradeTooltipFormatter) ──
-        // Duration as signed percent change: arg = "-25", "+50", etc.
-        add("upgrade_tip.duration.percent", "%s%% duration", "%s%%消耗时间");
-        // Power multiplier: arg = "1.3", "2", "0.8"
-        add("upgrade_tip.power.multiplier", "x%s energy consumption", "x%s能量消耗");
-        // Batch additive count: arg = "+1", "+3" (pre-formatted signed string)
-        add("upgrade_tip.batch.add", "%s batch.", "%s批处理。");
-        // Photosynthetic FE/t: arg = "+10"
-        add("upgrade_tip.photosyn.fe", "%s FE/t photosynthetic power.", "%s FE/t光合供能。");
-        // Range additive fraction: arg = "+50" (pre-formatted signed string)
-        add("upgrade_tip.range.add", "%s%% initial range", "%s%%初始作用范围");
-        // Potion amplifier: arg = "+1" (pre-formatted signed string)
-        add("upgrade_tip.potion.amplifier", "%s potion effect level.", "%s药水效果等级。");
-        // Unknown upgrade fallback
+        // 通用格式键（跨升级共享，UpgradeTooltipFormatter 消费）。
+        // 术语口径：卡面只写真正被声明的量——运行速度（+N）、运行耗时（±n%）、
+        // 运行功率（FE/t）、并行运行数。没有变化的维度不生成整行。
+        add("upgrade_tip.batch.add", "Parallel runs %s", "并行运行 %s");
+        add("upgrade_tip.photosyn.fe", "Photosynthetic power %s FE/t.", "光合供能 %s FE/t");
+        add("upgrade_tip.range.mult", "Working radius x%s", "工作范围半径 x%s");
+        add("upgrade_tip.potion.amplifier", "Potion effect level %s.", "药水效果等级 %s");
         add("upgrade_tip.unknown.0", "Unknown upgrade", "未知升级组件");
+        add("upgrade_tip.global.multiply", "Global multiplier x%s", "全局倍率 x%s");
+        add("upgrade_tip.run.speed", "Run speed %s", "运行速度 %s");
+        add("upgrade_tip.run.duration", "Run duration %s", "运行耗时 %s");
+        add("upgrade_tip.run.power", "Power %s", "运行功率 %s");
+        add("upgrade_tip.storage.energy", "Energy capacity %s", "储能容量 %s");
+        add("upgrade_tip.storage.fluid", "Fluid capacity %s", "储液容量 %s");
+        add("upgrade_slot", "Upgrade Slot", "升级槽位");
 
-        // ── Item-specific keys (title .0 and pure-text lines) ──
-
-        // 1 Augmented: title only (values via generic keys)
+        // === 各升级标题（.0）与纯文本行 ===
         add("augmented_levelup.0", "In machines:", "在机器中：");
-
-        // 2 Powered: title only
         add("powered_levelup.0", "In machines:", "在机器中：");
-
-        // 3 Shulker: title only
         add("relic_levelup.0", "In machines:", "在机器中：");
-
-        // 4 Syn: title + pure text lines .4 (sky) and .5 (unique)
         add("photosyn_levelup.0", "In machines:", "在机器中：");
         add("photosyn_levelup.4", "Only generates in open sky, no rain, daytime", "仅在露天、无雨且昼间时供能");
-        add("photosyn_levelup.5", "Only 1 per machine", "每台机器仅可安装1个");
-
-        // 5 Range: title only
         add("range_levelup.0", "In effect machines:", "在功能性机器中：");
-
-        // 6 Blast: enables Blast Furnace recipes (mutually exclusive with Smoke)
         add("blast_levelup.0", "In smelter:", "在熔炼机中：");
-        add("blast_levelup.1", "Enables Blast Furnace smelting (exclusive with Smoke)", "启用高炉冶炼（与烟熏互斥）");
-
-        // 7 Smoke: enables Smoker recipes (mutually exclusive with Blast)
+        add("blast_levelup.1", "Enables Blast Furnace smelting", "启用高炉冶炼");
         add("smoke_levelup.0", "In smelter:", "在熔炼机中：");
-        add("smoke_levelup.1", "Enables Smoker smelting (exclusive with Blast)", "启用烟熏冶炼（与高炉互斥）");
-
-        // 8 Potion: title only
-        add("potion_levelup.0", "In beacon simulator:", "在模拟信标中：");
-
-        // 9 Ice: quarry output mode → ice
+        add("smoke_levelup.1", "Enables Smoker smelting", "启用烟熏冶炼");
+        add("potion_levelup.0", "In beacon simulator:", "在信标模拟机中：");
         add("ice_levelup.0", "In quarry:", "在采矿场中：");
         add("ice_levelup.1", "Output mode: Ice", "产出模式修改为冰块");
-
-        // 10 Magma: quarry output mode → magma
         add("magma_levelup.0", "In quarry:", "在采矿场中：");
         add("magma_levelup.1", "Output mode: Magma", "产出模式修改为岩浆");
-
-        // 11 Mineral: quarry mining mode → mineral
         add("mineral_levelup.0", "In quarry:", "在采矿场中：");
         add("mineral_levelup.1", "Mining mode: Mineral", "开采模式修改为矿物");
-
-        // 12 Knowledge: every 10 recipe ticks → 1 mB XP fluid
         add("knowledge_levelup.0", "In smelter:", "在熔炼机中：");
         add("knowledge_levelup.1", "Each recipe produces XP fluid based on cooking time", "每次处理配方按熔炼时间产出经验流体");
-        add("knowledge_levelup.2", "10 ticks → 1 mB Liquid XP (per unit)", "每10 tick产1 mB液态经验（每单位）");
-
-        // 13 Stream: unlimited energy transfer
+        add("knowledge_levelup.2", "XP rate 1 mB per 10 ticks (per unit)", "经验产率 1 mB/10 tick（每单位）");
+        add("efficiency_levelup.0", "In machines:", "在机器中：");
+        add("efficiency_levelup_2.0", "In machines:", "在机器中：");
+        add("efficiency_levelup_3.0", "In machines:", "在机器中：");
+        add("parallel_levelup.0", "In machines:", "在机器中：");
+        add("parallel_levelup_2.0", "In machines:", "在机器中：");
+        add("parallel_levelup_3.0", "In machines:", "在机器中：");
+        add("duration_levelup.0", "In machines:", "在机器中：");
+        add("duration_levelup_2.0", "In machines:", "在机器中：");
+        add("duration_levelup_3.0", "In machines:", "在机器中：");
+        add("speed_levelup.0", "In machines:", "在机器中：");
+        add("speed_levelup_2.0", "In machines:", "在机器中：");
+        add("speed_levelup_3.0", "In machines:", "在机器中：");
+        add("energy_expand_levelup.0", "In machines:", "在机器中：");
+        add("energy_expand_levelup_2.0", "In machines:", "在机器中：");
+        add("energy_expand_levelup_3.0", "In machines:", "在机器中：");
+        add("fluid_expand_levelup.0", "In machines:", "在机器中：");
+        add("fluid_expand_levelup_2.0", "In machines:", "在机器中：");
+        add("fluid_expand_levelup_3.0", "In machines:", "在机器中：");
         add("stream_levelup.0", "In machines:", "在机器中：");
-        add("stream_levelup.1", "Energy transfer rate: Infinite", "能量传输速率修改为无限");
+        add("stream_levelup.1", "Energy transfer upgrade, pending redesign", "能量传输升级，待重新定义");
+        add("press_levelup.0", "In pulverizer:", "在粉碎机中：");
+        add("press_levelup.1", "Byproduct chance x50%", "副产概率 ×50%");
+        add("press_levelup.2", "Byproduct output x3", "副产物产出量 ×3");
+        add("filter_levelup.0", "In pulverizer:", "在粉碎机中：");
+        add("filter_levelup.1", "Byproduct chance x200% (capped at 100%)", "副产概率 ×200%（上限 100%）");
+        add("oddgrowth_levelup.0", "In farm manager:", "在农场管理器中：");
+        add("oddgrowth_levelup.1", "Growth targets 1 random crop in 8 neighbours", "催生目标 周围8格随机1株作物");
+        add("oddgrowth_levelup.2", "Growth ticks +1", "生长刻度 +1");
+        add("resprout_levelup.0", "In farm manager:", "在农场管理器中：");
+        add("resprout_levelup.1", "Reseed chance +25%", "蔓延概率 +25%");
+        add("resprout_levelup.2", "Reseed targets 4 adjacent empty farmland", "蔓延目标 周围4格空耕地");
+        add("resprout_levelup.3", "Seed consumption none", "种子消耗 无");
     }
-
     // ── Levels ──────────────────────────────────────────────────────
     private static void addLevels() {
         add("level.0", " (Common)", " (普通)");
@@ -303,6 +308,20 @@ public final class TENLangHandler {
         add("info.quarry.scan_normal_tip", "Digs layer by layer; stops automatically when the column is fully mined.", "逐层向下挖掘；整列挖尽后自动停机。");
         add("info.quarry.scan_fast_tip", "Skips air layers to the nearest solid layer; faster progress.", "跳过空气层直达最近实心层，推进更快。");
         add("info.quarry.scan_click", "Click to toggle scan mode", "点击切换扫描模式");
+        // 范围显示（Range Display）：有工作生效范围的机器 GUI 切换按钮
+        add("info.range_display", "Range Display", "范围显示");
+        add("info.range_display_on", "Range: On", "范围: 显示");
+        add("info.range_display_off", "Range: Off", "范围: 隐藏");
+        add("info.range_display_on_tip", "Showing the working range outline.", "正在显示工作范围线框。");
+        add("info.range_display_off_tip", "Working range outline is hidden.", "工作范围线框已隐藏。");
+        add("info.range_display_click", "Click to toggle range display", "点击切换范围显示");
+        // 应用工具/武器附魔切换按钮
+        add("info.use_enchantments", "Use Enchantments", "应用附魔");
+        add("info.use_enchantments_on", "Enchants: On", "附魔: 开启");
+        add("info.use_enchantments_off", "Enchants: Off", "附魔: 关闭");
+        add("info.use_enchantments_on_tip", "Tool/weapon enchantments (fortune, silk touch, sharpness) are applied.", "应用工具/武器附魔（时运、精准、锋利等）。");
+        add("info.use_enchantments_off_tip", "Tool/weapon enchantments are ignored.", "忽略工具/武器附魔。");
+        add("info.use_enchantments_click", "Click to toggle enchantment application", "点击切换附魔应用");
         add("info.psionicant.0", "Transforms specific pairs of materials into new items.",
                 "将特定的两种材料转化为新的物品。");
         add("info.psionicant.1", "Each recipe requires its own material pairing.",
@@ -319,6 +338,27 @@ public final class TENLangHandler {
         add("info.matter_condenser.2", "Where do those even come from?", "这些玩意从哪来的？");
         add("info.cell.0", "Stores plenty of energy.", "可以存储大量能量。");
         add("info.cell.1", "It can also charge items.", "另外，它还有能力充能物品。");
+    }
+
+    // ── Coolant & new machines ────────────────────────────────────────
+    private static void addCoolant() {
+        add("info.coolant_progress", "Coolant left", "剩余冷却剂");
+        add("info.block_breaker.0", "Breaks the block in front of it.", "破坏机器正面一格的方块。");
+        add("info.block_breaker.1", "Place a tool in the left slot; it consumes durability.", "将工具放入左侧槽位，破坏会消耗耐久。");
+        add("info.block_former.0", "Places the block in front of it.", "放置机器正面一格的方块。");
+        add("info.block_former.1", "Candidates auto-refill the input slot until depleted.", "候选栏会自动补充输入槽，直到候选耗尽。");
+        add("info.cooler.0", "Reduces the work time of the machine in front.", "减少正面机器的工作耗时。");
+        add("info.cooler.1", "Uses coolant (Ice/Packed Ice/Blue Ice).", "消耗冷却剂（冰/浮冰/蓝冰）。");
+
+        // JEI 冷却剂分类：紧凑三行 + 输入槽 rich tooltip
+        add("jei.coolant_interval", "Cooling cycle: %s ticks", "冷却周期: %s tick");
+        add("jei.coolant_reduction", "Progress per cycle: %s ticks", "每周期推进: %s tick");
+        add("jei.coolant_uses", "Uses per item: %s", "每份可用次数: %s");
+        add("jei.coolant_total", "Total progress per item: %s ticks", "每份累计推进: %s tick");
+        add("jei.coolant_lifetime", "One item lasts: %s ticks", "一份可持续: %s tick");
+        add("jei.coolant_interval_short", "cycle %s t", "周期 %s t");
+        add("jei.coolant_reduction_short", "cut %s t", "推进 %s t");
+        add("jei.coolant_uses_short", "%s uses", "可用 %s 次");
     }
 
     // ── Advancements ────────────────────────────────────────────────
@@ -370,6 +410,14 @@ public final class TENLangHandler {
         add("emi.category.kenergyengineering.refiner", "Refiner", "精炼机");
         add("emi.category.kenergyengineering.induction_furnace", "Induction Furnace", "感应炉");
         add("emi.category.kenergyengineering.psionicant", "Psionicant", "灵能处理器");
+    }
+
+    // ── Jade 配置界面（key 无 modid 前缀，Jade 约定 config.jade.plugin_<modid>.<uid>）──
+    private static void addJade() {
+        EN_ENTRIES.put("config.jade.plugin_kenergyengineering.channel_status", "Channel Status");
+        ZH_ENTRIES.put("config.jade.plugin_kenergyengineering.channel_status", "频道状态");
+        EN_ENTRIES.put("config.jade.plugin_kenergyengineering.pipe_status", "Pipe Status");
+        ZH_ENTRIES.put("config.jade.plugin_kenergyengineering.pipe_status", "管道状态");
     }
 
     // ════════════════════════════════════════════════════════════════

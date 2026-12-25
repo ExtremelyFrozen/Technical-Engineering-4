@@ -1,0 +1,9 @@
+{
+  "type": "kenergyengineering:engine_fuel",
+  "ingredient": "#minecraft:leaves",
+  "engines": [
+    "biomass"
+  ],
+  "duration": 15,
+  "rate_multiplier": 1.0
+}

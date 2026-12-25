@@ -4,6 +4,9 @@ import com.modularmc.ten.api.capability.MachineFluidTank;
 import com.modularmc.ten.api.capability.MachineItemHandler;
 import com.modularmc.ten.api.recipe.FormsCombinedIngredient;
 import com.modularmc.ten.api.recipe.FormsCombinedRecipe;
+import com.modularmc.ten.common.item.upgrades.LevelupFilter;
+import com.modularmc.ten.common.item.upgrades.LevelupPress;
+import com.modularmc.ten.common.item.upgrades.UpgradeConstants;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
@@ -65,6 +68,8 @@ public abstract class RecipeMachineBlockEntity extends ProcessingMachineBlockEnt
 
         if (currentRecipe == null) {
             clearLockedBatch();
+            // 空闲时也设置 64×理论B 堆叠（装批量升级即常驻生效，无需配方运行）
+            installDynamicSlotLimit();
             return false;
         }
 
@@ -337,6 +342,8 @@ public abstract class RecipeMachineBlockEntity extends ProcessingMachineBlockEnt
 
                 // Worst-case per batch unit
                 int perUnitWorst = Math.multiplyExact(ing.amountOrCount(), ing.rolls());
+                // 副产物压榨把概率输出数量 ×3，最坏产出要按同倍率预检
+                if (isByproduct(ing)) perUnitWorst = Math.multiplyExact(perUnitWorst, byproductCountMultiplier());
                 if (perUnitWorst <= 0) continue;
                 long totalWorst = (long) perUnitWorst * B;
                 if (totalWorst > Integer.MAX_VALUE) return false;
@@ -407,76 +414,48 @@ public abstract class RecipeMachineBlockEntity extends ProcessingMachineBlockEnt
      * Installs a dynamic slot limit provider on the item handler for output slots.
      * Called when a new recipe starts (in {@link #conditionStart()}).
      * <p>
-     * The slot limit for each output slot is computed as:
-     * {@code min(N + 63, 99)} where N is the aggregate max possible output
-     * for a given item across all output ingredients with chance > 0.
-     * This allows the machine's own {@link #giveOutput} to place items
-     * beyond the normal 64 max stack size, while still respecting the
-     * Minecraft ItemStack codec absolute limit of 99.
+     * 改革后：槽位堆叠上限固定为 {@code 64 × lockedB}（简单固定倍率，与配方 amount/rolls 无关）。
+     * roll 类型配方不再影响堆叠。机器内部通过自定义 oversized codec 持久化超 99 堆叠。
      */
     protected void installDynamicSlotLimit() {
         if (itemHandler == null) return;
-        if (currentRecipe == null) {
-            itemHandler.setDynamicSlotLimit(null);
-            return;
-        }
 
-        // Pre-compute N per unique item across all item-form outputs with chance > 0
-        var itemOutputs = currentRecipe.allOutputItems();
-        if (itemOutputs.isEmpty()) {
-            itemHandler.setDynamicSlotLimit(null);
-            return;
-        }
-
+        // 空闲时也用理论 B（1+Σbatch）设置固定 64×B 堆叠：装批量升级即常驻生效，
+        // 无需等机器运行锁定批量（对齐末影箱动态堆叠的常态生效语义）。
+        // 仅当有配方且有具体输出物品时，才需要按输出槽位语义区分（同公式 64×B）。
+        var itemOutputs = currentRecipe == null ? null : currentRecipe.allOutputItems();
         itemHandler.setDynamicSlotLimit(createOutputSlotLimitProvider(itemOutputs));
     }
 
     /**
-     * Creates a {@link ToIntBiFunction} that computes per-slot limits
-     * for the given list of output ingredients.
-     * Slot limit = min(N × lockedB + 63, 99) where N = Σ(amountOrCount × rolls).
+     * Creates a {@link ToIntBiFunction} that computes per-slot limits.
+     * Slot limit = 64 × theoreticalB（简单固定倍率，与配方 amount/rolls 无关）。
+     * 用理论 B（1+Σbatch，装升级即反映），空闲与运行时都常驻生效。
+     * roll 类型配方不再影响堆叠。
+     * <p>
+     * 输出槽（slotInfo.o1..o2）用 64×B；其余槽（输入/升级）保持默认 64。
+     *
+     * @param itemOutputs 配方输出物品（可 null；空闲/无输出时仍按输出槽位 64×B 处理）
      */
     private ToIntBiFunction<Integer, ItemStack> createOutputSlotLimitProvider(
                                                                               List<FormsCombinedIngredient> itemOutputs) {
-        int batchSize = getLockedBatchSize();
+        int batchSize = getTheoreticalBatchSize();
+        long limitWithB = 64L * batchSize;
+        int cap = (int) Math.min(limitWithB, Integer.MAX_VALUE);
         return (slot, candidate) -> {
-            if (slot < slotInfo.o1() || slot > slotInfo.o2()) {
-                // Not an output slot — use default 64
+            // 输入槽（i1..i2）与输出槽（o1..o2）都应用 64×B 堆叠（双向，对齐精妙存储：
+            // 槽位上限 = 物品 maxStackSize × 批量倍率）。升级槽等其他槽保持默认 64。
+            boolean isInput = slot >= slotInfo.i1() && slot <= slotInfo.i2();
+            boolean isOutput = slot >= slotInfo.o1() && slot <= slotInfo.o2();
+            if (!isInput && !isOutput) {
                 return 64;
             }
-
-            // Determine which item we're dealing with
-            Item item;
-            if (candidate == null || candidate.isEmpty()) {
-                // Empty slot, no candidate — return default 64 (canFitOutput/giveOutput
-                // will compute explicitly for the specific item)
-                return 64;
-            }
-            item = candidate.getItem();
-
-            // Aggregate N for this item across all outputs with chance > 0
-            int totalN = 0;
-            for (var ing : itemOutputs) {
-                if (ing.isAllowAll()) continue;
-                if (ing.chance() <= 0) continue;
-                ItemStack sym = ing.symbolItem();
-                if (sym.isEmpty()) continue;
-                if (sym.getItem() != item) continue;
-                int n = Math.multiplyExact(ing.amountOrCount(), ing.rolls());
-                totalN += n;
-            }
-
-            if (totalN <= 0) return 64;
-
-            // P2-T6: slot limit uses N × lockedB to accommodate batch outputs
-            long limitWithB = (long) totalN * batchSize + 63;
-            int limit = (int) Math.min(limitWithB, ABSOLUTE_MAX_STACK);
             // Never go below existing count (preserve overstack from previous configs)
             ItemStack existing = itemHandler.getStackInSlot(slot);
             if (!existing.isEmpty()) {
-                limit = Math.max(limit, existing.getCount());
+                return Math.max(cap, existing.getCount());
             }
-            return limit;
+            return cap;
         };
     }
 
@@ -544,6 +523,7 @@ public abstract class RecipeMachineBlockEntity extends ProcessingMachineBlockEnt
 
             // Compute max possible output for this ingredient
             int maxCount = Math.multiplyExact(ing.amountOrCount(), ing.rolls());
+            if (isByproduct(ing)) maxCount = Math.multiplyExact(maxCount, byproductCountMultiplier());
             if (maxCount <= 0) continue;
 
             // Pre-compute the slot limit for this item
@@ -587,31 +567,18 @@ public abstract class RecipeMachineBlockEntity extends ProcessingMachineBlockEnt
     }
 
     /**
-     * Computes the slot limit for a specific item based on current recipe outputs,
-     * using an explicit batch size parameter. This is the core overload used by
-     * both the running path (lockedB) and candidate simulation (computeBByOutput).
-     * <p>
-     * Formula: min(N × batchSize + 63, 99) where N = Σ(amountOrCount × rolls) across all
-     * outputs for this item with chance > 0.
+     * Computes the slot limit for a specific item using an explicit batch size.
+     * Slot limit = 64 × batchSize（简单固定倍率，与配方 amount/rolls 无关）。
+     * roll 类型配方不再影响堆叠。
      *
-     * @param item      the output item
+     * @param item      the output item（保留签名，不再参与计算）
      * @param batchSize the batch size to use (locked B for running, candidate for simulation)
      * @return the slot limit for this item at the given batch size
      */
     private int computeItemSlotLimit(Item item, int batchSize) {
-        if (currentRecipe == null || item == null) return 64;
-        int totalN = 0;
-        for (var ing : currentRecipe.allOutputItems()) {
-            if (ing.isAllowAll()) continue;
-            if (ing.chance() <= 0) continue;
-            ItemStack sym = ing.symbolItem();
-            if (sym.isEmpty() || sym.getItem() != item) continue;
-            int n = Math.multiplyExact(ing.amountOrCount(), ing.rolls());
-            totalN += n;
-        }
-        if (totalN <= 0) return 64;
-        long limitWithB = (long) totalN * batchSize + 63;
-        return (int) Math.min(limitWithB, ABSOLUTE_MAX_STACK);
+        if (item == null) return 64;
+        long limitWithB = 64L * Math.max(1, batchSize);
+        return (int) Math.min(limitWithB, Integer.MAX_VALUE);
     }
 
     /**
@@ -753,6 +720,26 @@ public abstract class RecipeMachineBlockEntity extends ProcessingMachineBlockEnt
      * @param B              batch size
      * @return true if collection succeeded, false on invalid amount/overflow
      */
+    /** 副产物 = 配方里 {@code 0 < chance < 1} 的概率输出；确定产出与 catalyst 不算。 */
+    private static boolean isByproduct(FormsCombinedIngredient ing) {
+        return ing.chance() > 0 && ing.chance() < 1.0d - 1e-12;
+    }
+
+    /**
+     * 副产物概率倍率。副产物压榨 / 筛选两张独特组件整机互斥，只可能命中一张；
+     * 标记每 tick 由 {@code hasUpgrade(Class)} 查询，不需要持久化或复位字段。
+     */
+    private double byproductChanceMultiplier() {
+        if (hasUpgrade(LevelupPress.class)) return UpgradeConstants.BYPRODUCT_PRESS_CHANCE;
+        if (hasUpgrade(LevelupFilter.class)) return UpgradeConstants.BYPRODUCT_FILTER_CHANCE;
+        return 1.0;
+    }
+
+    /** 副产物产出量倍率，只有副产物压榨放大；预检与收集必须取同一个值。 */
+    private int byproductCountMultiplier() {
+        return hasUpgrade(LevelupPress.class) ? UpgradeConstants.BYPRODUCT_PRESS_COUNT : 1;
+    }
+
     protected boolean collectBatchOutputs(List<ItemStack> itemCollector, List<FluidStack> fluidCollector, int B) {
         if (currentRecipe == null) return false;
         try {
@@ -765,22 +752,23 @@ public abstract class RecipeMachineBlockEntity extends ProcessingMachineBlockEnt
                         ItemStack base = ing.symbolItem();
                         if (base.isEmpty()) continue;
                         long totalCount = (long) base.getCount() * B;
-                        if (totalCount > Item.ABSOLUTE_MAX_STACK_SIZE * 19L) return false;
+                        // 上限对齐 64×B 堆叠（不再按 99 拆），溢出上限由输出容量检查拦截
+                        long cap = 64L * Math.max(1, B);
+                        if (totalCount > cap) return false;
                         if (totalCount > 0) {
-                            int perStack = Item.ABSOLUTE_MAX_STACK_SIZE;
-                            long remaining = totalCount;
-                            while (remaining > 0) {
-                                int toAdd = (int) Math.min(remaining, perStack);
-                                itemCollector.add(new ItemStack(base.getItem(), toAdd));
-                                remaining -= toAdd;
-                            }
+                            itemCollector.add(new ItemStack(base.getItem(), (int) totalCount));
                         }
                     } else {
-                        // Probability: B calls to genItem, each with internal rolls
+                        // 概率物品：B 次 genItem，每次内部仍按 rolls 掷骰。
+                        // 副产物倍率只作用于概率输出：有效概率改写 + 产出量放大，预检已按放大后的最坏量算过容量。
+                        double chanceMultiplier = byproductChanceMultiplier();
+                        int countMultiplier = byproductCountMultiplier();
                         for (int b = 0; b < B; b++) {
-                            ItemStack result = ing.genItem();
+                            ItemStack result = ing.genItem(chanceMultiplier);
                             if (!result.isEmpty()) {
-                                if (result.getCount() > Item.ABSOLUTE_MAX_STACK_SIZE) return false;
+                                int scaled = Math.multiplyExact(result.getCount(), countMultiplier);
+                                if (scaled > Item.ABSOLUTE_MAX_STACK_SIZE) return false;
+                                if (countMultiplier != 1) result.setCount(scaled);
                                 itemCollector.add(result);
                             }
                         }
@@ -794,12 +782,15 @@ public abstract class RecipeMachineBlockEntity extends ProcessingMachineBlockEnt
                         if (totalAmount > Integer.MAX_VALUE) return false;
                         fluidCollector.add(new FluidStack(base.getFluid(), (int) totalAmount));
                     } else {
-                        // Probability fluid: B calls to genFluid
+                        // 概率流体：B 次 genFluid，倍率与物品概率输出同源。
+                        double chanceMultiplier = byproductChanceMultiplier();
+                        int countMultiplier = byproductCountMultiplier();
                         for (int b = 0; b < B; b++) {
-                            FluidStack result = ing.genFluid();
+                            FluidStack result = ing.genFluid(chanceMultiplier);
                             if (!result.isEmpty()) {
-                                if (result.getAmount() < 0) return false;
-                                fluidCollector.add(result);
+                                int scaled = Math.multiplyExact(result.getAmount(), countMultiplier);
+                                if (scaled < 0) return false;
+                                fluidCollector.add(new FluidStack(result.getFluid(), scaled));
                             }
                         }
                     }

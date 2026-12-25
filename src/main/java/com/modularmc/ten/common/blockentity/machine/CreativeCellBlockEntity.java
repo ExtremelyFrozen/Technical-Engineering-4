@@ -32,9 +32,20 @@ public class CreativeCellBlockEntity extends CmMachineBlockEntity {
         return 2;
     }
 
+    /**
+     * 创造能量单元默认能量 IO = 主动推出（OUT）：作为无限能量源，
+     * 默认向相邻机器/网络输出能量（问题 10 修复）。
+     */
+    @Override
+    public int initialFaceModeEnergy() {
+        return com.modularmc.ten.api.option.FaceOption.OUT;
+    }
+
     @Override
     public IngredientType slotType(int slot) {
-        return IngredientType.IGNORE;
+        // 创造能量单元槽位需可放入带 FE 的充电物品（BOTH：可进可出）。
+        // 修复：原 IGNORE 的 canIn()/canOut() 均为 false，导致 GUI 无法放入物品。
+        return IngredientType.BOTH;
     }
 
     @Override
@@ -94,5 +105,8 @@ public class CreativeCellBlockEntity extends CmMachineBlockEntity {
                 energyStorage.extractEnergy(accepted, false);
             }
         }
+
+        // 主动能量输出：创造能量单元默认主动向相邻机器推送无限能量（问题 10）
+        doActiveEnergyIo();
     }
 }

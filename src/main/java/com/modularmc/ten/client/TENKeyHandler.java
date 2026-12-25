@@ -1,6 +1,7 @@
 package com.modularmc.ten.client;
 
 import com.modularmc.ten.TEN;
+import com.modularmc.ten.network.OpenEnergyUnitPayload;
 import com.modularmc.ten.network.ToggleEnergyUnitPayload;
 
 import net.minecraft.client.Minecraft;
@@ -18,6 +19,12 @@ public class TENKeyHandler {
             var connection = Minecraft.getInstance().getConnection();
             if (connection != null) {
                 connection.send(new ToggleEnergyUnitPayload().toVanillaServerbound());
+            }
+        }
+        if (TENKeybinds.OPEN_UNIT.get().consumeClick()) {
+            var connection = Minecraft.getInstance().getConnection();
+            if (connection != null) {
+                connection.send(new OpenEnergyUnitPayload().toVanillaServerbound());
             }
         }
     }

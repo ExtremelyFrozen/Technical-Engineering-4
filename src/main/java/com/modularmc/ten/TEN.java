@@ -3,6 +3,7 @@ package com.modularmc.ten;
 import com.modularmc.ten.common.CommonProxy;
 import com.modularmc.ten.config.ConfigValidator;
 import com.modularmc.ten.config.TENConfig;
+import com.modularmc.ten.network.OpenEnergyUnitPayload;
 import com.modularmc.ten.network.ToggleEnergyUnitPayload;
 
 import net.minecraft.resources.Identifier;
@@ -59,6 +60,7 @@ public class TEN {
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar(TEN.MOD_ID);
         ToggleEnergyUnitPayload.register(registrar);
+        OpenEnergyUnitPayload.register(registrar);
     }
 
     public static Identifier id(String path) {

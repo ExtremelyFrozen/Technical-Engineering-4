@@ -53,6 +53,9 @@ public class TENCreativeModeTabs {
                 output.accept(TENBlocks.MACHINE_ENCHFLU.get());
                 output.accept(TENBlocks.MACHINE_CONDENSER.get());
                 output.accept(TENBlocks.MACHINE_FARM.get());
+                output.accept(TENBlocks.MACHINE_BLOCK_BREAKER.get());
+                output.accept(TENBlocks.MACHINE_BLOCK_FORMER.get());
+                output.accept(TENBlocks.MACHINE_COOLER.get());
                 // Engines
                 output.accept(TENBlocks.ENGINE_EXTRACTION.get());
                 output.accept(TENBlocks.ENGINE_METAL.get());
