@@ -43,6 +43,8 @@ public class KERClientSetup {
         // from the NeoForge game bus. This cache provides KER machine recipes
         // to the JEI plugin without requiring an integrated server.
         KERClientRecipeCache.init();
+        // 配方歧义扫描也在客户端配方同步完成后运行。
+        KERRecipeAudit.init();
 
         // 配置界面入口：NeoForge 自带的 ConfigurationScreen 靠 IConfigScreenFactory 扩展点被发现，
         // 不注册则 Mods 界面不显示 Config 按钮；注册留在客户端源集，专用服务器不会加载这些类型。
