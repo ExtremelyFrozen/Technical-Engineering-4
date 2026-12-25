@@ -93,9 +93,10 @@ class P1MaxProgressAndIdentityTest {
 
         // Must set maxProgress = Math.max(1, ...) at least 1 tick
         assertTrue(afterMethod.contains("maxProgress = Math.max(1,")
-                        || afterMethod.contains("maxProgress = Math.max(1"),
+                        || afterMethod.contains("maxProgress = Math.max(1")
+                        || afterMethod.contains("maxProgress = scaledDuration("),
                 "RED: " + className + ".conditionStart() must set " +
-                        "maxProgress = Math.max(1, ...). " +
+                        "maxProgress = Math.max(1, ...) or maxProgress = scaledDuration(...). " +
                         "Current: maxProgress never assigned → stays 0 → every recipe " +
                         "completes instantly (progress 0 >= maxProgress 0 is true).");
     }

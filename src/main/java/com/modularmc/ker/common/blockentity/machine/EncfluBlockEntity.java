@@ -27,7 +27,7 @@ public class EncfluBlockEntity extends ProcessingMachineBlockEntity {
         super(type, pos, state);
         setCapacity(kFE(20));
         setEfficiency(100);
-        tanks.add(new com.modularmc.ker.api.capability.MachineFluidTank(1000));
+        tanks.add(new com.modularmc.ker.api.capability.MachineFluidTank(4000)); // XP 输出罐，容量与熔炼机对齐
     }
 
     @Override
@@ -92,6 +92,8 @@ public class EncfluBlockEntity extends ProcessingMachineBlockEntity {
             root.addChild(KERMachineBlockUIFactory.verticalProgressMini(39, 14, 18, KERConstants.PROGRESS_ARROW_MINI_ENCFLU_BG, false));
             // 进度箭头（modular smelter 素材 22x16）：encflu 映射 PROGRESS_ARROW_SMELTER 素材族
             root.addChild(KERMachineBlockUIFactory.progressGaugeModular(this, 76, 33, true));
+            // 契约同熔炼机：XP 输出罐（tank 0，可取出禁注入）——输出大槽(113,28)右缘 139 右侧 x=143（间隔 4）、主区垂直对齐 y=17
+            root.addChild(KERMachineBlockUIFactory.createXpFluidSlot(this, 143, 17, 18, 50));
         });
     }
 
@@ -106,28 +108,26 @@ public class EncfluBlockEntity extends ProcessingMachineBlockEntity {
         ItemStack target = itemHandler.getStackInSlot(1);
         ItemStack output = itemHandler.getStackInSlot(2);
 
-        // Basic input validation — if inputs are invalid, clear lock and stop
+        // 基础输入校验——无效则清锁停机
         if (!tool.isEnchanted() || !(target.isEnchantable() || target.is(Items.BOOK)) || !output.isEmpty()) {
             clearLockedBatch();
             return false;
         }
 
-        // Only compute and lock B + maxProgress when no lock exists yet
+        // 无锁时才计算并锁定 B + maxProgress
         if (!hasLockedBatch()) {
-            // Lock maxProgress with durationMultiplier captured at operation start
-            maxProgress = Math.max(1, (int) Math.ceil(baseTickTime() * durationMultiplier));
+            maxProgress = scaledDuration(baseTickTime());
             lockMaxProgressForNewOperation(maxProgress);
 
-            // ── P1-T3c: Compute and lock B_actual ──
-            int B_theory = 1 + batch;
+            int B_theory = getTheoreticalBatchSize();
 
-            // B_byTool: tool slot can only support 1 unit (non-stackable, single slot)
+            // B_byTool: 工具槽不可堆叠，仅支持 1 单位
             int B_byTool = 1;
 
-            // B_byOutput: output slot must be empty
+            // B_byOutput: 输出槽必须为空
             int B_byOutput = output.isEmpty() ? B_theory : 0;
 
-            // B_byTank: floor(availTankCapacity / xpPerGroup)
+            // B_byTank: floor(罐剩余容量 / 每组 XP)
             ItemEnchantments enchantments = EnchantmentHelper.getEnchantmentsForCrafting(tool);
             int xpPerGroup = enchantments.isEmpty() ? 25 : Math.max(1, enchantments.size() * 25);
             int B_byTank = 0;
@@ -136,12 +136,11 @@ public class EncfluBlockEntity extends ProcessingMachineBlockEntity {
                 B_byTank = xpPerGroup > 0 ? availTank / xpPerGroup : 0;
             }
 
-            // B_byEnergy: how many ticks can current energy sustain?
+            // B_byEnergy: 当前储能可持续的 tick 数
             int baseFe = Math.max(1, getActualEfficiency());
             int B_byEnergy = energyStorage != null ? energyStorage.getEnergyStored() / baseFe : 0;
 
-            // Lock B_actual — validateAndLockB clears lock on failure
-            // B_byTool=1 ensures actual B=1 (tool is non-stackable, no batch dup)
+            // B_byTool=1 保证实际 B=1（工具不可堆叠，无份数复制）
             if (!validateAndLockB(B_theory, B_byTool, Integer.MAX_VALUE, Math.min(B_byOutput, B_byTank), B_byEnergy)) {
                 return false;
             }
@@ -152,20 +151,20 @@ public class EncfluBlockEntity extends ProcessingMachineBlockEntity {
 
     @Override
     public boolean cooking() {
-        // Check output slot and tank capacity before allowing progress
+        // 进度推进前检查输出槽与罐容量（罐满时停机，不消耗目标空转）
         ItemStack output = itemHandler.getStackInSlot(2);
-        if (!output.isEmpty()) return true; // output slot occupied → block
+        if (!output.isEmpty()) return true;
 
         ItemStack tool = itemHandler.getStackInSlot(0);
-        if (!tool.isEnchanted()) return true; // tool depleted → block
+        if (!tool.isEnchanted()) return true;
 
-        // Check XP tank has space for at least one group
+        // 检查 XP 罐至少能容纳一组
         if (!tanks.isEmpty()) {
             ItemEnchantments enchantments = EnchantmentHelper.getEnchantmentsForCrafting(tool);
             int xpPerGroup = enchantments.isEmpty() ? 25 : Math.max(1, enchantments.size() * 25);
             FluidStack xpFluid = new FluidStack(KERFluids.LIQUID_XP_SOURCE.get(), xpPerGroup);
             int filled = tanks.get(0).fill(xpFluid, IFluidHandler.FluidAction.SIMULATE);
-            if (filled < xpPerGroup) return true; // tank full → block
+            if (filled < xpPerGroup) return true;
         }
 
         return false;
@@ -173,14 +172,10 @@ public class EncfluBlockEntity extends ProcessingMachineBlockEntity {
 
     @Override
     public void onCookFinish() {
-        // ════════════════════════════════════════════════════════════
-        // Phase 0: Determine batch size
-        // ════════════════════════════════════════════════════════════
+        // ── Phase 0: 并行运行数 ──
         int B = getLockedBatchSize();
 
-        // ════════════════════════════════════════════════════════════
-        // Phase 1: Read current state from handlers (copies)
-        // ════════════════════════════════════════════════════════════
+        // ── Phase 1: 读快照（副本）──
         ItemStack tool = itemHandler.getStackInSlot(0).copy();
         ItemStack target = itemHandler.getStackInSlot(1).copy();
         ItemStack currentOutput = itemHandler.getStackInSlot(2).copy();
@@ -194,16 +189,12 @@ public class EncfluBlockEntity extends ProcessingMachineBlockEntity {
             return;
         }
 
-        // ════════════════════════════════════════════════════════════
-        // Phase 2: Re-validate output slot is empty
-        // ════════════════════════════════════════════════════════════
+        // ── Phase 2: 复验输出槽为空 ──
         if (!currentOutput.isEmpty()) {
             return;
         }
 
-        // ════════════════════════════════════════════════════════════
-        // Phase 3: Build outputs (side-effect-free planning)
-        // ════════════════════════════════════════════════════════════
+        // ── Phase 3: 无副作用构建产出 ──
         ItemStack output;
         if (target.is(Items.BOOK)) {
             output = Items.ENCHANTED_BOOK.getDefaultInstance();
@@ -213,20 +204,24 @@ public class EncfluBlockEntity extends ProcessingMachineBlockEntity {
         EnchantmentHelper.setEnchantments(output, enchantments);
 
         int xpAmount = Math.max(1, enchantments.size() * 25);
-        FluidStack xpFluid = new FluidStack(KERFluids.LIQUID_XP_SOURCE.get(), xpAmount);
 
-        // Build stripped tool (enchantments removed, item stays)
+        // 剥离附魔后的工具（物品保留）：用 set(EMPTY) 而非 remove(ENCHANTMENTS)。
+        // 1.21.1 isEnchantable() 语义 = has(ENCHANTABLE) && get(ENCHANTMENTS)!=null && empty；
+        // remove 会让 get() 返回 null（非 EMPTY），isEnchantable 恒 false → 工具永久失去可附魔性；
+        // set EMPTY 保留组件存在性，与 effectiveToolForDrops 的对照实现一致。
+        // NOTE: 不可额外移除 STORED_ENCHANTMENTS——那是储存附魔（附魔书类）专属组件，
+        // 非 book 物品误删该组件会破坏物品组件表，导致后续无法再附魔（可附魔性判定失败）。
         ItemStack strippedTool = tool.copy();
-        strippedTool.remove(DataComponents.ENCHANTMENTS);
-        strippedTool.remove(DataComponents.STORED_ENCHANTMENTS);
+        strippedTool.set(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
 
-        // Build reduced target (shrunk by B)
+        // 消耗 B 个目标后的数量
         ItemStack targetAfter = target.copy();
-        targetAfter.shrink(B); // consume B targets
+        targetAfter.shrink(B);
+        if (targetAfter.getCount() < 0) {
+            targetAfter = ItemStack.EMPTY;
+        }
 
-        // ════════════════════════════════════════════════════════════
-        // Phase 4: Re-validate fluid tank has space (SIMULATE) for B×XP
-        // ════════════════════════════════════════════════════════════
+        // ── Phase 4: 复验 XP 罐空间（SIMULATE）──
         if (!tanks.isEmpty()) {
             int totalXp = xpAmount * B;
             FluidStack totalXpFluid = new FluidStack(KERFluids.LIQUID_XP_SOURCE.get(), totalXp);
@@ -236,45 +231,29 @@ public class EncfluBlockEntity extends ProcessingMachineBlockEntity {
             }
         }
 
-        // ════════════════════════════════════════════════════════════
-        // Phase 5: Save snapshots for rollback
-        // ════════════════════════════════════════════════════════════
+        // ── Phase 5: 保存回滚快照 ──
         ItemStack slot0Snapshot = itemHandler.getStackInSlot(0).copy();
         ItemStack slot1Snapshot = itemHandler.getStackInSlot(1).copy();
         ItemStack slot2Snapshot = itemHandler.getStackInSlot(2).copy();
         FluidStack tankSnapshot = tanks.isEmpty() ? FluidStack.EMPTY : tanks.get(0).getFluid().copy();
 
-        // Ensure target doesn't go below 0
-        if (targetAfter.getCount() < 0) {
-            targetAfter = ItemStack.EMPTY;
-        }
-
         try {
-            // ════════════════════════════════════════════════════════
-            // Phase 6: Execute consumption FIRST (consume before output)
-            // ════════════════════════════════════════════════════════
-            // Strip tool enchantments once (works for any B — tool only stripped once)
+            // ── Phase 6: 先消耗（剥离工具附魔一次，消耗 B 目标）──
             itemHandler.setStackInSlot(0, strippedTool);
-            // Consume B targets
             itemHandler.setStackInSlot(1, targetAfter);
 
-            // ════════════════════════════════════════════════════════
-            // Phase 7: Execute output AFTER consumption
-            // ════════════════════════════════════════════════════════
-            // Place enchanted output in slot 2 (one output for the batch)
+            // ── Phase 7: 后产出（整批 1 份输出 + B×XP 流体）──
             ItemStack batchOutput = output.copyWithCount(B);
             itemHandler.setStackInSlot(2, batchOutput);
 
-            // Fill XP fluid tank (B × XP)
             if (!tanks.isEmpty()) {
                 FluidStack totalXpFluid = new FluidStack(KERFluids.LIQUID_XP_SOURCE.get(), xpAmount * B);
                 tanks.get(0).fill(totalXpFluid, IFluidHandler.FluidAction.EXECUTE);
             }
 
-            // Clear lock after successful completion
             clearLockedBatch();
         } catch (Exception e) {
-            // ── Rollback on any unexpected failure ──
+            // ── 任一异常回滚 ──
             itemHandler.setStackInSlot(0, slot0Snapshot);
             itemHandler.setStackInSlot(1, slot1Snapshot);
             itemHandler.setStackInSlot(2, slot2Snapshot);

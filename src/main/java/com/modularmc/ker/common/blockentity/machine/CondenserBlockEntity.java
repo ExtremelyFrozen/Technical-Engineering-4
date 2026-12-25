@@ -104,7 +104,7 @@ public class CondenserBlockEntity extends ProcessingMachineBlockEntity {
     @Override
     public boolean conditionStart() {
         // ── P1-T3b: Compute and lock B_actual ──
-        int B_theory = 1 + batch;
+        int B_theory = getTheoreticalBatchSize();
 
         // B_byInput: catalyst must be present for any processing
         boolean hasCatalyst = !itemHandler.getStackInSlot(0).isEmpty();
@@ -121,7 +121,7 @@ public class CondenserBlockEntity extends ProcessingMachineBlockEntity {
         // Only compute and lock B when no lock exists yet
         if (!hasLockedBatch()) {
             // Lock maxProgress with durationMultiplier captured at operation start
-            maxProgress = Math.max(1, (int) Math.ceil(baseTickTime() * durationMultiplier));
+            maxProgress = scaledDuration(baseTickTime());
             lockMaxProgressForNewOperation(maxProgress);
 
             int B_byInput = hasCatalyst ? B_theory : 0;
