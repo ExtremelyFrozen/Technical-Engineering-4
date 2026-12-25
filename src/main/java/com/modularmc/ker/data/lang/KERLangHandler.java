@@ -76,16 +76,17 @@ public final class KERLangHandler {
         add("info.too_much_upgrades", "This machine has too many upgrades!", "这台机器的升级组件太多了！");
         add("info.not_support_upgrade", "This machine does not support this upgrade!", "这台机器不支持这个升级！");
         add("info.upgrade_successfully", " installed successfully.", " 安装成功。");
-        add("key.c", "Change Holding Item Mode", "Change Holding Item Mode");
+        add("key.c", "Change Holding Item Mode", "切换手持物品模式");
         add("locked_slot", "This slot has not been unlocked yet.", "未解锁槽位");
         add("upgrade_slot", "Upgrade Slot", "升级槽位");
         add("jei_addition_chance", "Additional Chance: %s%%", "副产概率: %s%%");
         add("jei_addition_chance_rolls", "Additional Chance: %s%% × %s rolls", "副产概率: %s%% × %s次");
         add("energy_capacity.charging_on", "Charging enabled", "全身充能已开启");
         add("energy_capacity.charging_off", "Charging disabled", "全身充能已关闭");
-        add("key.categories." + KER.MOD_ID, "Kenergy Engineering", "Kenergy Engineering");
-        add("key." + KER.MOD_ID + ".toggle_charge", "Toggle Energy Module Charging", "切换能量模块充能");
-        add("key." + KER.MOD_ID + ".open_unit", "Open Portable Device Config", "打开便携式设备配置界面");
+        // 按键绑定使用原版裸键（不叠加模组前缀）
+        addRaw("key.categories." + KER.MOD_ID, "Kenergy Engineering Retechnicalized", "科能工程:再技术化");
+        addRaw("key." + KER.MOD_ID + ".toggle_charge", "Toggle Portable Energy Unit Charging", "切换便携式能量单元充能");
+        addRaw("key." + KER.MOD_ID + ".open_unit", "Open Portable Device Config", "打开便携式设备配置界面");
     }
 
     // ── Pipe Filter ─────────────────────────────────────────────────
@@ -364,9 +365,11 @@ public final class KERLangHandler {
         add("info.enchantment_flusher.2", "Put in a book or a tool, then just wait.", "放本书，或者工具，然后只要等着就行了。");
         add("info.refiner.0", "Refines fluids into advanced materials.", "精炼流体以产出更高级的材料。");
         add("info.refiner.1", "If you want to progress further, this is essential.", "想在科技上走得更远，这是必不可少的。");
-        add("info.matter_condenser.0", "The Matter Condenser can condense Bizarrerie.", "物质结晶器可以凝聚出奇异物质。");
-        add("info.matter_condenser.1", "Insert catalysts to increase processing speed.", "放入各种催化剂提高凝聚速度。");
-        add("info.matter_condenser.2", "Where do those even come from?", "这些玩意从哪来的？");
+        add("info.matter_condenser.0", "The Matter Condenser condenses liquid Bizarrerie from energy and a catalyst.", "物质结晶器用能量和催化剂凝聚出液态奇异物质。");
+        add("info.matter_condenser.1", "The catalyst slot must stay filled - catalysts are consumed while it runs.", "输入槽必须一直有催化剂，运行时会持续消耗。");
+        add("info.matter_condenser.2", "Catalysts: iron/copper/gold/nickel dust, Nether Wart, Chorus Fruit, Blaze Powder, Redstone, Glowstone Dust, Mushrooms.", "催化剂：铁/铜/金/镍粉、下界疣、紫颂果、烈焰粉、红石、荧石粉、蘑菇。");
+        add("info.matter_condenser.3", "Solidify the liquid in a Refiner to get Bizarrerie.", "把液态产物送进精炼机，即可固化成奇异物质。");
+        add("info.matter_condenser.4", "Where do those even come from?", "这些玩意从哪来的？");
         add("info.cell.0", "Stores plenty of energy.", "可以存储大量能量。");
         add("info.cell.1", "It can also charge items.", "另外，它还有能力充能物品。");
     }
@@ -420,12 +423,13 @@ public final class KERLangHandler {
 
     // ── JEI Engine Fuel Tooltips ─────────────────────────────────────
     private static void addJeiEngine() {
-        add("jei.base_output", "Base Output: %s FE", "基础产出: %s FE");
-        add("jei.base_rate", "Base Rate: %s FE/t", "基础功率: %s FE/t");
+        add("jei.base_rate", "Output: %s FE/t", "实际产能: %s FE/t");
+        add("jei.engine_rate", "Engine Rating: %s FE/t", "引擎额定: %s FE/t");
+        add("jei.rate_multiplier", "Power Modifier: %s×", "功率修正: %s×");
         add("jei.duration_ticks", "Duration: %s ticks", "持续时间: %s tick");
         add("jei.total_energy", "Total Energy: %s FE", "总能量: %s FE");
         add("jei.base_rate_short", "%s FE/t", "%s FE/t");
-        add("jei.duration_short", "%s ticks", "%s tick");
+        add("jei.duration_short", "%s t", "%s t");
         add("jei.total_short", "%s FE", "%s FE");
 
         // P3: Smelter three JEI category titles
@@ -436,11 +440,12 @@ public final class KERLangHandler {
 
     // ── EMI ─────────────────────────────────────────────────────────
     private static void addEmi() {
-        add("emi.category.kenergyengineering.pulverizer", "Pulverizer", "粉碎机");
-        add("emi.category.kenergyengineering.compressor", "Compressor", "压缩机");
-        add("emi.category.kenergyengineering.refiner", "Refiner", "精炼机");
-        add("emi.category.kenergyengineering.induction_furnace", "Induction Furnace", "感应炉");
-        add("emi.category.kenergyengineering.psionicant", "Psionicant", "灵能处理器");
+        // EMI 分类标题使用裸键 emi.category.<ns>.<path>（KERRecipeWidget.titleEmi），不叠加模组前缀。
+        addRaw("emi.category.kenergyengineering.pulverizer", "Pulverizer", "粉碎机");
+        addRaw("emi.category.kenergyengineering.compressor", "Compressor", "压缩机");
+        addRaw("emi.category.kenergyengineering.refiner", "Refiner", "精炼机");
+        addRaw("emi.category.kenergyengineering.induction_furnace", "Induction Furnace", "感应炉");
+        addRaw("emi.category.kenergyengineering.psionicant", "Psionicant", "灵能处理器");
     }
 
     // ── Jade 配置界面（key 无 modid 前缀，Jade 约定 config.jade.plugin_<modid>.<uid>）──

@@ -8,17 +8,21 @@ import com.modularmc.ker.api.option.Coolants;
 import com.modularmc.ker.client.KERClientRecipeCache;
 import com.modularmc.ker.common.gui.GhostItemDropTarget;
 import com.modularmc.ker.common.gui.MachineProgressShortcut;
-import com.modularmc.ker.common.blockentity.EngineFuelRecipe;
+import com.modularmc.ker.common.blockentity.EngineFuelDisplay;
 import com.modularmc.ker.common.blockentity.EngineFuels;
 import com.modularmc.ker.common.blockentity.MatchFuel.FuelProfile;
 import com.modularmc.ker.common.blockentity.machine.BiomassBlockEntity;
+import com.modularmc.ker.common.blockentity.machine.CondenserBlockEntity;
 import com.modularmc.ker.common.blockentity.machine.ExtractorBlockEntity;
 import com.modularmc.ker.common.blockentity.machine.MetalizerBlockEntity;
 import com.modularmc.ker.common.data.KERBlocks;
+import com.modularmc.ker.common.data.KERFluids;
+import com.modularmc.ker.common.data.KERItems;
 import com.modularmc.ker.common.data.KERRecipeTypes;
 import com.modularmc.ker.network.JeiSyncState;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -26,12 +30,15 @@ import net.minecraft.world.item.crafting.AbstractCookingRecipe;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.fluids.FluidStack;
 
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
 import com.lowdragmc.lowdraglib2.integration.xei.jei.ModularUIJEIHandlers;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
+import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.helpers.IGuiHelper;
+import mezz.jei.api.neoforge.NeoForgeTypes;
 import mezz.jei.api.recipe.IRecipeManager;
 import mezz.jei.api.recipe.types.IRecipeHolderType;
 import mezz.jei.api.runtime.IJeiRuntime;
@@ -77,12 +84,12 @@ public class KERJeiPlugin implements IModPlugin {
     private static final List<MachineTypeDef> MACHINE_TYPES = buildMachineTypeDefs();
 
     // ── Engine fuel recipe types ─────────────────────────────────────
-    public static final mezz.jei.api.recipe.RecipeType<EngineFuelRecipe> EXTRACTOR_FUEL =
-            new mezz.jei.api.recipe.RecipeType<>(KER.id("extractor_fuel"), EngineFuelRecipe.class);
-    public static final mezz.jei.api.recipe.RecipeType<EngineFuelRecipe> METALIZER_FUEL =
-            new mezz.jei.api.recipe.RecipeType<>(KER.id("metalizer_fuel"), EngineFuelRecipe.class);
-    public static final mezz.jei.api.recipe.RecipeType<EngineFuelRecipe> BIOMASS_FUEL =
-            new mezz.jei.api.recipe.RecipeType<>(KER.id("biomass_fuel"), EngineFuelRecipe.class);
+    public static final mezz.jei.api.recipe.RecipeType<EngineFuelDisplay> EXTRACTOR_FUEL =
+            new mezz.jei.api.recipe.RecipeType<>(KER.id("extractor_fuel"), EngineFuelDisplay.class);
+    public static final mezz.jei.api.recipe.RecipeType<EngineFuelDisplay> METALIZER_FUEL =
+            new mezz.jei.api.recipe.RecipeType<>(KER.id("metalizer_fuel"), EngineFuelDisplay.class);
+    public static final mezz.jei.api.recipe.RecipeType<EngineFuelDisplay> BIOMASS_FUEL =
+            new mezz.jei.api.recipe.RecipeType<>(KER.id("biomass_fuel"), EngineFuelDisplay.class);
 
     // ── Cooler coolant recipe type（冷却剂无 RecipeType，条目由标签查询合成）────
     public static final mezz.jei.api.recipe.RecipeType<CoolantRecipe> COOLER_COOLANT =
@@ -219,14 +226,13 @@ public class KERJeiPlugin implements IModPlugin {
         if (allStacks == null) return;
 
         var clientLevel = Minecraft.getInstance().level;
-        if (clientLevel == null) return;
 
         // 燃料配方来自客户端同步缓存（数据包配方为事实源，不再走硬编码 MatchFuel 表）。
         List<com.modularmc.ker.api.recipe.EngineFuelRecipe> fuelRecipes = KERClientRecipeCache.getEngineFuelRecipes();
 
-        List<EngineFuelRecipe> extractorRecipes = new ArrayList<>();
-        List<EngineFuelRecipe> metalizerRecipes = new ArrayList<>();
-        List<EngineFuelRecipe> biomassRecipes = new ArrayList<>();
+        List<EngineFuelDisplay> extractorRecipes = new ArrayList<>();
+        List<EngineFuelDisplay> metalizerRecipes = new ArrayList<>();
+        List<EngineFuelDisplay> biomassRecipes = new ArrayList<>();
         List<CoolantRecipe> coolantRecipes = new ArrayList<>();
 
         for (ItemStack stack : allStacks) {
@@ -238,27 +244,30 @@ public class KERJeiPlugin implements IModPlugin {
                 coolantRecipes.add(new CoolantRecipe(stack, coolantValue));
             }
 
+            int extractorRate = ExtractorBlockEntity.BASE_GENERATION_RATE;
             FuelProfile extractor = EngineFuels.profile(fuelRecipes, clientLevel, EngineFuels.EXTRACTOR,
-                    ExtractorBlockEntity.BASE_GENERATION_RATE, stack);
+                    extractorRate, stack);
             if (!extractor.isEmpty()) {
-                extractorRecipes.add(new EngineFuelRecipe(stack, extractor.budget(), extractor.rate()));
+                extractorRecipes.add(new EngineFuelDisplay(stack, extractor, extractorRate));
             }
 
+            int metalRate = MetalizerBlockEntity.BASE_GENERATION_RATE;
             FuelProfile metal = EngineFuels.profile(fuelRecipes, clientLevel, EngineFuels.METALIZER,
-                    MetalizerBlockEntity.BASE_GENERATION_RATE, stack);
+                    metalRate, stack);
             if (!metal.isEmpty()) {
-                metalizerRecipes.add(new EngineFuelRecipe(stack, metal.budget(), metal.rate()));
+                metalizerRecipes.add(new EngineFuelDisplay(stack, metal, metalRate));
             }
 
+            int biomassRate = BiomassBlockEntity.BASE_GENERATION_RATE;
             FuelProfile biomass = EngineFuels.profile(fuelRecipes, clientLevel, EngineFuels.BIOMASS,
-                    BiomassBlockEntity.BASE_GENERATION_RATE, stack);
+                    biomassRate, stack);
             if (!biomass.isEmpty()) {
-                biomassRecipes.add(new EngineFuelRecipe(stack, biomass.budget(), biomass.rate()));
+                biomassRecipes.add(new EngineFuelDisplay(stack, biomass, biomassRate));
             }
         }
 
-        Comparator<EngineFuelRecipe> byItemIdThenComponents = Comparator.comparing(
-                (EngineFuelRecipe r) -> r.ingredients().get(0).getItem().toString());
+        Comparator<EngineFuelDisplay> byItemIdThenComponents = Comparator.comparing(
+                (EngineFuelDisplay r) -> r.ingredients().get(0).getItem().toString());
 
         registration.addRecipes(EXTRACTOR_FUEL, dedupSorted(extractorRecipes, byItemIdThenComponents));
         registration.addRecipes(METALIZER_FUEL, dedupSorted(metalizerRecipes, byItemIdThenComponents));
@@ -267,6 +276,25 @@ public class KERJeiPlugin implements IModPlugin {
         Comparator<CoolantRecipe> coolantSortKey = Comparator.comparing(
                 (CoolantRecipe r) -> r.ingredients().get(0).getItem().toString());
         registration.addRecipes(COOLER_COOLANT, dedupCoolants(coolantRecipes, coolantSortKey));
+
+        registerCondenserInfo(registration);
+    }
+
+    /**
+     * 物质结晶器的信息页：它没有 {@code RecipeType}（催化剂 + 能量直接换流体），
+     * 说明挂在机器方块、奇异物质、液态奇异物质桶与流体本体上。
+     */
+    private static void registerCondenserInfo(IRecipeRegistration registration) {
+        Component[] lines = CondenserBlockEntity.infoPages().toArray(Component[]::new);
+        if (lines.length == 0) return;
+        registration.addIngredientInfo(new ItemStack(KERBlocks.MACHINE_CONDENSER.get()), VanillaTypes.ITEM_STACK, lines);
+        registration.addItemStackInfo(new ItemStack(KERItems.BIZARRERIE.get()), lines);
+        ItemStack bucket = new ItemStack(KERFluids.LIQUID_BIZARRERIE_BUCKET.get());
+        if (!bucket.isEmpty()) {
+            registration.addItemStackInfo(bucket, lines);
+        }
+        FluidStack bizarrerie = new FluidStack(KERFluids.LIQUID_BIZARRERIE_SOURCE.get(), 1);
+        registration.addIngredientInfo(bizarrerie, NeoForgeTypes.FLUID_STACK, lines);
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -414,10 +442,10 @@ public class KERJeiPlugin implements IModPlugin {
                 .toList();
     }
 
-    private static List<EngineFuelRecipe> dedupSorted(List<EngineFuelRecipe> recipes, Comparator<EngineFuelRecipe> sortKey) {
+    private static List<EngineFuelDisplay> dedupSorted(List<EngineFuelDisplay> recipes, Comparator<EngineFuelDisplay> sortKey) {
         if (recipes.isEmpty()) return List.of();
         recipes.sort(sortKey);
-        List<EngineFuelRecipe> result = new ArrayList<>();
+        List<EngineFuelDisplay> result = new ArrayList<>();
         result.add(recipes.get(0));
         for (int i = 1; i < recipes.size(); i++) {
             ItemStack current = recipes.get(i).ingredients().get(0);
