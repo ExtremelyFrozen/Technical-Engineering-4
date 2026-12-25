@@ -9,6 +9,14 @@ public class TENConstants {
     public static final Identifier JEI_HANDLER_2 = TEN.id("textures/gui/jei_handler2.png");
     public static final Identifier MACHINE_GUI = TEN.id("textures/gui/machine_gui.png"); // 176x166 内容于 256x256 画布
 
+    // 范围调节面板素材（从 1.21.1 移植）
+    public static final Identifier ICON_ADJUST = TEN.id("textures/gui/icons/adjust.png"); // 26x26
+    public static final Identifier PANEL_ADJUST = TEN.id("textures/gui/panels/panel_adjust.png"); // 64x90
+    public static final Identifier ADJUST_PLUS_NORMAL = TEN.id("textures/gui/buttons/adjust_plus_normal.png"); // 12x12
+    public static final Identifier ADJUST_PLUS_HOVER = TEN.id("textures/gui/buttons/adjust_plus_hover.png");
+    public static final Identifier ADJUST_MINUS_NORMAL = TEN.id("textures/gui/buttons/adjust_minus_normal.png");
+    public static final Identifier ADJUST_MINUS_HOVER = TEN.id("textures/gui/buttons/adjust_minus_hover.png");
+
     // Modular 素材族（JEI 兼容层与 XEI 共享布局引擎专用）
     public static final Identifier JEI_HANDLER_MODULAR = TEN.id("textures/gui/modular/jei_handler.png"); // 底图：上层
                                                                                                          // 150x50，精炼机下层

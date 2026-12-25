@@ -177,6 +177,111 @@ public final class TENMachineBlockUIFactory {
         };
         syncSidebar.run();
         root.addEventListener(UIEvents.TICK, event -> syncSidebar.run());
+
+        // 范围调节侧栏（仅带范围面板的机型）：按钮排在功能按钮下方，面板向左展开
+        if (machine.supportsRangeAdjust()) {
+            addAdjustSidebar(root, machine, uiState);
+        }
+    }
+
+    private static final int ADJUST_PANEL_W = 64;
+    private static final int ADJUST_PANEL_H = 90;
+    private static final int ADJUST_BUTTON_SIZE = 12;
+    private static final int ADJUST_ROWS = 6;
+    private static final String[] ADJUST_LANG_KEYS = {
+            "kenergyengineering.info.adjust.range_x", "kenergyengineering.info.adjust.range_y", "kenergyengineering.info.adjust.range_z",
+            "kenergyengineering.info.adjust.offset_x", "kenergyengineering.info.adjust.offset_y", "kenergyengineering.info.adjust.offset_z" };
+
+    /**
+     * 范围调节侧栏：按钮 (-27,108) 26×26，展开后 64×90 面板向左占用 (-95,81)。
+     * 每行：名称 + 当前值 + 12×12 加减按钮；Shift+点击直接打到端点，普通点击步进 ±1。
+     * 只读行（Y 轴自动的机型）数值显示「自动」，按钮是否摘掉由机器决定。
+     */
+    private static void addAdjustSidebar(UIElement root, CmMachineBlockEntity machine, UIState uiState) {
+        int panelX = -95;
+        int panelY = 81;
+        var toggle = textureElement(-27, 108, 26, 26,
+                fullTexture(TENConstants.ICON_ADJUST, 26, 26),
+                () -> List.of(ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.adjust.tab")),
+                () -> uiState.setAdjustOpen(!uiState.isAdjustOpen()), null, null);
+        var panel = textureElement(panelX, panelY, ADJUST_PANEL_W, ADJUST_PANEL_H,
+                fullTexture(TENConstants.PANEL_ADJUST, ADJUST_PANEL_W, ADJUST_PANEL_H),
+                null, null, null, null);
+        List<UIElement> contents = new ArrayList<>();
+        contents.add(panel);
+        root.addChild(toggle);
+        root.addChild(panel);
+
+        for (int row = 0; row < ADJUST_ROWS; row++) {
+            final int index = row;
+            int y = panelY + 4 + row * 14;
+            boolean locked = machine.isAdjustRowLocked(index);
+            if (!machine.hidesAdjustRowButton(index)) {
+                if (!locked) {
+                    var plus = adjustValueButton(machine, index, 1, panelX + 5, y);
+                    var minus = adjustValueButton(machine, index, -1, panelX + 47, y);
+                    root.addChild(plus);
+                    root.addChild(minus);
+                    contents.add(plus);
+                    contents.add(minus);
+                }
+                // 只读行即便不摘按钮也不给点：服务端 rpcAdjustRange 另有同一条拒绝
+            }
+            var name = new Label();
+            name.textStyle(style -> style.textColor(0xFFFFFFFF).textShadow(false).fontSize(7));
+            name.setText(ComponentHelper.translated(ADJUST_LANG_KEYS[index]));
+            absolute(name, panelX + 17, y, 30, ADJUST_BUTTON_SIZE).style(style -> style.zIndex(1));
+            contents.add(name);
+
+            var value = new Label();
+            value.textStyle(style -> style.textColor(0xFFFFD37F).textShadow(false).fontSize(7));
+            Runnable refresh = () -> value.setText(locked
+                    ? ComponentHelper.translated("kenergyengineering.info.adjust.auto")
+                    : Component.literal(machine.adjustDisplayValue(index)));
+            refresh.run();
+            value.addEventListener(UIEvents.TICK, event -> refresh.run());
+            absolute(value, panelX + 40, y, 20, ADJUST_BUTTON_SIZE).style(style -> style.zIndex(1));
+            contents.add(value);
+
+            root.addChild(name);
+            root.addChild(value);
+        }
+        var closeButton = textureElement(panelX + ADJUST_PANEL_W - 12, panelY + 2, 10, 10,
+                IGuiTexture.EMPTY, null, () -> uiState.setAdjustOpen(false), null, null)
+                .style(style -> style.zIndex(2));
+        root.addChild(closeButton);
+        contents.add(closeButton);
+
+        Runnable sync = () -> {
+            boolean visible = !uiState.isControlOpen();
+            boolean open = visible && uiState.isAdjustOpen();
+            toggle.setDisplay(visible);
+            for (UIElement content : contents) {
+                content.setDisplay(open);
+            }
+        };
+        sync.run();
+        root.addEventListener(UIEvents.TICK, event -> sync.run());
+    }
+
+    /** 范围面板一行里的加/减按钮：12×12 独立素材，常态/悬停两张；无 tooltip。 */
+    private static UIElement adjustValueButton(CmMachineBlockEntity machine, int row, int delta, int x, int y) {
+        var button = textureElement(x, y, ADJUST_BUTTON_SIZE, ADJUST_BUTTON_SIZE, IGuiTexture.EMPTY,
+                null, null, null, null).style(style -> style.zIndex(1));
+        button.addEventListener(UIEvents.MOUSE_DOWN, event -> {
+            if (event.button != 0) return;
+            // 只读行（Y 轴自动）的按钮留在原位但点了没反应；服务端 rpcAdjustRange 另有同一条拒绝
+            if (machine.isAdjustRowLocked(row)) return;
+            // Shift 沿按钮方向直接打到端点：加号 → 最大、减号 → 最小；普通点击步进 ±1（半径 ±0.5）。
+            int mode = event.isShiftDown() ? delta : 0;
+            machine.rpcToServer("rpcAdjustRange", row, delta, mode);
+        });
+        syncTexture(button, () -> fullTexture(
+                delta > 0
+                        ? (button.isHover() ? TENConstants.ADJUST_PLUS_HOVER : TENConstants.ADJUST_PLUS_NORMAL)
+                        : (button.isHover() ? TENConstants.ADJUST_MINUS_HOVER : TENConstants.ADJUST_MINUS_NORMAL),
+                ADJUST_BUTTON_SIZE, ADJUST_BUTTON_SIZE));
+        return button;
     }
 
     /**
@@ -979,12 +1084,23 @@ public final class TENMachineBlockUIFactory {
         private final String key;
         private int selectedTransferMode;
         private boolean controlOpen;
+        private boolean adjustOpen;
 
         public UIState(BlockUIMenuType.BlockUIHolder holder) {
             this.key = holder.player.getUUID() + "@" + holder.pos.asLong();
             Snapshot snapshot = CACHE.computeIfAbsent(key, ignored -> new Snapshot());
             this.selectedTransferMode = snapshot.selectedTransferMode;
             this.controlOpen = snapshot.controlOpen;
+            this.adjustOpen = snapshot.adjustOpen;
+        }
+
+        public boolean isAdjustOpen() {
+            return adjustOpen;
+        }
+
+        public void setAdjustOpen(boolean adjustOpen) {
+            this.adjustOpen = adjustOpen;
+            snapshot().adjustOpen = adjustOpen;
         }
 
         public int getSelectedTransferMode() {
@@ -1014,5 +1130,6 @@ public final class TENMachineBlockUIFactory {
 
         private int selectedTransferMode;
         private boolean controlOpen;
+        private boolean adjustOpen;
     }
 }

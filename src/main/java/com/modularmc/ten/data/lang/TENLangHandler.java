@@ -315,6 +315,15 @@ public final class TENLangHandler {
         add("info.range_display_on_tip", "Showing the working range outline.", "正在显示工作范围线框。");
         add("info.range_display_off_tip", "Working range outline is hidden.", "工作范围线框已隐藏。");
         add("info.range_display_click", "Click to toggle range display", "点击切换范围显示");
+        // 范围调节面板（Range Adjustment）：XYZ 半径 / XYZ 偏移
+        add("info.adjust.tab", "Range Adjustment", "范围调节");
+        add("info.adjust.auto", "Auto", "自动");
+        add("info.adjust.range_x", "X Radius", "X半径");
+        add("info.adjust.range_y", "Y Radius", "Y半径");
+        add("info.adjust.range_z", "Z Radius", "Z半径");
+        add("info.adjust.offset_x", "X Offset", "X偏移");
+        add("info.adjust.offset_y", "Y Offset", "Y偏移");
+        add("info.adjust.offset_z", "Z Offset", "Z偏移");
         // 应用工具/武器附魔切换按钮
         add("info.use_enchantments", "Use Enchantments", "应用附魔");
         add("info.use_enchantments_on", "Enchants: On", "附魔: 开启");
