@@ -1,14 +1,8 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "key": {
-    "A": "kenergyengineering:tin_ingot"
-  },
-  "pattern": [
-    "AA ",
-    " AA",
-    "AA "
-  ],
+  "type": "minecraft:stonecutting",
+  "ingredient": "kenergyengineering:mould_blank",
   "result": {
+    "count": 1,
     "id": "kenergyengineering:mould_string"
   }
 }

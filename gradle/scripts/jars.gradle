@@ -1,6 +1,6 @@
 // ── Full mod JAR: includes both main and client source sets ────────
 // Client source set contains JEI plugin classes and its META-INF/services/
-// SPI descriptor. Without this, JEI 29 would never discover TENJeiPlugin.
+// SPI descriptor. Without this, JEI 29 would never discover KERJeiPlugin.
 // DuplicatesStrategy.FAIL guards against accidental path collisions
 // between main and client output (none expected as of this writing).
 jar {
@@ -11,7 +11,7 @@ jar {
 
 // ── Slim JAR: server-safe artifact (intentionally main-only) ────────
 // Used for dedicated server distribution. Must NOT include client-only
-// JEI plugin classes (TENJeiPlugin) or the JEI SPI service descriptor.
+// JEI plugin classes (KERJeiPlugin) or the JEI SPI service descriptor.
 tasks.register('slimJar', Jar) {
     dependsOn("classes")
     archiveClassifier = "slim"
@@ -33,14 +33,14 @@ sourcesJar {
 // ── JEI SPI artifact gate — runs on every check build ─────────────
 // Validates that:
 //   - Full JAR: contains META-INF/services/mezz.jei.api.IModPlugin with
-//     exact FQCN+LF, and com/.../TENJeiPlugin.class
+//     exact FQCN+LF, and com/.../KERJeiPlugin.class
 //   - slimJAR (server): must NOT contain either (client-only)
 tasks.register('validateJeiSpiArtifact') {
     dependsOn jar, slimJar
     doLast {
         def expectedSpiPath = 'META-INF/services/mezz.jei.api.IModPlugin'
-        def expectedSpiContent = 'com.modularmc.ten.integration.jei.TENJeiPlugin\n'
-        def expectedClassPath = 'com/modularmc/ten/integration/jei/TENJeiPlugin.class'
+        def expectedSpiContent = 'com.modularmc.ker.integration.jei.KERJeiPlugin\n'
+        def expectedClassPath = 'com/modularmc/ten/integration/jei/KERJeiPlugin.class'
 
         // ── Full JAR: must have SPI descriptor + plugin class ──────
         def fullJarFile = tasks.named('jar').get().archiveFile.get().asFile
@@ -68,7 +68,7 @@ tasks.register('validateJeiSpiArtifact') {
             def classEntry = fullJar.getJarEntry(expectedClassPath)
             if (classEntry == null) {
                 throw new GradleException(
-                    "Full JAR missing TENJeiPlugin.class: $expectedClassPath\n" +
+                    "Full JAR missing KERJeiPlugin.class: $expectedClassPath\n" +
                     "Client JEI plugin class must be present for JEI SPI loading.")
             }
         } finally {
@@ -91,7 +91,7 @@ tasks.register('validateJeiSpiArtifact') {
             def classEntry = slimJar.getJarEntry(expectedClassPath)
             if (classEntry != null) {
                 throw new GradleException(
-                    "slimJAR contains TENJeiPlugin.class (client-only).\n" +
+                    "slimJAR contains KERJeiPlugin.class (client-only).\n" +
                     "Server artifact must not include client JEI classes.")
             }
         } finally {
@@ -105,7 +105,7 @@ tasks.register('validateJeiSpiArtifact') {
 // ── Run resource SPI visibility gate — RED before sourceSet fix ──
 // Validates that the clientExtra sourceSet's processed resources contain
 // the JEI SPI descriptor.  This is REQUIRED for runClient to discover
-// TENJeiPlugin via ServiceLoader at development time.
+// KERJeiPlugin via ServiceLoader at development time.
 // Before the fix: processClientExtraResources has NO-SOURCE → file absent.
 // After the fix:  client resources are wired → file present.
 tasks.register('validateJeiSpiRunResources') {
@@ -119,11 +119,11 @@ tasks.register('validateJeiSpiRunResources') {
             throw new GradleException(
                 "SPI descriptor NOT found in clientExtra resources output.\n" +
                 "  Expected: ${spiFile}\n" +
-                "  runClient classloader will NOT discover TENJeiPlugin via ServiceLoader.\n" +
+                "  runClient classloader will NOT discover KERJeiPlugin via ServiceLoader.\n" +
                 "  (ValidateJeiSpiRunResources: RED — run resources are missing)")
         }
 
-        def expectedContent = 'com.modularmc.ten.integration.jei.TENJeiPlugin\n'
+        def expectedContent = 'com.modularmc.ker.integration.jei.KERJeiPlugin\n'
         def actualContent = spiFile.text
         if (actualContent != expectedContent) {
             throw new GradleException(

@@ -19,7 +19,12 @@ dependencies {
 
     // Recipe Viewers
     compileOnly(forge.bundles.jei)
-    // Phase 4/5: compileOnly(forge.emi)
+    // EMI（PF-EMI 26.1.2 NeoForge 分支，保留 dev.emi.emi.api）
+    compileOnly("maven.modrinth:pf-emi:N2tHzL14")
+
+    // KubeJS —— 配方脚本接口（可选集成）。compileOnly 供插件类编译；插件通过 kubejs.plugins.txt 发现。
+    compileOnly("dev.latvian.mods:kubejs-neoforge:26.1.2-8.0.9")
+    compileOnly("dev.latvian.mods:rhino:2101.2.8-build.91")
 
     // Jade (WAILA) — 编译期集成：频道接入状态高亮（ChannelJadeProvider）。
     // 编译期 compileOnly + 运行期 clientLocalRuntime（下方已启用），两处坐标相同。

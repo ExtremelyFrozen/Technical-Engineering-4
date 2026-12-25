@@ -54,4 +54,11 @@ repositories {
         forRepository { maven { url = "https://maven.shedaniel.me/" } }
         filter { includeGroup("me.shedaniel.cloth") }
     }
+    exclusiveContent { // Latvian / KubeJS
+        forRepository { maven { url = "https://maven.latvian.dev/releases" } }
+        filter {
+            includeGroup("dev.latvian.mods")
+            includeGroup("dev.latvian.apps")
+        }
+    }
 }

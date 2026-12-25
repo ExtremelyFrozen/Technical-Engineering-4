@@ -1,7 +1,7 @@
 {
 	"required": true,
 	"minVersion": "0.8",
-	"package": "com.modularmc.ten.core.mixin",
+	"package": "com.modularmc.ker.core.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"client": ["dev.client.KeyboardHandlerMixin"],
 	"mixins": [],

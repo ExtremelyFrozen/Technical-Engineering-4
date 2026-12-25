@@ -1,0 +1,1 @@
+com.modularmc.ker.integration.kubejs.KERKubeJSPlugin

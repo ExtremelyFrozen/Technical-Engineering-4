@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "kenergyengineering:mould_blank",
+  "result": {
+    "count": 1,
+    "id": "kenergyengineering:mould_compressed_large"
+  }
+}
