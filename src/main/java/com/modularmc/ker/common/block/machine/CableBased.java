@@ -10,6 +10,7 @@ import com.modularmc.ker.utils.ComponentHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -29,7 +30,9 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -191,33 +194,76 @@ public class CableBased extends HorizontalMachineBlock implements SimpleWaterlog
     }
 
     /**
+     * 按落点解析被点击的连接臂方向。
+     * <p>{@code hit.getDirection()} 是击中面法线，不一定等于连接臂朝向（例如斜着点连接臂侧面），
+     * 因此先按落点与六向连接件（part/connect）的包围盒匹配，命中不了才回退到面法线。
+     */
+    private static Direction resolveClickedEdge(BlockHitResult hit, BlockPos pos) {
+        Vec3 rel = hit.getLocation().subtract(pos.getX(), pos.getY(), pos.getZ());
+        for (Direction d : Direction.values()) {
+            int i = d.ordinal();
+            // 容差 0.02：点击臂表面时落点在 box 边界上，需外扩才能命中
+            for (AABB bb : PART_SHAPES[i].toAabbs()) {
+                if (bb.inflate(0.02).contains(rel)) {
+                    return d;
+                }
+            }
+            for (AABB bb : CONNECT_SHAPES[i].toAabbs()) {
+                if (bb.inflate(0.02).contains(rel)) {
+                    return d;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
      * 扳手调边：对设备边在 PULL/NORMAL 间切换（抽入/普通），对管道间边在 NONE/NORMAL 间切换（断开/连接）。
      * 非扳手交互回落到 BaseMachineBlock 原有流程（过滤管道潜行右键开 GUI 等）。
      */
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        if (stack.getItem() instanceof SpannerItem && !player.isShiftKeyDown()) {
-            if (level.getBlockEntity(pos) instanceof ITransmitterProvider provider && !level.isClientSide()) {
-                Direction side = hit.getDirection();
-                Transmitter<?, ?, ?> transmitter = provider.getTransmitter();
-                ConnectionType old = transmitter.getConnectionTypeRaw(side);
-                boolean neighborIsTransmitter = level.getBlockEntity(pos.relative(side)) instanceof ITransmitterProvider;
-                ConnectionType next;
-                if (neighborIsTransmitter) {
-                    next = old == ConnectionType.NONE ? ConnectionType.NORMAL : ConnectionType.NONE;
-                } else {
-                    next = old == ConnectionType.PULL ? ConnectionType.NORMAL : ConnectionType.PULL;
-                }
-                transmitter.setConnectionTypeRaw(side, next);
-                transmitter.onModeChange(side);
-                provider.refreshRenderState();
-                player.sendSystemMessage(Component.translatable(ComponentHelper.getKey(
-                        "connection_mode." + next.getSerializedName())));
-                return InteractionResult.CONSUME;
-            }
+        if (!(stack.getItem() instanceof SpannerItem) || player.isShiftKeyDown()) {
+            return super.useItemOn(stack, state, level, pos, player, hand, hit);
+        }
+        if (level.isClientSide()) {
             return InteractionResult.SUCCESS;
         }
-        return super.useItemOn(stack, state, level, pos, player, hand, hit);
+        if (!(level.getBlockEntity(pos) instanceof ITransmitterProvider provider) || provider.getTransmitter() == null) {
+            return super.useItemOn(stack, state, level, pos, player, hand, hit);
+        }
+        Transmitter<?, ?, ?> transmitter = provider.getTransmitter();
+        Direction clicked = resolveClickedEdge(hit, pos);
+        if (clicked == null) {
+            // 点击管道核心本体（非任何连接臂）：不属于任何边，不切换模式
+            return InteractionResult.PASS;
+        }
+        ConnectionType old = transmitter.getConnectionType(clicked);
+        boolean neighborIsTransmitter = level.getBlockEntity(pos.relative(clicked)) instanceof ITransmitterProvider;
+        ConnectionType next;
+        if (neighborIsTransmitter) {
+            next = old == ConnectionType.NONE ? ConnectionType.NORMAL : ConnectionType.NONE;
+        } else {
+            next = old == ConnectionType.PULL ? ConnectionType.NORMAL : ConnectionType.PULL;
+        }
+        transmitter.setConnectionTypeRaw(clicked, next);
+        transmitter.onModeChange(clicked);
+        transmitter.refreshConnections();
+        transmitter.rebuild();
+        provider.refreshRenderState();
+        // 显示键按边类型分流：设备边 pull/device_normal（输出/输入），管道间边 none/pipe_normal（断开/连接）
+        String modeKey = (next == ConnectionType.PULL) ? "pull"
+                : (next == ConnectionType.NORMAL && !neighborIsTransmitter ? "device_normal"
+                : (next == ConnectionType.NORMAL ? "pipe_normal" : next.getSerializedName()));
+        Component feedback = Component.translatable(ComponentHelper.getKey("connection_mode"))
+                .append(": ")
+                .append(Component.translatable(ComponentHelper.getKey("connection_mode." + modeKey)));
+        if (player instanceof ServerPlayer serverPlayer) {
+            serverPlayer.sendSystemMessage(feedback, true);
+        } else {
+            player.sendSystemMessage(feedback);
+        }
+        return InteractionResult.CONSUME;
     }
 
     @Override

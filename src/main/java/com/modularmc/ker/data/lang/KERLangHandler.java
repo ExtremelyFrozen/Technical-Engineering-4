@@ -65,6 +65,7 @@ public final class KERLangHandler {
         add("cable.tooltip.buffer", "Buffer: %s FE", "能量缓冲：%s FE");
         add("cable.tooltip.infinite", "Infinite", "无限");
         // 扳手切换连接模式的动作栏反馈（设备边：输出/输入；管道间边：连接/断开）
+        add("connection_mode", "Pipe connection mode", "管道连接模式");
         add("connection_mode.none", "Disconnected", "断开");
         add("connection_mode.normal", "Connected", "连接");
         add("connection_mode.push", "Output only", "仅输出");

@@ -98,6 +98,23 @@ public class NetworkLogicGameTest {
         });
     }
 
+    @TestHolder(value = "pipe_core_click_does_not_toggle", enabledByDefault = true)
+    @GameTest(required = true)
+    @EmptyTemplate(value = "5x5x5", floor = true)
+    public static void pipeCoreClickDoesNotToggle(ExtendedGameTestHelper helper) {
+        BlockPos pipePos = new BlockPos(1, 1, 1);
+        helper.setBlock(pipePos, KERBlocks.PIPE.get());
+        PipeBlockEntity pipe = helper.getBlockEntity(pipePos, PipeBlockEntity.class);
+
+        helper.runAtTickTime(5, () -> {
+            ConnectionType before = pipe.getTransmitter().getConnectionTypeRaw(Direction.WEST);
+            spannerUseOnCore(helper, pipePos, Direction.WEST);
+            helper.assertTrue(pipe.getTransmitter().getConnectionTypeRaw(Direction.WEST) == before,
+                    "clicking the pipe core (not a connection arm) must not toggle any edge mode");
+            helper.succeed();
+        });
+    }
+
     @TestHolder(value = "pipe_pipe_disconnect_toggle", enabledByDefault = true)
     @GameTest(required = true)
     @EmptyTemplate(value = "5x5x5", floor = true)
@@ -217,8 +234,19 @@ public class NetworkLogicGameTest {
         });
     }
 
-    /** 反射调用块侧 useItemOn（服务端交互路径）。 */
+    /** 反射调用块侧 useItemOn（服务端交互路径），落点位于指定面的连接臂上。 */
     private static InteractionResult spannerUseOn(ExtendedGameTestHelper helper, BlockPos rel, Direction face) {
+        Vec3 armPoint = Vec3.atCenterOf(helper.absolutePos(rel))
+                .add(face.getStepX() * 0.4, face.getStepY() * 0.4, face.getStepZ() * 0.4);
+        return invokeSpannerUseOn(helper, rel, face, armPoint);
+    }
+
+    /** 落点位于方块核心本体（非连接臂）。 */
+    private static InteractionResult spannerUseOnCore(ExtendedGameTestHelper helper, BlockPos rel, Direction face) {
+        return invokeSpannerUseOn(helper, rel, face, Vec3.atCenterOf(helper.absolutePos(rel)));
+    }
+
+    private static InteractionResult invokeSpannerUseOn(ExtendedGameTestHelper helper, BlockPos rel, Direction face, Vec3 hitVec) {
         try {
             var be = helper.getBlockEntity(rel, net.minecraft.world.level.block.entity.BlockEntity.class);
             BlockState state = be.getBlockState();
@@ -240,7 +268,7 @@ public class NetworkLogicGameTest {
             method.setAccessible(true);
             var player = helper.makeMockPlayer();
             BlockPos abs = helper.absolutePos(rel);
-            BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(abs), face, abs, false);
+            BlockHitResult hit = new BlockHitResult(hitVec, face, abs, false);
             return (InteractionResult) method.invoke(state.getBlock(), new ItemStack(KERItems.SPANNER.get()),
                     state, helper.getLevel(), abs, player, InteractionHand.MAIN_HAND, hit);
         } catch (Exception e) {

@@ -347,6 +347,7 @@
   "kenergyengineering.configuration.section.client": "Client",
   "kenergyengineering.configuration.section.common": "Common",
   "kenergyengineering.configuration.title": "Kenergy Engineering Configuration",
+  "kenergyengineering.connection_mode": "Pipe connection mode",
   "kenergyengineering.connection_mode.device_normal": "Input",
   "kenergyengineering.connection_mode.none": "Disconnected",
   "kenergyengineering.connection_mode.normal": "Connected",

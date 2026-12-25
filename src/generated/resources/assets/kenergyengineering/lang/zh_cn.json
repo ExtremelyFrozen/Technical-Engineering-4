@@ -347,6 +347,7 @@
   "kenergyengineering.configuration.section.client": "客户端",
   "kenergyengineering.configuration.section.common": "通用",
   "kenergyengineering.configuration.title": "科能工程:再技术化 配置",
+  "kenergyengineering.connection_mode": "管道连接模式",
   "kenergyengineering.connection_mode.device_normal": "输入",
   "kenergyengineering.connection_mode.none": "断开",
   "kenergyengineering.connection_mode.normal": "连接",
