@@ -66,9 +66,26 @@ public class BeaconBlockEntity extends RadiusMachineBlockEntity {
     }
 
     @Override
+    public boolean autoYRange() {
+        return true;
+    }
+
+    /**
+     * 模拟信标生效范围：水平 ±radius 方形，Y 轴由自动探测接管（世界内容底到内容顶），
+     * 与 {@link #applyEffect()} 查询框完全一致。
+     */
+    private AABB effectBox() {
+        int r = Math.max(0, radius);
+        int minY = autoRangeMinY();
+        int maxY = Math.max(minY, autoRangeMaxY());
+        return new AABB(
+                worldPosition.getX() - r, minY, worldPosition.getZ() - r,
+                worldPosition.getX() + r + 1, maxY + 1, worldPosition.getZ() + r + 1);
+    }
+
+    @Override
     public java.util.List<net.minecraft.world.phys.AABB> getRangeBoxes() {
-        // 模拟信标生效范围：以自身为中心的 AABB 球体（inflate(radius)）
-        return java.util.List.of(new net.minecraft.world.phys.AABB(worldPosition).inflate(radius));
+        return java.util.List.of(effectBox());
     }
 
     @Override
@@ -87,7 +104,7 @@ public class BeaconBlockEntity extends RadiusMachineBlockEntity {
     @Override
     public void applyEffect() {
         if (level == null) return;
-        AABB box = (new AABB(worldPosition)).inflate(radius);
+        AABB box = effectBox();
         List<Player> players = level.getEntitiesOfClass(Player.class, box);
         ItemStack stack = itemHandler.getStackInSlot(0);
         if (stack.isEmpty()) return;

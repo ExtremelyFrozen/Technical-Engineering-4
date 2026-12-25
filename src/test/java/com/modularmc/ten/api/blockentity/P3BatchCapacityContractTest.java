@@ -1021,10 +1021,10 @@ class QuarryMiningRangeContract {
         if (methodEnd < 0) methodEnd = methodStart + 1500;
         String methodBody = content.substring(methodStart, methodEnd);
 
-        // 垂直扫描下限：scanMine 单层处理 + scanY<1 挖尽早退（scanExhausted=scanY<=0），
-        // 到 y=1 为止（y=0 是基岩层）——垂直范围 1..machineY-1，非 getMinY。
-        assertTrue(methodBody.contains("scanY < 1") || methodBody.contains("scanY >= 1"),
-                "GREEN: scanMine 必须含垂直下限守卫（scanY < 1 挖尽早退或 scanY >= 1 循环）");
+        // 垂直扫描下限：scanMine 单层处理 + scanY < minScanY() 挖尽早退
+        // （1.21.1 自动 Y 语义：minScanY = autoRangeMinY() 探测到的世界内容底）——垂直范围 minScanY..machineY-1。
+        assertTrue(methodBody.contains("scanY < minScanY()"),
+                "GREEN: scanMine 必须含垂直下限守卫（scanY < minScanY() 挖尽早退）");
         // 垂直起点：machineY-1（机器正下方一层）
         int resetStart = content.indexOf("private void resetScanCursor()");
         assertTrue(resetStart >= 0, "resetScanCursor must exist");

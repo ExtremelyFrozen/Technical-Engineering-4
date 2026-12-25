@@ -118,6 +118,19 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
      */
     private static final int MAX_LAYER_SKIP = 32;
 
+    /** 上一次探测到的最小可挖层；内容变化（世界底抬高/降低）时决定是否复位游标。 */
+    private int lastScanMinY = Integer.MIN_VALUE;
+
+    /** 本机采掘底：自动探测到的世界内容底（{@link #autoRangeMinY()}），不写死 y=1。 */
+    private int minScanY() {
+        return autoRangeMinY();
+    }
+
+    @Override
+    public boolean autoYRange() {
+        return true;
+    }
+
     public boolean isScanFast() {
         return scanFast;
     }
@@ -165,13 +178,14 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
 
     @Override
     public java.util.List<net.minecraft.world.phys.AABB> getRangeBoxes() {
-        // 采矿场生效范围：水平 ±radius 方形，任意模式下都位于机器自身 Y 之下
-        // （从机器下方一格 machineY-1 向下到 y=0，不含机器本身）。
+        // 采矿场生效范围：水平 ±radius 方形，垂直从机器下方一格向下到自动探测到的世界内容底
+        // （不含机器本身）。
         int r = Math.max(0, radius);
-        int top = worldPosition.getY() - 1; // 机器下方一格
+        int bottom = autoRangeMinY();
+        int top = Math.max(worldPosition.getY() - 1, bottom); // 机器下方一格
         return java.util.List.of(new net.minecraft.world.phys.AABB(
-                worldPosition.getX() - r, 0, worldPosition.getZ() - r,
-                worldPosition.getX() + r + 1, Math.max(top, 0) + 1, worldPosition.getZ() + r + 1));
+                worldPosition.getX() - r, bottom, worldPosition.getZ() - r,
+                worldPosition.getX() + r + 1, top + 1, worldPosition.getZ() + r + 1));
     }
 
     @Override
@@ -245,9 +259,10 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
         // 停机时探测 lastScanRadius/lastMode 变化；运行态持续跟踪 lastMode，
         // 避免停机瞬间把既有状态误判为「变化」而误复位。
         if (scanCursorInitialized && scanExhausted()) {
-            if (lastScanRadius != radius || lastMode != mode) {
+            if (lastScanRadius != radius || lastMode != mode || lastScanMinY != minScanY()) {
                 lastScanRadius = radius;
                 lastMode = mode;
+                lastScanMinY = minScanY();
                 scanPassMined = false;
                 resetScanCursor();
             } else if (scanPassMined) {
@@ -452,7 +467,7 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
             scanCursorInitialized = true;
             initScanCursor();
         }
-        if (scanY < 1) {
+        if (scanY < minScanY()) {
             finishPass(); // 轮次收尾：挖尽 / 重扫一轮 / 等合规工具
             return false;
         }
@@ -512,11 +527,11 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
         if (scanFast || !layerHasBlock) {
             // 极速 或 本层全空气 → 跳过空气层直达下一非空气层（findNextNonAirLayer 按层限步）
             int next = findNextNonAirLayer(scanY - 1, MAX_LAYER_SKIP);
-            if (next > 0) {
+            if (next >= minScanY()) {
                 scanY = next;
             } else {
-                // 限步内未找到：推进 MAX_LAYER_SKIP 层继续（scanY 到 0 由 scanExhausted 判定挖尽）
-                scanY = Math.max(scanY - 1 - MAX_LAYER_SKIP, 0);
+                // 限步内未找到：推进 MAX_LAYER_SKIP 层继续（低于 minScanY 由 scanExhausted 判定挖尽）
+                scanY = Math.max(scanY - 1 - MAX_LAYER_SKIP, minScanY() - 1);
             }
         } else {
             scanY--;
@@ -547,16 +562,16 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
      * @param fromY     起始层（向下递减）
      * @param maxLayers 每调用最多检查的层数（限步防单 tick 长循环）；
      *                  ≤0 表示不限步（initScanCursor 首次初始化用）
-     * @return 非空气层的 Y；限步内或到 1 层为止无可挖层时返回 -1
+     * @return 非空气层的 Y；限步内或到可挖下界 minScanY() 为止无可挖层时返回 minScanY() - 1
      */
     private int findNextNonAirLayer(int fromY, int maxLayers) {
         if (level == null) {
-            return -1;
+            return minScanY() - 1;
         }
         int mx = worldPosition.getX();
         int mz = worldPosition.getZ();
         Map<Long, ChunkAccess> cache = new HashMap<>(9);
-        int limit = (maxLayers <= 0) ? 1 : Math.max(fromY - maxLayers + 1, 1);
+        int limit = (maxLayers <= 0) ? minScanY() : Math.max(fromY - maxLayers + 1, minScanY());
         for (int y = fromY; y >= limit; y--) {
             for (int dx = -radius; dx <= radius; dx++) {
                 for (int dz = -radius; dz <= radius; dz++) {
@@ -567,7 +582,7 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
                 }
             }
         }
-        return -1;
+        return minScanY() - 1;
     }
 
     /**
@@ -628,26 +643,26 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
      */
     private void initScanCursor() {
         int startY = worldPosition.getY() - 1;
-        if (scanY < 1 || scanY > startY) {
+        if (scanY < minScanY() || scanY > startY) {
             scanY = startY;
         }
         passStartY = scanY;
         passBlockedByTool = false;
         if (scanFast) {
             int y = findNextNonAirLayer(scanY, 0); // 首次初始化：不限步扫到底
-            scanY = y < 1 ? 0 : y;
+            scanY = y < minScanY() ? minScanY() - 1 : y;
         }
         scanX = -radius;
         scanZ = -radius;
     }
 
     /**
-     * 挖尽判定：scanY 到达 0（或极速模式无可挖层）。
+     * 挖尽判定：scanY 低于自动探测到的世界内容底 minScanY()（或极速模式无可挖层）。
      * 返回 true 表示矿已挖尽；停机由 {@link #conditionStart()} 门禁 +
      * {@link #applyEffect()} 早退执行（单元 B），恢复经 {@link #rpcToggleScanFast} / tick()。
      */
     public boolean scanExhausted() {
-        return scanY <= 0;
+        return scanY < minScanY();
     }
 
     /**

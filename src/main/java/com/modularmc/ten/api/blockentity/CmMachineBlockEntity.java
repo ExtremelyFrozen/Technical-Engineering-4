@@ -121,6 +121,71 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     @DescSynced
     public boolean rangeVisible = false;
 
+    // ───── 自动 Y 轴：探测结果（不持久化、不同步，两侧各按本地区块计算）─────
+    /** 最近一次探测到的世界内容底 / 顶（含端点）。 */
+    private int autoExtentMinY;
+    private int autoExtentMaxY;
+    /** 探测结果是否可用；false 时退回维度声明高度兜底。 */
+    private boolean autoExtentValid;
+    /** 下一次允许探测的 gameTime，用于刷新周期与失败重试。 */
+    private long autoExtentNextProbe;
+
+    /**
+     * Y 轴是否由设备自动接管（采矿场 / 模拟信标为 true）。为 true 时设备的 Y 边界
+     * 由 {@link #autoRangeMinY()} / {@link #autoRangeMaxY()} 给出——这两个端点是设备
+     * 自己探测出来的世界内容范围，不是维度声明高度。
+     */
+    public boolean autoYRange() {
+        return false;
+    }
+
+    /** 自动 Y 下界（含）：设备自主探测到的世界内容底。 */
+    public int autoRangeMinY() {
+        return autoExtentValid ? autoExtentMinY : declaredMinY();
+    }
+
+    /** 自动 Y 上界（含）：设备自主探测到的世界内容顶。 */
+    public int autoRangeMaxY() {
+        return autoExtentValid ? autoExtentMaxY : declaredMaxY();
+    }
+
+    /** 首次探测出结果前的兜底下界：维度声明的最低构建高度。 */
+    private int declaredMinY() {
+        return level == null ? -64 : level.getMinY();
+    }
+
+    /** 首次探测出结果前的兜底上界：维度声明的最高构建高度。 */
+    private int declaredMaxY() {
+        return level == null ? 319 : level.getMaxY();
+    }
+
+    /** 探测采样半径（区块），默认盖住机器周边 48×48 格。 */
+    protected int autoExtentChunkRadius() {
+        return VerticalExtent.DEFAULT_CHUNK_RADIUS;
+    }
+
+    /**
+     * 重探自动 Y 轴的范围：只对 {@link #autoYRange()} 为 true 的机型生效，服务端按本地
+     * 已加载区块计算（不加载区块、不加网络通道）。内容范围会随玩家挖 / 建变化，故按
+     * {@link VerticalExtent#REFRESH_TICKS} 周期刷新；采样区没加载好时 {@link VerticalExtent#RETRY_TICKS} 后重试。
+     */
+    protected void refreshAutoYExtent() {
+        if (level == null || !autoYRange()) {
+            return;
+        }
+        long now = level.getGameTime();
+        if (now < autoExtentNextProbe) {
+            return;
+        }
+        VerticalExtent.Extent probed = VerticalExtent.probe(level, worldPosition, autoExtentChunkRadius());
+        autoExtentNextProbe = now + (probed == null ? VerticalExtent.RETRY_TICKS : VerticalExtent.REFRESH_TICKS);
+        if (probed != null) {
+            autoExtentValid = true;
+            autoExtentMinY = probed.minY();
+            autoExtentMaxY = probed.maxY();
+        }
+    }
+
     /**
      * 应用工具/武器附魔开关：控制采矿场/破坏器（工具时运/精准等）与啃噬者（武器伤害附魔）
      * 是否应用工具槽物品的附魔效果。默认开启（应用附魔），经 {@link #rpcToggleUseEnchantments} 切换。
@@ -591,6 +656,8 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
 
     public void doBaseData() {
         initMachine();
+        // 放在 energyStorage 早退之前：自动 Y 轴是工作区事实，与能量是否就绪无关
+        refreshAutoYExtent();
         if (energyStorage == null) return;
         resetUpgradeEffects();
         // ── Single apply: reset then apply exactly once per doBaseData cycle ──

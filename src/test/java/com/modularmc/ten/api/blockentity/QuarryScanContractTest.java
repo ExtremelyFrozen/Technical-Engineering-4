@@ -137,8 +137,8 @@ class QuarryScanContractTest {
         void scanExhausted_returnsTrueWhenScanYAtZero() throws Exception {
             var content = quarrySource();
             String body = methodBody(content, "public boolean scanExhausted()", "public void rpcToggleScanFast", 200);
-            assertTrue(body.contains("scanY <= 0"),
-                    "scanY 到 0 即判定挖尽（极速模式无可挖层同样归 0）");
+            assertTrue(body.contains("scanY < minScanY()"),
+                    "scanY 低于自动探测到的世界内容底 minScanY() 即判定挖尽（1.21.1 自动 Y 语义）");
         }
 
         @Test
