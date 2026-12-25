@@ -29,6 +29,8 @@ import com.lowdragmc.lowdraglib2.gui.factory.BlockUIMenuType;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
+import com.lowdragmc.lowdraglib2.syncdata.annotation.DescSynced;
+import com.lowdragmc.lowdraglib2.syncdata.annotation.Persisted;
 import com.mojang.serialization.Codec;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 
@@ -45,6 +47,14 @@ public class CableBlockEntity extends CmBlockEntity implements ITransmitterProvi
 
     public final EnergyTransmitter transmitter;
     private boolean chunkUnloading;
+
+    /**
+     * 输出面位图镜像（bit d = Direction d 为 PULL）：LDLib2 @DescSynced 同步到客户端，
+     * 供 Jade 显示哪些面处于主动抽取模式；服务端在 notifyChanges 后重写。
+     */
+    @Persisted
+    @DescSynced
+    public byte pullFacesMask;
 
     public CableBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -73,8 +83,20 @@ public class CableBlockEntity extends CmBlockEntity implements ITransmitterProvi
 
     @Override
     public void notifyChanges() {
+        refreshPullFacesMask();
         markDirty();
         refreshRenderState();
+    }
+
+    /** 重算输出面位图镜像（服务端；@DescSynced 变化时自动推客户端）。 */
+    private void refreshPullFacesMask() {
+        byte mask = 0;
+        for (Direction d : Direction.values()) {
+            if (transmitter.getConnectionTypeRaw(d) == ConnectionType.PULL) {
+                mask |= (byte) (1 << d.ordinal());
+            }
+        }
+        pullFacesMask = mask;
     }
 
     @Override

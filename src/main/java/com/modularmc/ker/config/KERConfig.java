@@ -52,6 +52,10 @@ public final class KERConfig {
         // static holder only
     }
 
+    private static String key(String path) {
+        return KER.MOD_ID + ".configuration." + path;
+    }
+
     // ── Config sections ───────────────────────────────────────────────
 
     /**
@@ -77,62 +81,77 @@ public final class KERConfig {
 
         MachineConfig(ModConfigSpec.Builder builder) {
             builder.push("machine")
-                    .comment("Machine-related configuration options");
+                    .comment("Machine-related configuration options")
+                    .translation(key("machine"));
 
             energyMultiplier = builder
                     .comment("Global energy multiplier for all machines")
+                    .translation(key("machine.energyMultiplier"))
                     .defineInRange("energyMultiplier", 1.0, 0.01, 100.0);
 
             baseEnergyCapacity = builder
                     .comment("Base energy capacity for machines")
+                    .translation(key("machine.baseEnergyCapacity"))
                     .defineInRange("baseEnergyCapacity", 10000, 1000, 1_000_000_000);
 
             enableSmelter = builder
                     .comment("Enable the Smelter machine")
+                    .translation(key("machine.enableSmelter"))
                     .define("enableSmelter", true);
 
             enablePulverizer = builder
                     .comment("Enable the Pulverizer machine")
+                    .translation(key("machine.enablePulverizer"))
                     .define("enablePulverizer", true);
 
             enableCompressor = builder
                     .comment("Enable the Compressor machine")
+                    .translation(key("machine.enableCompressor"))
                     .define("enableCompressor", true);
 
             enableRefiner = builder
                     .comment("Enable the Refiner machine")
+                    .translation(key("machine.enableRefiner"))
                     .define("enableRefiner", true);
 
             enableInductionFurnace = builder
                     .comment("Enable the Induction Furnace machine")
+                    .translation(key("machine.enableInductionFurnace"))
                     .define("enableInductionFurnace", true);
 
             enablePsionicant = builder
                     .comment("Enable the Psionicant machine")
+                    .translation(key("machine.enablePsionicant"))
                     .define("enablePsionicant", true);
 
             enableBeacon = builder
                     .comment("Enable the Beacon machine")
+                    .translation(key("machine.enableBeacon"))
                     .define("enableBeacon", true);
 
             enableMobRipper = builder
                     .comment("Enable the Mob Ripper machine")
+                    .translation(key("machine.enableMobRipper"))
                     .define("enableMobRipper", true);
 
             enableQuarry = builder
                     .comment("Enable the Quarry machine")
+                    .translation(key("machine.enableQuarry"))
                     .define("enableQuarry", true);
 
             enableEnchantmentFlusher = builder
                     .comment("Enable the Enchantment Flusher machine")
+                    .translation(key("machine.enableEnchantmentFlusher"))
                     .define("enableEnchantmentFlusher", true);
 
             enableCondenser = builder
                     .comment("Enable the Condenser machine")
+                    .translation(key("machine.enableCondenser"))
                     .define("enableCondenser", true);
 
             enableFarmManager = builder
                     .comment("Enable the Farm Manager machine")
+                    .translation(key("machine.enableFarmManager"))
                     .define("enableFarmManager", true);
 
             builder.pop();
@@ -209,26 +228,32 @@ public final class KERConfig {
 
         EnergyUnitConfig(ModConfigSpec.Builder builder) {
             builder.push("energyUnit")
-                    .comment("Energy Unit item configuration");
+                    .comment("Energy Unit item configuration")
+                    .translation(key("energyUnit"));
 
             maxEnergy = builder
                     .comment("Maximum energy storage of the Energy Unit")
+                    .translation(key("energyUnit.maxEnergy"))
                     .defineInRange("maxEnergy", 400_000, 1000, 100_000_000);
 
             chargeRate = builder
                     .comment("Energy Unit charge rate (FE/t)")
+                    .translation(key("energyUnit.chargeRate"))
                     .defineInRange("chargeRate", 2_000, 1, 100_000);
 
             inputRate = builder
                     .comment("Energy Unit input rate (FE/t)")
+                    .translation(key("energyUnit.inputRate"))
                     .defineInRange("inputRate", 2_000, 1, 100_000);
 
             outputRate = builder
                     .comment("Energy Unit output rate (FE/t)")
+                    .translation(key("energyUnit.outputRate"))
                     .defineInRange("outputRate", 2_000, 1, 100_000);
 
             chargingDefault = builder
                     .comment("Default charging mode for new Energy Units")
+                    .translation(key("energyUnit.chargingDefault"))
                     .define("chargingDefault", false);
 
             builder.pop();
@@ -265,12 +290,15 @@ public final class KERConfig {
 
         FarmConfig(ModConfigSpec.Builder builder) {
             builder.push("farm")
-                    .comment("Farm Manager crop configuration");
+                    .comment("Farm Manager crop configuration")
+                    .translation(key("farm"));
 
             bushCrops = builder
                     .comment("List of bush crop block IDs that the Farm Manager can harvest")
-                    .defineList("bushCrops",
+                    .translation(key("farm.bushCrops"))
+                    .defineListAllowEmpty("bushCrops",
                             List.of("minecraft:sweet_berry_bush"),
+                            () -> "minecraft:sweet_berry_bush",
                             o -> o instanceof String);
 
             builder.pop();
@@ -291,18 +319,44 @@ public final class KERConfig {
 
         public final ModConfigSpec.BooleanValue showMachineHUD;
         public final ModConfigSpec.BooleanValue showCableHUD;
+        public final ModConfigSpec.BooleanValue panelAnimationEnabled;
+        public final ModConfigSpec.IntValue panelAnimationSpeed;
+        public final ModConfigSpec.IntValue upgradePanelAnimationSpeed;
 
         ClientConfig(ModConfigSpec.Builder builder) {
             builder.push("client")
-                    .comment("Client-side HUD configuration");
+                    .comment("Client-side HUD configuration")
+                    .translation(key("client"));
 
             showMachineHUD = builder
                     .comment("Show machine HUD overlay")
+                    .translation(key("client.showMachineHUD"))
                     .define("showMachineHUD", true);
 
             showCableHUD = builder
                     .comment("Show cable HUD overlay")
+                    .translation(key("client.showCableHUD"))
                     .define("showCableHUD", true);
+
+            builder.pop();
+
+            // 展开面板动画：统一速度与升级面板独立覆盖，均以 px/tick 计。
+            builder.push("panelAnimation")
+                    .comment("Expandable panel animation")
+                    .translation(key("panelAnimation"));
+
+            panelAnimationEnabled = builder
+                    .comment("Enable expand/collapse animation for config & upgrade panels. False = instant toggle")
+                    .translation(key("panelAnimation.enabled"))
+                    .define("enabled", true);
+            panelAnimationSpeed = builder
+                    .comment("Common panel expand speed (px per tick). Higher = faster. Applies when per-panel override is 0")
+                    .translation(key("panelAnimation.speed"))
+                    .defineInRange("speed", 6, 1, 100);
+            upgradePanelAnimationSpeed = builder
+                    .comment("Upgrade panel expand speed override (px per tick). 0 = use common speed")
+                    .translation(key("panelAnimation.upgradeSpeed"))
+                    .defineInRange("upgradeSpeed", 0, 0, 100);
 
             builder.pop();
         }
@@ -313,6 +367,21 @@ public final class KERConfig {
 
         public boolean showCableHUD() {
             return showCableHUD.get();
+        }
+
+        /** 升级面板独立速度为 0 时回退统一速度；动画关闭时返回 Integer.MAX_VALUE（单 tick 直达目标宽）。 */
+        public int panelAnimationSpeed(String panel) {
+            if (!panelAnimationEnabled.get()) {
+                return Integer.MAX_VALUE;
+            }
+            if ("upgrade".equals(panel) && upgradePanelAnimationSpeed.get() > 0) {
+                return upgradePanelAnimationSpeed.get();
+            }
+            return panelAnimationSpeed.get();
+        }
+
+        private static String key(String path) {
+            return KER.MOD_ID + ".configuration." + path;
         }
     }
 

@@ -114,7 +114,7 @@ class LangDataGenerationContractTest {
     }
 
     // ════════════════════════════════════════════════════════════════
-    // 3. Generated locales are exactly en_us + zh_cn
+    // 3. Generated locales are exactly en_us + zh_cn + en_ud
     // ════════════════════════════════════════════════════════════════
 
     @Test
@@ -129,8 +129,13 @@ class LangDataGenerationContractTest {
                 .map(f -> f.getName().replace(".json", ""))
                 .collect(Collectors.toSet());
 
-        assertEquals(Set.of("en_us", "zh_cn"), jsonFiles,
-                "Only en_us.json and zh_cn.json should exist in generated lang dir");
+        assertEquals(Set.of("en_us", "zh_cn", "en_ud"), jsonFiles,
+                "Only en_us.json, zh_cn.json and en_ud.json should exist in generated lang dir");
+
+        var en = readJson("en_us");
+        var ud = readJson("en_ud");
+        assertEquals(en.keySet(), ud.keySet(),
+                "en_ud must mirror every en_us key");
     }
 
     // ════════════════════════════════════════════════════════════════

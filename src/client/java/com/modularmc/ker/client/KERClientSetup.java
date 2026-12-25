@@ -8,10 +8,13 @@ import com.modularmc.ker.common.data.KERBlockEntities;
 
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterBlockStateModels;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 
 /**
@@ -41,11 +44,16 @@ public class KERClientSetup {
         // to the JEI plugin without requiring an integrated server.
         KERClientRecipeCache.init();
 
+        // 配置界面入口：NeoForge 自带的 ConfigurationScreen 靠 IConfigScreenFactory 扩展点被发现，
+        // 不注册则 Mods 界面不显示 Config 按钮；注册留在客户端源集，专用服务器不会加载这些类型。
+        ModList.get().getModContainerById(KER.MOD_ID).ifPresent(container -> container
+                .registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new));
+
         // 注册范围显示（Range Display）客户端渲染器到所有有工作生效范围的机器
         registerRangeDisplayRenderers();
 
         // 指南书客户端注册：GuideME 缺席时不加载相关类
-        if (net.neoforged.fml.ModList.get().isLoaded("guideme")) {
+        if (ModList.get().isLoaded("guideme")) {
             com.modularmc.ker.client.guide.KERGuideMeClient.init();
         }
     }

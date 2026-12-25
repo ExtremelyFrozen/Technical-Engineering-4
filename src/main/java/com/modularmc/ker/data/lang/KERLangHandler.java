@@ -42,6 +42,7 @@ public final class KERLangHandler {
         addJeiEngine();
         addEmi();
         addJade();
+        addConfig();
     }
 
     // ── Directions ──────────────────────────────────────────────────
@@ -104,6 +105,7 @@ public final class KERLangHandler {
         add("pipe.jade.io_rate", "Transfer: %s item / 5 ticks", "传输速率: %s 物品/5 tick");
         add("pipe.jade.buffer", "Buffer: %s x%s", "缓冲: %s x%s");
         add("pipe.jade.pull_side", "Pull: %s", "抽入: %s");
+        add("jade.auto_extract", "Output faces: %s", "输出面：%s");
         // 扳手配置管道连接端为抽入点（管道主动拉取）的反馈消息
         add("pipe.pull_side.enabled", "Pull side %s enabled", "%s 抽入点已启用");
         add("pipe.pull_side.disabled", "Pull side %s disabled", "%s 抽入点已禁用");
@@ -447,6 +449,118 @@ public final class KERLangHandler {
         ZH_ENTRIES.put("config.jade.plugin_kenergyengineering.channel_status", "频道状态");
         EN_ENTRIES.put("config.jade.plugin_kenergyengineering.pipe_status", "Pipe Status");
         ZH_ENTRIES.put("config.jade.plugin_kenergyengineering.pipe_status", "管道状态");
+        EN_ENTRIES.put("config.jade.plugin_kenergyengineering.pipe_pull", "Pipe Output Faces");
+        ZH_ENTRIES.put("config.jade.plugin_kenergyengineering.pipe_pull", "管道输出面");
+    }
+
+    // ── Config screen (NeoForge ConfigurationScreen) ─────────────────
+    private static void addConfig() {
+        addRaw("kenergyengineering.configuration.title", "Kenergy Engineering Configuration", "科能工程:再技术化 配置");
+        addRaw("kenergyengineering.configuration.section.common", "Common", "通用");
+        addRaw("kenergyengineering.configuration.section.client", "Client", "客户端");
+
+        addRaw("kenergyengineering.configuration.client", "Client", "客户端");
+        addRaw("kenergyengineering.configuration.client.tooltip",
+                "Client-side display options; never affects server behaviour.",
+                "客户端显示选项，不影响服务端行为。");
+        addRaw("kenergyengineering.configuration.client.showMachineHUD", "Show machine HUD", "显示机器 HUD");
+        addRaw("kenergyengineering.configuration.client.showMachineHUD.tooltip",
+                "Show the machine information overlay on HUD.", "在 HUD 上显示机器信息栏。");
+        addRaw("kenergyengineering.configuration.client.showCableHUD", "Show cable HUD", "显示线缆 HUD");
+        addRaw("kenergyengineering.configuration.client.showCableHUD.tooltip",
+                "Show the cable network statistics overlay on HUD.", "在 HUD 上显示线缆的能量传输统计。");
+
+        addRaw("kenergyengineering.configuration.machine", "Machines", "机器");
+        addRaw("kenergyengineering.configuration.machine.tooltip",
+                "Defaults shared by every machine of the same type.",
+                "同一类机器共享的默认参数。");
+        addRaw("kenergyengineering.configuration.machine.energyMultiplier", "Energy multiplier", "能量倍率");
+        addRaw("kenergyengineering.configuration.machine.energyMultiplier.tooltip",
+                "Global energy multiplier applied to every machine.", "作用于所有机器的全局能量倍率。");
+        addRaw("kenergyengineering.configuration.machine.baseEnergyCapacity", "Base energy capacity", "基础能量容量");
+        addRaw("kenergyengineering.configuration.machine.baseEnergyCapacity.tooltip",
+                "Base FE buffer of a machine before upgrades.", "升级前机器自身的能量缓冲上限（FE）。");
+        addMachineToggleConfig("enableSmelter", "Smelter", "熔炼机");
+        addMachineToggleConfig("enablePulverizer", "Pulverizer", "粉碎机");
+        addMachineToggleConfig("enableCompressor", "Compressor", "压缩机");
+        addMachineToggleConfig("enableRefiner", "Refiner", "精炼机");
+        addMachineToggleConfig("enableInductionFurnace", "Induction Furnace", "感应炉");
+        addMachineToggleConfig("enablePsionicant", "Psionicant", "灵能处理器");
+        addMachineToggleConfig("enableBeacon", "Beacon Simulator", "信标模拟机");
+        addMachineToggleConfig("enableMobRipper", "Mob Ripper", "生物啃噬者");
+        addMachineToggleConfig("enableQuarry", "Quarry", "采矿场");
+        addMachineToggleConfig("enableEnchantmentFlusher", "Enchantment Flusher", "祛魔机");
+        addMachineToggleConfig("enableCondenser", "Matter Condenser", "物质结晶器");
+        addMachineToggleConfig("enableFarmManager", "Farm Manager", "农场管理机");
+
+        addRaw("kenergyengineering.configuration.energyUnit", "Portable Energy Unit", "便携式能量单元");
+        addRaw("kenergyengineering.configuration.energyUnit.tooltip",
+                "Charging and output behaviour of Portable Energy Units.",
+                "便携式能量单元的充电与输出行为。");
+        addRaw("kenergyengineering.configuration.energyUnit.maxEnergy", "Maximum energy", "最大能量");
+        addRaw("kenergyengineering.configuration.energyUnit.maxEnergy.tooltip",
+                "Base energy stored by one Portable Energy Unit before upgrades (FE).", "单个便携式能量单元升级前的基准储能（FE）。");
+        addRaw("kenergyengineering.configuration.energyUnit.chargeRate", "Charge rate (FE/t)", "充电速率（FE/t）");
+        addRaw("kenergyengineering.configuration.energyUnit.chargeRate.tooltip",
+                "How fast a Portable Energy Unit charges other items.", "便携式能量单元给其它物品充能的速率。");
+        addRaw("kenergyengineering.configuration.energyUnit.inputRate", "Input rate (FE/t)", "输入速率（FE/t）");
+        addRaw("kenergyengineering.configuration.energyUnit.inputRate.tooltip",
+                "Energy accepted per tick from outside.", "每 tick 可从外部接收的能量上限。");
+        addRaw("kenergyengineering.configuration.energyUnit.outputRate", "Output rate (FE/t)", "输出速率（FE/t）");
+        addRaw("kenergyengineering.configuration.energyUnit.outputRate.tooltip",
+                "Energy emitted per tick to outside.", "每 tick 可向外部输出的能量上限。");
+        addRaw("kenergyengineering.configuration.energyUnit.chargingDefault", "Charging mode by default", "默认充电模式");
+        addRaw("kenergyengineering.configuration.energyUnit.chargingDefault.tooltip",
+                "Initial mode of a newly crafted Portable Energy Unit.", "新制作的便携式能量单元的初始模式。");
+
+        addRaw("kenergyengineering.configuration.farm", "Farm Manager", "农场管理机");
+        addRaw("kenergyengineering.configuration.farm.tooltip",
+                "Block lists the Farm Manager harvests.", "农场管理机识别的作物方块列表。");
+        addRaw("kenergyengineering.configuration.farm.bushCrops", "Bush crop blocks", "灌木状作物");
+        addRaw("kenergyengineering.configuration.farm.bushCrops.tooltip",
+                "Block IDs harvested as bushes (multi-tile crops) instead of by age.",
+                "按灌木整体收获（而非按生长阶段）的作物方块 id 列表。");
+
+        addRaw("kenergyengineering.configuration.compat", "Neighbour mod compatibility", "邻居模组兼容");
+        addRaw("kenergyengineering.configuration.compat.tooltip",
+                "Which compat sources are active, and which mod provides a shared material.",
+                "哪些兼容来源生效，同种材料由哪个模组提供。");
+        addRaw("kenergyengineering.configuration.compat.disabledSources", "Disabled compat sources", "关闭的兼容来源");
+        addRaw("kenergyengineering.configuration.compat.disabledSources.tooltip",
+                "Sources whose compat recipes are dropped at load time and hidden in JEI, e.g. enderio_evolution.",
+                "列出的来源其兼容配方在加载期整体消失，JEI 也不再显示，例如 enderio_evolution。");
+        addRaw("kenergyengineering.configuration.compat.providerPriority", "Material provider priority", "材料归属优先级");
+        addRaw("kenergyengineering.configuration.compat.providerPriority.tooltip",
+                "Best first. Decides which mod owns an item when several mods ship the same material (ore chain, alloys). A switched-off source is skipped here too.",
+                "从优到劣排列。同一种材料（矿石链、合金）由列表中最先「已加载且未被关闭」的模组提供。");
+
+        addRaw("kenergyengineering.configuration.panelAnimation", "Panel Animation", "面板动画");
+        addRaw("kenergyengineering.configuration.panelAnimation.tooltip",
+                "Expand/collapse animation of the config and upgrade panels.",
+                "配置面板与升级面板的展开、收起动画。");
+        addRaw("kenergyengineering.configuration.panelAnimation.enabled", "Enable panel animation", "启用面板展开动画");
+        addRaw("kenergyengineering.configuration.panelAnimation.enabled.tooltip",
+                "Animate the config & upgrade panels expanding/collapsing. Disable for instant toggle.",
+                "配置面板与升级面板展开/收起时播放动画。关闭后立即展开/收起（无动画）。");
+        addRaw("kenergyengineering.configuration.panelAnimation.speed", "Common panel speed (px/tick)", "通用面板速度（像素/tick）");
+        addRaw("kenergyengineering.configuration.panelAnimation.speed.tooltip",
+                "Expand/collapse speed shared by all panels. Higher = faster. Per-panel override takes precedence when nonzero.",
+                "所有展开面板共用的展开/收起速度，数值越大越快。面板独立速度非 0 时优先生效。");
+        addRaw("kenergyengineering.configuration.panelAnimation.upgradeSpeed", "Upgrade panel speed override (px/tick)", "升级面板独立速度（像素/tick）");
+        addRaw("kenergyengineering.configuration.panelAnimation.upgradeSpeed.tooltip",
+                "Speed override for the upgrade panel only. 0 = use common speed.",
+                "仅升级面板使用的独立展开/收起速度，0 = 使用通用面板速度。");
+    }
+
+    private static void addMachineToggleConfig(String path, String en, String cn) {
+        addRaw("kenergyengineering.configuration.machine." + path, "Enable the " + en, "启用" + cn);
+        addRaw("kenergyengineering.configuration.machine." + path + ".tooltip",
+                "Whether the " + en + " is available.", cn + "是否可用。");
+    }
+
+    private static void addRaw(String key, String en, String cn) {
+        EN_ENTRIES.put(key, en);
+        ZH_ENTRIES.put(key, cn);
     }
 
     // ════════════════════════════════════════════════════════════════

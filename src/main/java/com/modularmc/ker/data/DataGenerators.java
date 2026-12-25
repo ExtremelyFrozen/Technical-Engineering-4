@@ -5,7 +5,9 @@ import com.modularmc.ker.common.data.KERBlocks;
 import com.modularmc.ker.common.data.KERCreativeModeTabs;
 import com.modularmc.ker.common.data.KERFluids;
 import com.modularmc.ker.common.data.KERItems;
+import com.modularmc.ker.data.lang.EnglishUpsideDown;
 import com.modularmc.ker.data.lang.KERLangHandler;
+import com.modularmc.ker.data.lang.KERTagLangGen;
 
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -14,6 +16,7 @@ import net.neoforged.neoforge.common.data.DatapackBuiltinEntriesProvider;
 import net.neoforged.neoforge.common.data.LanguageProvider;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
 
+import java.util.LinkedHashMap;
 import java.util.Set;
 
 /**
@@ -33,36 +36,31 @@ import java.util.Set;
 public class DataGenerators {
 
     /**
-     * Private nested language provider that generates en_us or zh_cn from paired
-     * data sources. Single {@link #addTranslations()} structure for both locales —
-     * locale parameter selects EN vs ZH data source. Never writes duplicate keys.
+     * Private nested language provider that generates en_us, zh_cn or en_ud from paired
+     * data sources. Single {@link #addTranslations()} structure for all locales —
+     * locale selects the data source. Never writes duplicate keys.
      */
     private static final class LangProvider extends LanguageProvider {
 
-        private final boolean isEnglish;
+        private final String locale;
 
         LangProvider(net.minecraft.data.PackOutput output, String locale) {
             super(output, KER.MOD_ID, locale);
-            this.isEnglish = "en_us".equals(locale);
+            this.locale = locale;
         }
 
         @Override
         protected void addTranslations() {
-            if (isEnglish) {
-                KERBlocks.EN_NAMES.forEach((id, name) -> addBlockName(id, name));
-                KERItems.EN_NAMES.forEach((id, name) -> addItemName(id, name));
-                KERFluids.EN_NAMES.forEach((id, name) -> addBlockName(id, name));
-                KERLangHandler.EN_ENTRIES.forEach(this::add);
-                KERCreativeModeTabs.EN_NAMES.forEach(this::add);
-                KERItems.EN_NAMES.forEach((id, name) -> add(KER.MOD_ID + "." + id, name));
-                KERBlocks.EN_NAMES.forEach((id, name) -> add(KER.MOD_ID + "." + id, name));
-                KERFluids.EN_FLUID_KEYS.forEach(this::add);
-                KERFluids.EN_NAMES.forEach((id, en) -> add("item." + KER.MOD_ID + "." + id + "_bucket", en + " Bucket"));
+            if ("en_ud".equals(locale)) {
+                englishEntries().forEach((key, value) -> add(key, EnglishUpsideDown.flip(value)));
+            } else if ("en_us".equals(locale)) {
+                englishEntries().forEach(this::add);
             } else {
-                KERBlocks.ZH_NAMES.forEach((id, name) -> addBlockName(id, name));
-                KERItems.ZH_NAMES.forEach((id, name) -> addItemName(id, name));
-                KERFluids.ZH_NAMES.forEach((id, name) -> addBlockName(id, name));
+                KERBlocks.ZH_NAMES.forEach((id, name) -> add("block." + KER.MOD_ID + "." + id, name));
+                KERItems.ZH_NAMES.forEach((id, name) -> add("item." + KER.MOD_ID + "." + id, name));
+                KERFluids.ZH_NAMES.forEach((id, name) -> add("block." + KER.MOD_ID + "." + id, name));
                 KERLangHandler.ZH_ENTRIES.forEach(this::add);
+                KERTagLangGen.ZH_ENTRIES.forEach(this::add);
                 KERCreativeModeTabs.ZH_NAMES.forEach(this::add);
                 KERItems.ZH_NAMES.forEach((id, name) -> add(KER.MOD_ID + "." + id, name));
                 KERBlocks.ZH_NAMES.forEach((id, name) -> add(KER.MOD_ID + "." + id, name));
@@ -70,14 +68,25 @@ public class DataGenerators {
                 KERFluids.ZH_NAMES.forEach((id, cn) -> add("item." + KER.MOD_ID + "." + id + "_bucket", cn + "桶"));
             }
         }
+    }
 
-        private void addBlockName(String id, String name) {
-            add("block." + KER.MOD_ID + "." + id, name);
-        }
-
-        private void addItemName(String id, String name) {
-            add("item." + KER.MOD_ID + "." + id, name);
-        }
+    /**
+     * 英文条目全集（en_us 原样写入，en_ud 由 {@link EnglishUpsideDown#flip} 翻转）。
+     * 键顺序与原 en_us 生成顺序一致，重复键后写覆盖前写，与 LanguageProvider 去重一致。
+     */
+    private static LinkedHashMap<String, String> englishEntries() {
+        var entries = new LinkedHashMap<String, String>();
+        KERBlocks.EN_NAMES.forEach((id, name) -> entries.put("block." + KER.MOD_ID + "." + id, name));
+        KERItems.EN_NAMES.forEach((id, name) -> entries.put("item." + KER.MOD_ID + "." + id, name));
+        KERFluids.EN_NAMES.forEach((id, name) -> entries.put("block." + KER.MOD_ID + "." + id, name));
+        entries.putAll(KERLangHandler.EN_ENTRIES);
+        entries.putAll(KERTagLangGen.EN_ENTRIES);
+        entries.putAll(KERCreativeModeTabs.EN_NAMES);
+        KERItems.EN_NAMES.forEach((id, name) -> entries.put(KER.MOD_ID + "." + id, name));
+        KERBlocks.EN_NAMES.forEach((id, name) -> entries.put(KER.MOD_ID + "." + id, name));
+        entries.putAll(KERFluids.EN_FLUID_KEYS);
+        KERFluids.EN_NAMES.forEach((id, en) -> entries.put("item." + KER.MOD_ID + "." + id + "_bucket", en + " Bucket"));
+        return entries;
     }
 
     @SubscribeEvent
@@ -85,9 +94,10 @@ public class DataGenerators {
         var generator = event.getGenerator();
         var output = generator.getPackOutput();
 
-        // TWO language providers — same structure, different locale
+        // THREE language providers — en_us, zh_cn and flipped en_ud
         generator.addProvider(true, new LangProvider(output, "en_us"));
         generator.addProvider(true, new LangProvider(output, "zh_cn"));
+        generator.addProvider(true, new LangProvider(output, "en_ud"));
 
         // Matrix validator — runs before recipe providers to catch
         // registration-recipe mismatches early (fail-fast only, no file output)

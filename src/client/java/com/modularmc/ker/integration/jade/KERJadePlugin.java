@@ -27,5 +27,6 @@ public class KERJadePlugin implements IWailaPlugin {
     public void registerClient(IWailaClientRegistration registration) {
         registration.registerBlockComponent(new ChannelJadeProvider(), ChannelBlock.class);
         registration.registerBlockComponent(new PipeJadeProvider(), CableBased.class);
+        registration.registerBlockComponent(new PipePullProvider(), CableBased.class);
     }
 }
