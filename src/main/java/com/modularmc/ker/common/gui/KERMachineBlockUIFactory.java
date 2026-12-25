@@ -1031,6 +1031,16 @@ public final class KERMachineBlockUIFactory {
     }
 
     /**
+     * 光合引擎独立燃料表（13x13，DOWN_TO_UP 渐显）：
+     * 与通用 fuelGaugeModular 同构但引用独立图集，配色/视觉独立于通用燃料表。
+     */
+    public static RevealProgressBar fuelGaugeModular13(CmMachineBlockEntity machine, int x, int y, boolean displayValue) {
+        return verticalGaugeModular(machine, x, y, 13, 13,
+                KERConstants.FUEL_GAUGE_SOLAR_BG, KERConstants.FUEL_GAUGE_SOLAR_FILL,
+                KERMachineBlockUIFactory::fuelPercent, fuelTooltip(machine, displayValue), displayValue);
+    }
+
+    /**
      * Modular 素材族进度箭头（22x16）：按机器类型映射 PROGRESS_ARROW_&lt;机器&gt;_BG/FILL。
      */
     public static RevealProgressBar progressGaugeModular(CmMachineBlockEntity machine, int x, int y, boolean showPercent) {

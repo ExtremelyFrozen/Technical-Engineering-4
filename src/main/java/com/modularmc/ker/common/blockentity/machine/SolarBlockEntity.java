@@ -77,7 +77,8 @@ public class SolarBlockEntity extends EngineBlockEntity {
     public ModularUI createUI(BlockUIMenuType.BlockUIHolder holder) {
         return buildMachineUI(holder, KERMachineBlockUIFactory.backgroundFor(machineType()), root -> {}, root -> {
             root.addChild(KERMachineBlockUIFactory.energyGaugeModular(this, 80, 12, true));
-            root.addChild(KERMachineBlockUIFactory.fuelGaugeModular(this, 81, 64, false));
+            // 光合引擎独立燃料表（fuel_gauge_solar_* 13×13 渐显）
+            root.addChild(KERMachineBlockUIFactory.fuelGaugeModular13(this, 81, 64, false));
         });
     }
 

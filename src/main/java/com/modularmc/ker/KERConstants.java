@@ -84,6 +84,9 @@ public class KERConstants {
                                                                                                                                              // 整件：尖朝下=目标在下
     public static final Identifier FUEL_GAUGE_BG = KER.id("textures/gui/modular/fuel_gauge_background.png"); // 13x13
     public static final Identifier FUEL_GAUGE_FILL = KER.id("textures/gui/modular/fuel_gauge_fill.png"); // 13x13
+    /** 太阳能引擎专用燃料表（13x13，配色独立于通用燃料表） */
+    public static final Identifier FUEL_GAUGE_SOLAR_BG = KER.id("textures/gui/modular/fuel_gauge_solar_background.png");
+    public static final Identifier FUEL_GAUGE_SOLAR_FILL = KER.id("textures/gui/modular/fuel_gauge_solar_fill.png");
 
     // GUI 翻新 002（11 台未翻新机器 modular 化）素材接线
     public static final Identifier PROGRESS_BAR_WIDE_BG = KER.id("textures/gui/modular/progress_bar_wide_background.png"); // 80x5

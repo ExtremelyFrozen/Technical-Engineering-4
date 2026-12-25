@@ -58,4 +58,23 @@ class P7ParityContractTest {
         assertTrue(channel.contains("catch (Exception e)"),
                 "leave must guard local reflux failures so a ghost member cannot remain");
     }
+
+    @Test
+    void fluidSlot_drawsOverlayAboveFluid_andSolarUsesDedicatedFuelGauge() throws Exception {
+        String fluidSlot = read("common/gui/KERFluidSlot.java");
+        assertTrue(fluidSlot.contains("public void drawBackgroundAdditional("),
+                "KERFluidSlot must draw fluid then slot overlay then hover in that order");
+        int drawFluid = fluidSlot.indexOf("drawFluid(guiContext");
+        int drawOverlay = fluidSlot.indexOf("drawSlotOverlay(guiContext");
+        int drawHover = fluidSlot.indexOf("drawHover(guiContext");
+        assertTrue(drawFluid >= 0 && drawOverlay > drawFluid && drawHover > drawOverlay,
+                "overlay must be drawn above the fluid and below hover");
+
+        String solar = read("common/blockentity/machine/SolarBlockEntity.java");
+        assertTrue(solar.contains("fuelGaugeModular13(this, 81, 64, false)"),
+                "solar engine must use its dedicated fuel gauge");
+        String constants = read("KERConstants.java");
+        assertTrue(constants.contains("FUEL_GAUGE_SOLAR_BG") && constants.contains("FUEL_GAUGE_SOLAR_FILL"),
+                "solar fuel gauge texture constants must exist");
+    }
 }
