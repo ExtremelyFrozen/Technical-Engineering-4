@@ -40,8 +40,10 @@ class XpFluidRefactorContractTest {
 
             int createUIStart = content.indexOf("ModularUI createUI");
             assertTrue(createUIStart >= 0, "createUI method must exist");
-            String createUIBody = content.substring(createUIStart,
-                    content.indexOf("}", createUIStart + 400) + 1);
+            int createUIEnd = content.indexOf("private Optional<RecipeHolder", createUIStart);
+            String createUIBody = createUIEnd > createUIStart
+                    ? content.substring(createUIStart, createUIEnd)
+                    : content.substring(createUIStart);
 
             assertFalse(createUIBody.contains("syncDisplay"),
                     "createUI must NOT use syncDisplay for XP gauge — gauge is always visible");
@@ -54,8 +56,11 @@ class XpFluidRefactorContractTest {
             var content = Files.readString(sourceFile.toPath());
 
             int createUIStart = content.indexOf("ModularUI createUI");
-            String createUIBody = content.substring(createUIStart,
-                    content.indexOf("}", createUIStart + 400) + 1);
+            assertTrue(createUIStart >= 0, "createUI method must exist");
+            int createUIEnd = content.indexOf("private Optional<RecipeHolder", createUIStart);
+            String createUIBody = createUIEnd > createUIStart
+                    ? content.substring(createUIStart, createUIEnd)
+                    : content.substring(createUIStart);
 
             assertTrue(createUIBody.contains("createXpFluidSlot"),
                     "createUI must use createXpFluidSlot for XP gauge");
@@ -230,14 +235,14 @@ class XpFluidRefactorContractTest {
                     "src/main/java/com/modularmc/ker/common/blockentity/machine/FurnaceBlockEntity.java");
             var content = Files.readString(sourceFile.toPath());
 
-            // Knowledge must still be referenced in conditionStart for B constraint
-            int condStart = content.indexOf("public boolean conditionStart()");
+            // Knowledge must still be referenced in per-lane conditionStart for B constraint
+            int condStart = content.indexOf("private boolean conditionStart(int lane)");
             assertTrue(condStart >= 0);
             String condBody = content.substring(condStart,
-                    content.indexOf("public boolean cooking()", condStart));
+                    content.indexOf("private boolean cooking(int lane)", condStart));
 
             assertTrue(condBody.contains("hasUpgrade(LevelupKnow.class)"),
-                    "conditionStart must check Knowledge for XP B-constraint");
+                    "conditionStart(int lane) must check Knowledge for XP B-constraint");
         }
 
         @Test

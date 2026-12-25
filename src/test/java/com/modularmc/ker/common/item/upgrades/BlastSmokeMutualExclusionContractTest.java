@@ -126,11 +126,13 @@ class BlastSmokeMutualExclusionContractTest {
                     "src/main/java/com/modularmc/ker/common/blockentity/machine/FurnaceBlockEntity.java");
             var content = Files.readString(sourceFile.toPath());
 
-            int methodStart = content.indexOf("Optional<RecipeHolder<AbstractCookingRecipe>> getCurrentRecipe()");
-            assertTrue(methodStart >= 0, "getCurrentRecipe method must exist");
+            int methodStart = content.indexOf("Optional<RecipeHolder<AbstractCookingRecipe>> getCurrentRecipe(int lane)");
+            assertTrue(methodStart >= 0, "getCurrentRecipe(int lane) method must exist");
 
-            String methodBody = content.substring(methodStart,
-                    content.indexOf("}", methodStart + 500) + 1);
+            int methodEnd = content.indexOf("energyUseMaxFactor", methodStart);
+            String methodBody = methodEnd > methodStart
+                    ? content.substring(methodStart, methodEnd)
+                    : content.substring(methodStart);
 
             // All three recipe types must be referenced
             assertTrue(methodBody.contains("RecipeType.BLASTING"),

@@ -101,6 +101,14 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     @Persisted
     @DescSynced
     public int eff = 0;             // EFF
+    /** 当前实测耗电（FE/t）：最近 5 tick 实际扣能的滑动平均，停机后归零。 */
+    @Persisted
+    @DescSynced
+    public int energyUse = 0;
+    /** 当前升级配置下可达到的峰值耗电（FE/t）：实际效率 × 理论并行数 B × 流水线倍率。 */
+    @Persisted
+    @DescSynced
+    public int energyUseMax = 0;
     @Persisted
     @DescSynced
     public int upgSize = MAX_UPGRADE_SLOTS; // UPGSIZE — always 6, all slots permanently unlocked
@@ -429,9 +437,9 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         if (maxExtractEnergy <= 0) maxExtractEnergy = initialEnergyExtract;
 
         if (itemHandler == null || itemHandler.getSlots() != inventorySize()) {
-            itemHandler = new MachineItemHandler(inventorySize(), this::valid);
+            itemHandler = new MachineItemHandler(inventorySize(), this::canPlaceItem);
         } else {
-            itemHandler.setValidator(this::valid);
+            itemHandler.setValidator(this::canPlaceItem);
         }
         itemHandler.setChangeListener(this::onItemHandlerChanged);
 
@@ -440,6 +448,8 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         } else {
             upgradeHandler.setValidator(this::validUpgrade);
         }
+        // 组件物品在背包可堆叠到 64，但机器升级槽只认单张：手倒、漏斗/管道与快捷移动都按该上限截断。
+        upgradeHandler.setDynamicSlotLimit((slot, stack) -> 1);
         upgradeHandler.setChangeListener(this::onUpgradeChanged);
 
         if (energyStorage == null) {
@@ -459,8 +469,38 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
 
         for (var tank : tanks) tank.setChangeListener(this::onTankChanged);
         combinedFluidHandler = createCombinedFluidHandler();
+        installBatchSlotLimit();
         // 能力对象已就绪，才能准确判定「这台方块有没有这种资源」→ 面配置归一化放最后
         normalizeFaceModes();
+    }
+
+    /** 非批量槽位的常规堆叠上限（升级槽、结构槽等）。 */
+    private static final int DEFAULT_SLOT_LIMIT = 64;
+
+    /**
+     * 安装全机器统一的并行运行倍增堆叠上限。provider 每次求值都现读理论并行数 B，
+     * 不需要随配方变化或锁定份数重装。
+     */
+    protected void installBatchSlotLimit() {
+        if (itemHandler == null) return;
+        itemHandler.setDynamicSlotLimit(this::batchSlotLimitFor);
+    }
+
+    /**
+     * 槽位堆叠上限：可进/可出的槽按「物品自身上限 × 理论并行数 B」倍增，不可堆叠物品保持 1，
+     * 其余槽使用 {@value #DEFAULT_SLOT_LIMIT}。子类可覆写以表达个别槽位的特殊语义。
+     */
+    protected int batchSlotLimitFor(int slot, ItemStack candidate) {
+        IngredientType type = slotType(slot);
+        if (!type.canIn() && !type.canOut()) {
+            return DEFAULT_SLOT_LIMIT;
+        }
+        // 空槽查询时无从得知物品上限，按 64×B 预留；真正插入时会带 candidate 再算一次。
+        int maxStackSize = candidate.isEmpty() ? DEFAULT_SLOT_LIMIT : Math.max(1, candidate.getMaxStackSize());
+        if (maxStackSize <= 1) {
+            return 1;
+        }
+        return (int) Math.min((long) maxStackSize * getTheoreticalBatchSize(), Integer.MAX_VALUE);
     }
 
     // ───── ldlib2 NBT: 确保反序列化前 handler 已初始化 ─────
@@ -1086,6 +1126,14 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     protected void enterIdle() {
         runState = STATE_IDLE;
         idleProbeCountdown = idleProbePeriod();
+        // 待机不采样耗能：清空滑动窗口，避免面板停留在进入待机前的平均值。
+        Arrays.fill(energyUseSamples, 0);
+        energyUseSampleIndex = 0;
+        energyUseThisTick = 0;
+        if (energyUse != 0) {
+            energyUse = 0;
+            setChanged();
+        }
     }
 
     /** 安全网探针周期（tick）。扫描类机器的工作范围变化没有事件源，可覆写缩短。 */
@@ -1281,6 +1329,8 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         fluidExt = maxExtractFluid;
         upgSize = MAX_UPGRADE_SLOTS;
         effAuc = efficientIn;
+        energyUse = rollEnergyUseSample();
+        energyUseMax = safeMultiply(safeMultiply(getActualEfficiency(), getTheoreticalBatchSize()), energyUseMaxFactor());
         pushLazyIfChanged();
 
         // ── 主动 IO：面状态含对应方向 + 页级主动开关开启（无速率上限，每次尽力搬空）──
@@ -1636,6 +1686,23 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         setChanged();
     }
 
+    /** 单流水线进度比例；多流水线机器（熔炼机）按 lane 覆写。 */
+    public double progressFraction(int lane) {
+        if (lane >= 0) return 0;
+        return maxProgress <= 0 ? 0 : Math.min(1.0, (double) progress / maxProgress);
+    }
+
+    /** 单流水线周期刻度；多流水线机器按 lane 覆写。 */
+    public int progressTotalTicks(int lane) {
+        return lane >= 0 ? 0 : Math.max(0, maxProgress);
+    }
+
+    /** 单流水线已完成刻度；多流水线机器按 lane 覆写。 */
+    public int progressDoneTicks(int lane) {
+        if (lane >= 0) return 0;
+        return Math.max(0, Math.min(progressTotalTicks(lane), progress));
+    }
+
     /**
      * @return true if maxProgress is locked (lockedMaxProgress != 0)
      */
@@ -1676,12 +1743,75 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         return true;
     }
 
+    /** 能量消耗滑动窗口长度（tick）：信息栏「当前能量消耗」按此取平均。 */
+    private static final int ENERGY_USE_WINDOW = 5;
+    private final int[] energyUseSamples = new int[ENERGY_USE_WINDOW];
+    private int energyUseSampleIndex = 0;
+    private int energyUseThisTick = 0;
+
+    /** 单 tick 峰值能耗倍率：多流水线机器（熔炉三路）覆写为流水线数。 */
+    protected int energyUseMaxFactor() {
+        return 1;
+    }
+
+    /**
+     * 记账本 tick 实际扣掉的能量（处理型/效果型机器在成功提取后调用）。
+     * 不记账即视为本 tick 未消耗（停机、缺能、缺料），会随窗口滑出而归零。
+     */
+    protected void recordEnergyUse(int fe) {
+        if (fe > 0) {
+            energyUseThisTick += fe;
+        }
+    }
+
+    /** 收口上一 tick 的采样、推进环形缓冲，返回窗口平均 FE/t。 */
+    private int rollEnergyUseSample() {
+        energyUseSamples[energyUseSampleIndex] = energyUseThisTick;
+        energyUseSampleIndex = (energyUseSampleIndex + 1) % ENERGY_USE_WINDOW;
+        energyUseThisTick = 0;
+        long sum = 0;
+        for (int sample : energyUseSamples) {
+            sum += sample;
+        }
+        return (int) Math.min(Integer.MAX_VALUE, sum / ENERGY_USE_WINDOW);
+    }
+
     // Slots
     public IngredientType slotType(int slot) {
         return IngredientType.IGNORE;
     }
 
     public boolean valid(int slot, ItemStack stack) {
+        return true;
+    }
+
+    /**
+     * 是否启用「同角色槽位内同一物品唯一」。电池仓、频道共享存储等合法占用多槽的机器
+     * 可覆写返回 false；默认开启。按输入槽组与输出槽组分别去重，跨组互不影响。
+     */
+    protected boolean enforcesUniqueItemSlots() {
+        return true;
+    }
+
+    /**
+     * 插入校验总入口：子类 {@link #valid(int, ItemStack)} 钩子 + 同角色去重。
+     * item handler 的 validator、面 capability、GUI mayPlace 都走这里；
+     * 机器自身产出走 {@code setStackInSlot}/{@code grow}，不经此门。
+     */
+    public boolean canPlaceItem(int slot, ItemStack stack) {
+        if (!valid(slot, stack)) return false;
+        if (!enforcesUniqueItemSlots() || stack.isEmpty()) return true;
+        var handler = itemHandler;
+        if (handler == null) return true;
+        IngredientType type = slotType(slot);
+        if (!type.canIn() && !type.canOut()) return true;
+        boolean inputGroup = type.canIn();
+        for (int i = 0; i < handler.getSlots(); i++) {
+            if (i == slot) continue;
+            IngredientType other = slotType(i);
+            if (inputGroup ? !other.canIn() : !other.canOut()) continue;
+            if (ItemStack.isSameItem(handler.getStackInSlot(i), stack)) return false;
+        }
         return true;
     }
 

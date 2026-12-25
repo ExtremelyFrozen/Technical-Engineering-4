@@ -564,9 +564,17 @@ public final class KERMachineBlockUIFactory {
      * Modular 素材族进度箭头（22x16）：按机器类型映射 PROGRESS_ARROW_&lt;机器&gt;_BG/FILL。
      */
     public static RevealProgressBar progressGaugeModular(CmMachineBlockEntity machine, int x, int y, boolean showPercent) {
+        return progressGaugeModular(machine, x, y, -1, showPercent);
+    }
+
+    /**
+     * 进度箭头绑定指定流水线：多流水线机器（熔炼机）用这个重载把每条箭头
+     * 只接到对应 lane 的进度上，彼此不串数据。{@code lane = -1} 表示本机单进度。
+     */
+    public static RevealProgressBar progressGaugeModular(CmMachineBlockEntity machine, int x, int y, int lane, boolean showPercent) {
         int type = machine.machineType();
         return horizontalProgressModular(machine, x, y, 22, 16,
-                progressArrowBg(type), progressArrowFill(type), showPercent);
+                progressArrowBg(type), progressArrowFill(type), lane, showPercent);
     }
 
     /**
@@ -577,7 +585,7 @@ public final class KERMachineBlockUIFactory {
      */
     public static RevealProgressBar progressGaugeWide(CmMachineBlockEntity machine, int x, int y, boolean showPercent) {
         return horizontalProgressModular(machine, x, y, 80, 5,
-                KERConstants.PROGRESS_BAR_WIDE_BG, KERConstants.PROGRESS_BAR_WIDE_FILL, showPercent);
+                KERConstants.PROGRESS_BAR_WIDE_BG, KERConstants.PROGRESS_BAR_WIDE_FILL, -1, showPercent);
     }
 
     /**
@@ -726,6 +734,7 @@ public final class KERMachineBlockUIFactory {
     private static RevealProgressBar horizontalProgressModular(CmMachineBlockEntity machine,
                                                                int x, int y, int width, int height,
                                                                Identifier bgTexture, Identifier fillTexture,
+                                                               int lane,
                                                                boolean showPercent) {
         var filled = SpriteTexture.of(fillTexture).setSprite(0, 0, width, height);
         var progress = absolute(new RevealProgressBar(filled), x, y, width, height);
@@ -734,9 +743,9 @@ public final class KERMachineBlockUIFactory {
         progress.barBackground.style(style -> style.backgroundTexture(IGuiTexture.EMPTY));
         progress.label.setDisplay(false);
         progress.progressBarStyle(style -> style.fillDirection(FillDirection.LEFT_TO_RIGHT).interpolate(false));
-        progress.bindDataSource(SupplierDataSource.of(() -> (float) progressPercent(machine)));
+        progress.bindDataSource(SupplierDataSource.of(() -> (float) machine.progressFraction(lane)));
         if (showPercent) {
-            progress.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> event.hoverTooltips = HoverTooltips.create(ComponentHelper.make((int) (progressPercent(machine) * 100) + "%")));
+            progress.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> event.hoverTooltips = HoverTooltips.create(ComponentHelper.make((int) (machine.progressFraction(lane) * 100) + "%")));
         }
         MachineProgressShortcut.bind(progress, machine);
         return progress;

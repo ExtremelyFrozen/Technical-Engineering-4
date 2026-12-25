@@ -465,9 +465,9 @@ class FurnaceCookingContractTest {
             assertTrue(onCookStart >= 0);
             String afterOnCook = content.substring(onCookStart);
 
-            // Must use getSlotLimit(1) for output capacity check
-            assertTrue(afterOnCook.contains("getSlotLimit(1)"),
-                    "onCookFinish must use getSlotLimit(1) for output capacity");
+            // Must use dynamic batch slot limit for output capacity check per lane
+            assertTrue(afterOnCook.contains("getEffectiveSlotLimit(outSlot, output)"),
+                    "onCookFinish must use getEffectiveSlotLimit(outSlot, output) for output capacity");
         }
     }
 
@@ -505,9 +505,10 @@ class FurnaceCookingContractTest {
 
             // Between isSameItem and the output-stacksize return, there must be
             // "return true" (the different-item branch) — not "return false".
-            int outputCountReturnIdx = afterSameItem.indexOf("getMaxStackSize()");
+            // 三线熔炼机每条 lane 使用动态槽位上限（物品上限 × 理论 B）
+            int outputCountReturnIdx = afterSameItem.indexOf("getEffectiveSlotLimit(outSlot, output)");
             assertTrue(outputCountReturnIdx >= 0,
-                    "cooking() must contain the max stack size comparison");
+                    "cooking() must contain the effective slot limit comparison");
 
             String beforeOutputCountReturn = afterSameItem.substring(0, outputCountReturnIdx);
 
@@ -549,9 +550,9 @@ class FurnaceCookingContractTest {
             assertTrue(cookingStart >= 0);
             String cookingBody = content.substring(cookingStart);
 
-            // Must reference getLockedBatchSize() for B-aware overflow check
-            assertTrue(cookingBody.contains("getLockedBatchSize()"),
-                    "P1-T3a: cooking() must use getLockedBatchSize() for B-aware capacity check");
+            // Must reference the per-lane batch lock for B-aware overflow check
+            assertTrue(cookingBody.contains("laneB[lane]") || cookingBody.contains("getLockedBatchSize()"),
+                    "cooking() must use per-lane laneB for B-aware capacity check");
         }
     }
 

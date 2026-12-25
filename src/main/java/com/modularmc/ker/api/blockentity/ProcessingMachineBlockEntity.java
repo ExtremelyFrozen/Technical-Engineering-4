@@ -84,6 +84,7 @@ public abstract class ProcessingMachineBlockEntity extends CmMachineBlockEntity 
                 throw new IllegalStateException(
                         "Energy under-extraction: expected " + fePerTick + " FE but extracted less. Machine state may be inconsistent.");
             }
+            recordEnergyUse(fePerTick);
 
             // ── Step 6: 进度按运行速度推进（基准 1，可被超频回路与全局倍率调整）──
             advanceProgressBySpeed();

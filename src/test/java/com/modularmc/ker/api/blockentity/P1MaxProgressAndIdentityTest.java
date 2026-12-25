@@ -70,6 +70,19 @@ class P1MaxProgressAndIdentityTest {
 
         var content = java.nio.file.Files.readString(sourceFile.toPath());
 
+        if ("FurnaceBlockEntity".equals(className)) {
+            // 三线熔炼机每条 lane 独立锁定周期：conditionStart(int lane) 写 laneMaxProgress
+            int csStart = content.indexOf("private boolean conditionStart(int lane)");
+            assertTrue(csStart >= 0,
+                    className + " must have per-lane conditionStart(int lane) method");
+            String afterMethod = content.substring(csStart);
+            assertTrue(afterMethod.contains("setLaneMaxProgress(lane, mp)")
+                            && afterMethod.contains("scaledDuration("),
+                    "FurnaceBlockEntity.conditionStart(int lane) must lock a >=1 tick lane period " +
+                            "via scaledDuration and setLaneMaxProgress(lane, mp)");
+            return;
+        }
+
         // Find conditionStart() method
         int csStart = content.indexOf("public boolean conditionStart()");
         assertTrue(csStart >= 0,

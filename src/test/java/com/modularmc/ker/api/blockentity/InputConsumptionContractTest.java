@@ -723,15 +723,14 @@ class InputConsumptionContractTest {
 
             var content = java.nio.file.Files.readString(sourceFile.toPath());
 
-            // After GREEN fix: extractItem (consume) must appear
-            // BEFORE setStackInSlot (output placement)
-            int extractIdx = content.indexOf("extractItem(0");
+            // 三线熔炼机：须先扣本 lane 输入槽，再写本 lane 输出槽
+            int extractIdx = content.indexOf("itemHandler.extractItem(inSlot, B, false)");
             assertTrue(extractIdx >= 0,
-                    "Source must contain extractItem call");
+                    "Source must contain per-lane extractItem call");
 
-            int setStackIdx = content.indexOf("setStackInSlot(1,");
+            int setStackIdx = content.indexOf("itemHandler.setStackInSlot(outSlot, batchResult)");
             assertTrue(setStackIdx >= 0,
-                    "Source must contain output setStackInSlot");
+                    "Source must contain per-lane output setStackInSlot");
 
             assertTrue(extractIdx < setStackIdx,
                     "extractItem (consume) must appear BEFORE setStackInSlot (output) " +
