@@ -22,6 +22,7 @@ import net.neoforged.neoforge.items.SlotItemHandler;
 
 import com.lowdragmc.lowdraglib2.gui.factory.BlockUIMenuType;
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.SupplierDataSource;
+import com.lowdragmc.lowdraglib2.gui.texture.GuiTextureGroup;
 import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
@@ -51,6 +52,32 @@ import java.util.function.Supplier;
 public final class KERMachineBlockUIFactory {
 
     private static final Identifier HANDLER = KER.id("textures/gui/handler.png");
+
+    // 小图标切换按钮：LDLib2 通用图标 + button.png 九宫格底盘（从 1.21.1 移植）
+    private static final Identifier LDLIB_EYE = Identifier.fromNamespaceAndPath("ldlib2", "textures/gui/icon/eye.png");
+    private static final Identifier LDLIB_EYE_OFF = Identifier.fromNamespaceAndPath("ldlib2", "textures/gui/icon/eye_off.png");
+    private static final Identifier LDLIB_EDIT_ON = Identifier.fromNamespaceAndPath("ldlib2", "textures/gui/icon/edit_on.png");
+    private static final Identifier LDLIB_EDIT_OFF = Identifier.fromNamespaceAndPath("ldlib2", "textures/gui/icon/edit_off.png");
+    private static final Identifier LDLIB_PLAY_FILL = Identifier.fromNamespaceAndPath("ldlib2", "textures/gui/icon/play_fill.png");
+    private static final Identifier LDLIB_PLAY_EMPTY = Identifier.fromNamespaceAndPath("ldlib2", "textures/gui/icon/play_empty.png");
+
+    private static final int TOGGLE_ON_COLOR = 0xFF62E36A;
+    private static final int TOGGLE_ON_HOVER = 0xFFA3FFA8;
+    private static final int TOGGLE_OFF_COLOR = 0xFF9AA0A6;
+    private static final int TOGGLE_OFF_HOVER = 0xFFE0E4E8;
+    private static final Identifier TOGGLE_BG = Identifier.fromNamespaceAndPath("ldlib2", "textures/gui/button.png");
+    private static final int TOGGLE_BG_BORDER = 2;
+    private static final int TOGGLE_BG_COLOR = 0xFFD2D2D2;
+    private static final int TOGGLE_BG_HOVER = 0xFFFFFFFF;
+    private static final int TOGGLE_BG_PRESSED = 0xFFA8A8A8;
+    private static final float TOGGLE_ICON_SCALE = 0.65f;
+
+    private static final int UI_SIDE_MARGIN = 7;
+    private static final int UI_WIDTH = 176;
+    private static final int TOGGLE_SIZE = 12;
+    public static final int TOGGLE_Y = 69;
+    public static final int TOGGLE_LEFT_X = UI_SIDE_MARGIN;
+    public static final int TOGGLE_RIGHT_X = UI_WIDTH - UI_SIDE_MARGIN - TOGGLE_SIZE;
 
     private KERMachineBlockUIFactory() {}
 
@@ -1051,78 +1078,89 @@ public final class KERMachineBlockUIFactory {
     }
 
     /**
-     * 创建范围显示切换按钮（默认位置 (2,66)）。
-     * 见 {@link #rangeDisplayToggleButton(CmMachineBlockEntity, int, int)}。
+     * LDLib2 通用小图标按钮：12×12、无文字，信息只挂在 tooltip。
+     * 底盘按 {@link #TOGGLE_BG_BORDER} 九宫格伸缩，图标以 {@link GuiTextureGroup} 叠在上面并按
+     * {@link #TOGGLE_ICON_SCALE} 内缩（图形保持等比），因此不需要自制按钮素材。
+     * 三态只用色调表达，图标颜色按开关态与 hover 每帧重算（{@link IGuiTexture#dynamic(Supplier)}）。
+     */
+    public static Button smallIconToggleButton(Runnable onClick,
+                                               Supplier<List<Component>> tooltipSupplier,
+                                               Identifier onIcon,
+                                               Identifier offIcon,
+                                               int iconSize,
+                                               BooleanSupplier active,
+                                               int x, int y) {
+        Button button = new Button();
+        button.noText();
+        Supplier<IGuiTexture> texture = () -> {
+            boolean on = active.getAsBoolean();
+            Button.State state = button.getState();
+            boolean hover = state != Button.State.DEFAULT;
+            int bgTint = state == Button.State.PRESSED ? TOGGLE_BG_PRESSED : (hover ? TOGGLE_BG_HOVER : TOGGLE_BG_COLOR);
+            int iconColor = on ? (hover ? TOGGLE_ON_HOVER : TOGGLE_ON_COLOR) : (hover ? TOGGLE_OFF_HOVER : TOGGLE_OFF_COLOR);
+            return GuiTextureGroup.of(
+                    SpriteTexture.of(TOGGLE_BG).setSprite(0, 0, 32, 32).setBorder(TOGGLE_BG_BORDER).setColor(bgTint),
+                    SpriteTexture.of(on ? onIcon : offIcon).setSprite(0, 0, iconSize, iconSize).setColor(iconColor).scale(TOGGLE_ICON_SCALE));
+        };
+        IGuiTexture dynamic = IGuiTexture.dynamic(texture);
+        button.buttonStyle(style -> {
+            style.baseTexture(dynamic);
+            style.hoverTexture(dynamic);
+            style.pressedTexture(dynamic);
+        });
+        button.setOnClick(event -> onClick.run());
+        button.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> event.hoverTooltips = HoverTooltips.create(tooltipSupplier.get()));
+        button.layout(layout -> {
+            layout.positionType(TaffyPosition.ABSOLUTE);
+            layout.left(x);
+            layout.top(y);
+            layout.width(TOGGLE_SIZE);
+            layout.height(TOGGLE_SIZE);
+        });
+        return button;
+    }
+
+    /**
+     * 范围显示切换按钮（默认右缘：x=157、y=69，右/下均留 7px 边距）：点击经 rpcToServer 发包。
+     * BE 必须提供 rpcToggleRangeVisible；不支持时服务端会忽略请求。
      */
     public static Button rangeDisplayToggleButton(CmMachineBlockEntity machine) {
-        return rangeDisplayToggleButton(machine, 2, 66);
+        return rangeDisplayToggleButton(machine, TOGGLE_RIGHT_X, TOGGLE_Y);
     }
 
-    /**
-     * 创建范围显示切换按钮（指定位置）。
-     * <p>
-     * 点击经 {@code rpcToServer("rpcToggleRangeVisible")} 显式发包，服务端执行
-     * {@code CmMachineBlockEntity#rpcToggleRangeVisible} 切换 {@code rangeVisible} 开关。
-     * 文本显示当前状态（显示/隐藏），hover 提示说明用途。
-     *
-     * @param machine 目标机器
-     * @param x 按钮 X 坐标
-     * @param y 按钮 Y 坐标
-     * @return 范围显示切换按钮
-     */
     public static Button rangeDisplayToggleButton(CmMachineBlockEntity machine, int x, int y) {
-        Button button = new Button();
-        button.textStyle(style -> style.textShadow(false));
-        button.setOnClick(event -> machine.rpcToServer("rpcToggleRangeVisible"));
-        Runnable refresh = () -> button.setText(machine.rangeVisible
-                ? ComponentHelper.translated("kenergyengineering.info.range_display_on")
-                : ComponentHelper.translated("kenergyengineering.info.range_display_off"));
-        refresh.run();
-        button.addEventListener(UIEvents.TICK, event -> refresh.run());
-        button.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> event.hoverTooltips = HoverTooltips.create(
-                ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.range_display"),
-                machine.rangeVisible
-                        ? ComponentHelper.translated("kenergyengineering.info.range_display_on_tip")
-                        : ComponentHelper.translated("kenergyengineering.info.range_display_off_tip"),
-                ComponentHelper.translated("kenergyengineering.info.range_display_click")));
-        button.layout(layout -> {
-            layout.positionType(TaffyPosition.ABSOLUTE);
-            layout.left(x);
-            layout.top(y);
-            layout.width(44);
-            layout.height(16);
-        });
-        return button;
+        return smallIconToggleButton(
+                () -> machine.rpcToServer("rpcToggleRangeVisible"),
+                () -> List.of(
+                        ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.range_display"),
+                        machine.rangeVisible ? ComponentHelper.translated("kenergyengineering.info.range_display_on_tip") : ComponentHelper.translated("kenergyengineering.info.range_display_off_tip"),
+                        ComponentHelper.translated("kenergyengineering.info.range_display_click")),
+                LDLIB_EYE, LDLIB_EYE_OFF, 32,
+                () -> machine.rangeVisible, x, y);
     }
 
-    /**
-     * 创建「应用工具/武器附魔」切换按钮（采矿场/破坏器/啃噬者）。
-     * 点击经 {@code rpcToServer("rpcToggleUseEnchantments")} 发包，服务端切换 {@code useEnchantments}。
-     * 开启时工具/武器的附魔（时运/精准/锋利）生效，关闭时不生效。
-     */
+    /** 应用工具/武器附魔切换按钮：点击经 rpcToServer 发包，服务端切换 useEnchantments。 */
     public static Button useEnchantmentsToggleButton(CmMachineBlockEntity machine, int x, int y) {
-        Button button = new Button();
-        button.textStyle(style -> style.textShadow(false));
-        button.setOnClick(event -> machine.rpcToServer("rpcToggleUseEnchantments"));
-        Runnable refresh = () -> button.setText(machine.useEnchantments
-                ? ComponentHelper.translated("kenergyengineering.info.use_enchantments_on")
-                : ComponentHelper.translated("kenergyengineering.info.use_enchantments_off"));
-        refresh.run();
-        button.addEventListener(UIEvents.TICK, event -> refresh.run());
-        button.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> event.hoverTooltips = HoverTooltips.create(
-                ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.use_enchantments"),
-                machine.useEnchantments
-                        ? ComponentHelper.translated("kenergyengineering.info.use_enchantments_on_tip")
-                        : ComponentHelper.translated("kenergyengineering.info.use_enchantments_off_tip"),
-                ComponentHelper.translated("kenergyengineering.info.use_enchantments_click")));
-        button.layout(layout -> {
-            layout.positionType(TaffyPosition.ABSOLUTE);
-            layout.left(x);
-            layout.top(y);
-            layout.width(44);
-            layout.height(16);
-        });
-        return button;
+        return smallIconToggleButton(
+                () -> machine.rpcToServer("rpcToggleUseEnchantments"),
+                () -> List.of(
+                        ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.use_enchantments"),
+                        machine.useEnchantments ? ComponentHelper.translated("kenergyengineering.info.use_enchantments_on_tip") : ComponentHelper.translated("kenergyengineering.info.use_enchantments_off_tip"),
+                        ComponentHelper.translated("kenergyengineering.info.use_enchantments_click")),
+                LDLIB_EDIT_ON, LDLIB_EDIT_OFF, 32,
+                () -> machine.useEnchantments, x, y);
+    }
+
+    /** 采矿场扫描模式小按钮：fast 用实心播放键，标准用空心播放键。 */
+    public static Button scanModeToggleButton(BooleanSupplier fast, Runnable onClick, int x, int y) {
+        return smallIconToggleButton(
+                onClick,
+                () -> List.of(
+                        ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.quarry.scan_mode"),
+                        fast.getAsBoolean() ? ComponentHelper.translated("kenergyengineering.info.quarry.scan_fast_tip") : ComponentHelper.translated("kenergyengineering.info.quarry.scan_normal_tip"),
+                        ComponentHelper.translated("kenergyengineering.info.quarry.scan_click")),
+                LDLIB_PLAY_FILL, LDLIB_PLAY_EMPTY, 64,
+                fast, x, y);
     }
 
     /**

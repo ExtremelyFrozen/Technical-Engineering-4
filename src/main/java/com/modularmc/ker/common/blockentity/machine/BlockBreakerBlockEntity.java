@@ -107,7 +107,7 @@ public class BlockBreakerBlockEntity extends RadiusMachineBlockEntity {
             root.addChild(KERMachineBlockUIFactory.energyGaugeModular(this, 8, 18, true));
             root.addChild(KERMachineBlockUIFactory.progressGaugeWide(this, 48, 74, true));
             root.addChild(KERMachineBlockUIFactory.rangeDisplayToggleButton(this));
-            root.addChild(KERMachineBlockUIFactory.useEnchantmentsToggleButton(this, 48, 48));
+            root.addChild(KERMachineBlockUIFactory.useEnchantmentsToggleButton(this, KERMachineBlockUIFactory.TOGGLE_LEFT_X, KERMachineBlockUIFactory.TOGGLE_Y));
         });
     }
 

@@ -120,7 +120,7 @@ public class MobRipBlockEntity extends RadiusMachineBlockEntity {
             // 输出网格底 y=70，进度条 y=74（间距 4）避免贴边；中心 x=88 与输出列中心对齐
             root.addChild(KERMachineBlockUIFactory.progressGaugeWide(this, 48, 74, true));
             root.addChild(KERMachineBlockUIFactory.rangeDisplayToggleButton(this));
-            root.addChild(KERMachineBlockUIFactory.useEnchantmentsToggleButton(this, 48, 48));
+            root.addChild(KERMachineBlockUIFactory.useEnchantmentsToggleButton(this, KERMachineBlockUIFactory.TOGGLE_LEFT_X, KERMachineBlockUIFactory.TOGGLE_Y));
         });
     }
 
