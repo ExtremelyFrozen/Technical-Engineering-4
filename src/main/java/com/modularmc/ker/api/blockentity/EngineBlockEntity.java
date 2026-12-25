@@ -62,7 +62,12 @@ public abstract class EngineBlockEntity extends CmMachineBlockEntity {
 
     @Override
     public int initialFaceModeEnergy() {
-        return FaceOption.OUT;
+        return FaceOption.BE_OUT;
+    }
+
+    @Override
+    public boolean initialActiveOutput(int changeType) {
+        return changeType == FaceOption.TYPE_ENERGY;
     }
 
     @Override

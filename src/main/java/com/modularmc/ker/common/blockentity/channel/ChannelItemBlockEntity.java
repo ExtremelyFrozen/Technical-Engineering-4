@@ -89,7 +89,8 @@ public class ChannelItemBlockEntity extends AbstractChannelBlockEntity {
 
             @Override
             public ItemStack getStackInSlot(int slot) {
-                return canExtractItem(side) ? shared.getStackInSlot(slot) : ItemStack.EMPTY;
+                // 观察读必须真实：外部设备（AE2 阻挡模式等）据此判断槽位内容，抽取权限由 extractItem 单独门控
+                return shared.getStackInSlot(slot);
             }
 
             @Override
@@ -108,7 +109,8 @@ public class ChannelItemBlockEntity extends AbstractChannelBlockEntity {
                 if (!signalAllowRun() || !canExtractItem(side) || !slotType(slot).canOut()) {
                     return ItemStack.EMPTY;
                 }
-                return shared.extractItem(slot, Math.min(amount, maxExtractItem), simulate);
+                // 速率不限流：只按面权限与槽位类型门控，数量由调用方决定
+                return shared.extractItem(slot, amount, simulate);
             }
 
             @Override

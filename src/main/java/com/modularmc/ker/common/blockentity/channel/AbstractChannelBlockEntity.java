@@ -2,7 +2,11 @@ package com.modularmc.ker.common.blockentity.channel;
 
 import com.modularmc.ker.KERConstants;
 import com.modularmc.ker.api.blockentity.CmMachineBlockEntity;
+import com.modularmc.ker.api.capability.MachineEnergyStorage;
+import com.modularmc.ker.api.capability.MachineFluidTank;
 import com.modularmc.ker.api.option.FaceOption;
+import com.modularmc.ker.common.blockentity.PipeBlockEntity;
+import com.modularmc.ker.common.blockentity.TransferNetworks;
 import com.modularmc.ker.common.channel.ChannelKey;
 import com.modularmc.ker.common.channel.ChannelRegistry;
 import com.modularmc.ker.common.channel.ChannelType;
@@ -15,8 +19,13 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.items.IItemHandler;
 
 import com.lowdragmc.lowdraglib2.gui.factory.BlockUIMenuType;
 import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
@@ -262,10 +271,13 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
 
     @Override
     public void setRemoved() {
-        if (!chunkUnloadingLocal && level != null && !level.isClientSide() && isJoined()) {
+        boolean shouldLeave = !chunkUnloadingLocal && level != null && !level.isClientSide() && isJoined();
+        // 必须先标记 removed 再 leave：leave 会调用 setActive(false) 回写方块状态，
+        // 而 setActive 仅在 isRemoved() 时跳过回写，否则会把已破坏的方块重新写回去。
+        super.setRemoved();
+        if (shouldLeave) {
             leave();
         }
-        super.setRemoved();
     }
 
     // ───── 面能力：未接入不暴露；接入态由子类指向共享 handler ─────
@@ -283,6 +295,335 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
     @Override
     public boolean hasFaceCapabilityFluid(Direction side) {
         return false;
+    }
+
+    /**
+     * 频道只有自己那一种资源页：基类按「有没有 handler/罐体」判定会误判——三个频道都建了
+     * 本地缓冲（能量频道有 10000FE、物品频道有 9 槽、流体频道有 2 罐），照基类算会出现
+     * 物品频道也能配能量面这种无意义页。
+     */
+    @Override
+    protected boolean supportsFaceResource(int changeType) {
+        return switch (channelType()) {
+            case ITEM -> changeType == FaceOption.TYPE_ITEM;
+            case FLUID -> changeType == FaceOption.TYPE_FLUID;
+            case ENERGY -> changeType == FaceOption.TYPE_ENERGY;
+        };
+    }
+
+    // ───── 频道主动 IO：拉取/推送都写共享存储 ─────
+    // 面是共享存储的接入点，但频道自己也可以替玩家搬运：主动输入把相邻容器搬进共享，
+    // 主动输出把共享搬进相邻容器。两侧都直接读写 SharedStorage，不能碰本地缓冲——
+    // 接入态 UI 槽位绑定的是共享存储，写本地缓冲会出现「界面槽位不刷新」。
+
+    @Override
+    protected boolean supportsFaceDirection(int changeType, int mode) {
+        // 频道是共享存储：向内向外都真实存在，四态全部可选（资源页仍由 supportsFaceResource 限定）
+        return true;
+    }
+
+    @Override
+    protected boolean supportsFaceOnSide(Direction direction) {
+        // 只有朝向外侧、模型突出的那一面接容器（capability 也只在这一面暴露），
+        // 其余五面配了无处可用；不收窄会让面板出现「改一个面连带改另一个面」的假象。
+        return direction == getFacing();
+    }
+
+    @Override
+    protected void doActiveItemIo() {
+        if (channelType() != ChannelType.ITEM) {
+            return;
+        }
+        SharedStorage shared = activeSharedStorage();
+        if (shared == null) {
+            return;
+        }
+        boolean activeIn = isFaceActiveInput(FaceOption.TYPE_ITEM);
+        boolean activeOut = isFaceActiveOutput(FaceOption.TYPE_ITEM);
+        if (!activeIn && !activeOut) {
+            return;
+        }
+        IItemHandler handler = shared.getItemHandler();
+        for (Direction direction : Direction.values()) {
+            if (!hasFaceCapabilityItem(direction)) {
+                continue;
+            }
+            int mode = itemFaceMode.getOrDefault(direction, FaceOption.OFF);
+            if (FaceOption.machinePulls(mode, activeIn)) {
+                pullItems(direction, handler);
+            }
+            if (FaceOption.machinePushes(mode, activeOut)) {
+                pushItems(direction, handler);
+            }
+        }
+    }
+
+    /**
+     * 从相邻容器拉物品进共享槽位。
+     * <p>
+     * 记账口径与机器主动拉取一致：模拟抽 → 模拟插 → 实抽 → 实插，实插不足退回源。
+     * 目标必须是共享 handler 而不是本地缓冲——接入态 UI 槽位绑定的是共享存储，
+     * 写本地缓冲会出现「界面槽位不刷新」。
+     */
+    private void pullItems(Direction direction, IItemHandler target) {
+        BlockPos sourcePos = worldPosition.relative(direction);
+        if (level.getBlockEntity(sourcePos) instanceof PipeBlockEntity) {
+            return; // 相邻为管道：由管道逐级传递处理，频道不跨管道拉
+        }
+        IItemHandler source = TransferNetworks.getItems(level, sourcePos, direction.getOpposite());
+        if (source == null) {
+            return;
+        }
+        for (int slot = 0; slot < source.getSlots(); slot++) {
+            ItemStack simulated = source.extractItem(slot, Integer.MAX_VALUE, true);
+            if (simulated.isEmpty()) {
+                continue;
+            }
+            ItemStack simLeft = TransferNetworks.insertItem(target, simulated.copy(), true);
+            int accepted = simulated.getCount() - simLeft.getCount();
+            if (accepted <= 0) {
+                continue;
+            }
+            ItemStack extracted = source.extractItem(slot, accepted, false);
+            if (extracted.isEmpty()) {
+                continue;
+            }
+            ItemStack leftover = TransferNetworks.insertItem(target, extracted.copy(), false);
+            if (!leftover.isEmpty()) {
+                // 防御竞态：实插失败的部分退回源
+                TransferNetworks.insertItem(source, leftover, false);
+            }
+        }
+    }
+
+    /** 把共享槽位搬进相邻容器（同 tick 搬空该槽，目标拒收则停止）。 */
+    private void pushItems(Direction direction, IItemHandler source) {
+        BlockPos targetPos = worldPosition.relative(direction);
+        if (level.getBlockEntity(targetPos) instanceof PipeBlockEntity) {
+            return;
+        }
+        IItemHandler sink = TransferNetworks.getItems(level, targetPos, direction.getOpposite());
+        if (sink == null) {
+            return;
+        }
+        for (int slot = 0; slot < source.getSlots(); slot++) {
+            while (true) {
+                ItemStack stack = source.getStackInSlot(slot);
+                if (stack.isEmpty()) {
+                    break;
+                }
+                int countBefore = stack.getCount();
+                ItemStack simExtract = source.extractItem(slot, countBefore, true);
+                if (simExtract.isEmpty()) {
+                    break;
+                }
+                ItemStack simLeft = TransferNetworks.insertItem(sink, simExtract.copy(), true);
+                int acceptable = simExtract.getCount() - simLeft.getCount();
+                if (acceptable <= 0) {
+                    break;
+                }
+                ItemStack extracted = source.extractItem(slot, acceptable, false);
+                if (extracted.isEmpty()) {
+                    break;
+                }
+                ItemStack leftover = TransferNetworks.insertItem(sink, extracted.copy(), false);
+                if (!leftover.isEmpty()) {
+                    TransferNetworks.insertItem(source, leftover, false);
+                    break;
+                }
+                if (source.getStackInSlot(slot).getCount() >= countBefore) {
+                    break;
+                }
+            }
+        }
+    }
+
+    @Override
+    protected void doActiveFluidIo() {
+        if (channelType() != ChannelType.FLUID) {
+            return;
+        }
+        SharedStorage shared = activeSharedStorage();
+        if (shared == null) {
+            return;
+        }
+        List<MachineFluidTank> tanks = shared.getTanks();
+        boolean activeIn = isFaceActiveInput(FaceOption.TYPE_FLUID);
+        boolean activeOut = isFaceActiveOutput(FaceOption.TYPE_FLUID);
+        if (!activeIn && !activeOut) {
+            return;
+        }
+        for (Direction direction : Direction.values()) {
+            if (!hasFaceCapabilityFluid(direction)) {
+                continue;
+            }
+            int mode = fluidFaceMode.getOrDefault(direction, FaceOption.OFF);
+            if (FaceOption.machinePulls(mode, activeIn)) {
+                pullFluids(direction, tanks);
+            }
+            if (FaceOption.machinePushes(mode, activeOut)) {
+                pushFluids(direction, tanks);
+            }
+        }
+    }
+
+    /** 从相邻容器拉流体进共享罐（模拟抽 → 模拟灌 → 实抽 → 实灌，不足退回源）。 */
+    private void pullFluids(Direction direction, List<MachineFluidTank> target) {
+        BlockPos sourcePos = worldPosition.relative(direction);
+        if (level.getBlockEntity(sourcePos) instanceof PipeBlockEntity) {
+            return;
+        }
+        IFluidHandler source = TransferNetworks.getFluids(level, sourcePos, direction.getOpposite());
+        if (source == null) {
+            return;
+        }
+        for (int tank = 0; tank < source.getTanks(); tank++) {
+            FluidStack inTank = source.getFluidInTank(tank);
+            if (inTank.isEmpty()) {
+                continue;
+            }
+            FluidStack simulated = source.drain(inTank.copy(), IFluidHandler.FluidAction.SIMULATE);
+            if (simulated.isEmpty()) {
+                continue;
+            }
+            int acceptable = fillTanks(target, simulated.copy(), IFluidHandler.FluidAction.SIMULATE);
+            if (acceptable <= 0) {
+                continue;
+            }
+            FluidStack drained = source.drain(simulated.copyWithAmount(acceptable),
+                    IFluidHandler.FluidAction.EXECUTE);
+            if (drained.isEmpty()) {
+                continue;
+            }
+            int filled = fillTanks(target, drained.copy(), IFluidHandler.FluidAction.EXECUTE);
+            if (filled < drained.getAmount()) {
+                source.fill(drained.copyWithAmount(drained.getAmount() - filled),
+                        IFluidHandler.FluidAction.EXECUTE);
+            }
+        }
+    }
+
+    /** 把共享罐搬进相邻容器（逐罐推送，目标拒收或罐空即停）。 */
+    private void pushFluids(Direction direction, List<MachineFluidTank> tanks) {
+        BlockPos targetPos = worldPosition.relative(direction);
+        if (level.getBlockEntity(targetPos) instanceof PipeBlockEntity) {
+            return;
+        }
+        IFluidHandler sink = TransferNetworks.getFluids(level, targetPos, direction.getOpposite());
+        if (sink == null) {
+            return;
+        }
+        for (MachineFluidTank tank : tanks) {
+            pushFluidTank(tank, sink);
+        }
+    }
+
+    /** 把一份流体灌进共享罐组，返回实际灌入量（不修改入参 amount 以外的内容）。 */
+    private static int fillTanks(List<MachineFluidTank> tanks, FluidStack stack, IFluidHandler.FluidAction action) {
+        int filled = 0;
+        for (MachineFluidTank tank : tanks) {
+            int remaining = stack.getAmount() - filled;
+            if (remaining <= 0) {
+                break;
+            }
+            filled += tank.fill(stack.copyWithAmount(remaining), action);
+        }
+        return filled;
+    }
+
+    @Override
+    protected void doActiveEnergyIo() {
+        if (channelType() != ChannelType.ENERGY) {
+            return;
+        }
+        SharedStorage shared = activeSharedStorage();
+        if (shared == null) {
+            return;
+        }
+        MachineEnergyStorage handler = shared.getEnergy();
+        boolean activeIn = isFaceActiveInput(FaceOption.TYPE_ENERGY);
+        boolean activeOut = isFaceActiveOutput(FaceOption.TYPE_ENERGY);
+        if (!activeIn && !activeOut) {
+            return;
+        }
+        for (Direction direction : Direction.values()) {
+            if (!hasFaceCapabilityEnergy(direction)) {
+                continue;
+            }
+            int mode = energyFaceMode.getOrDefault(direction, FaceOption.OFF);
+            if (FaceOption.machinePulls(mode, activeIn)) {
+                pullEnergy(direction, handler);
+            }
+            if (FaceOption.machinePushes(mode, activeOut)) {
+                pushEnergy(direction, handler);
+            }
+        }
+    }
+
+    /** 把共享单元的电送到相邻接收方（模拟取 → 模拟收 → 实取 → 实收，不足退回）。 */
+    private void pushEnergy(Direction direction, MachineEnergyStorage source) {
+        int available = source.getEnergyStored();
+        if (available <= 0) {
+            return;
+        }
+        IEnergyStorage sink = TransferNetworks.getEnergy(level, worldPosition.relative(direction),
+                direction.getOpposite());
+        if (sink == null || !sink.canReceive()) {
+            return;
+        }
+        int simExtract = source.extractEnergy(available, true);
+        if (simExtract <= 0) {
+            return;
+        }
+        int acceptable = sink.receiveEnergy(simExtract, true);
+        if (acceptable <= 0) {
+            return;
+        }
+        int drained = source.extractEnergy(acceptable, false);
+        if (drained <= 0) {
+            return;
+        }
+        int received = sink.receiveEnergy(drained, false);
+        if (received < drained) {
+            source.receiveEnergy(drained - received, false);
+        }
+    }
+
+    /** 从相邻能量源拉电进共享单元（模拟抽 → 模拟收 → 实抽 → 实收，不足退回源）。 */
+    private void pullEnergy(Direction direction, MachineEnergyStorage target) {
+        int space = target.getMaxEnergyStored() - target.getEnergyStored();
+        if (space <= 0) {
+            return;
+        }
+        IEnergyStorage source = TransferNetworks.getEnergy(level, worldPosition.relative(direction),
+                direction.getOpposite());
+        if (source == null || !source.canExtract()) {
+            return;
+        }
+        int available = source.extractEnergy(space, true);
+        if (available <= 0) {
+            return;
+        }
+        int acceptable = target.receiveEnergy(available, true);
+        if (acceptable <= 0) {
+            return;
+        }
+        int drained = source.extractEnergy(acceptable, false);
+        if (drained <= 0) {
+            return;
+        }
+        int received = target.receiveEnergy(drained, false);
+        if (received < drained) {
+            source.receiveEnergy(drained - received, false);
+        }
+    }
+
+    /** 接入态才允许主动搬运：未接入时面能力本身就不暴露，也没有共享存储可写。 */
+    private SharedStorage activeSharedStorage() {
+        if (level == null || level.isClientSide() || !isJoined()) {
+            return null;
+        }
+        return sharedStorage();
     }
 
     // ───── 物品 UI 门面（T003：接入后槽位直接绑定共享存储）─────

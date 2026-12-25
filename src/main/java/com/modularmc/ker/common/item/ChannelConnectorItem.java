@@ -126,7 +126,7 @@ public class ChannelConnectorItem extends KERBaseItem {
 
     /**
      * 复制：读源 BE 面配置 Maps（energyFaceMode/itemFaceMode/fluidFaceMode 按
-     * Direction 序转 int[6]）+ 当前频道名，组装组件载荷。
+     * Direction 序转 int[6]）+ 当前频道名 + 主动开关掩码，组装组件载荷。
      */
     private static ChannelConfigComponent copyFrom(AbstractChannelBlockEntity source) {
         List<Integer> energy = new ArrayList<>(6);
@@ -138,50 +138,104 @@ public class ChannelConnectorItem extends KERBaseItem {
             item.add(source.itemFaceMode.getOrDefault(d, source.initialFaceModeItem()));
             fluid.add(source.fluidFaceMode.getOrDefault(d, source.initialFaceModeFluid()));
         }
-        return new ChannelConfigComponent(energy, item, fluid, source.joinedChannelName());
+        return new ChannelConfigComponent(energy, item, fluid, source.joinedChannelName(), source.faceActiveSwitches);
     }
 
     /**
-     * 应用：入口校验三组面模式列表（每组 size==6 且每值 0<=v&lt;{@link FaceOption#size()}），
+     * 应用：入口校验三组面状态列表（每组 size==6 且每值在合法区间），
+     * 旧版组件（{@link ChannelConfigComponent#LEGACY_SWITCHES}）按旧 6 态规则折算为 4 态 + 页级开关；
      * 全部合法才写入（避免部分写入/IndexOutOfBounds），不合法返回 false。
-     * 写入目标 BE 面配置 Maps（更新 + 同步客户端 int[6] DescSynced 数组 +
-     * markDirty/setChanged + 推送同步，参考 {@code rpcCycleFaceMode} 模式）。
+     * 写入目标 BE 面配置 Maps + 主动开关掩码后统一走 {@link AbstractChannelBlockEntity#onFaceConfigChanged()} 同步。
      *
      * @return true 表示校验通过且已写入
      */
     private static boolean applyTo(AbstractChannelBlockEntity target, ChannelConfigComponent config) {
-        if (!isValidFaceList(config.energyFaces()) || !isValidFaceList(config.itemFaces()) || !isValidFaceList(config.fluidFaces())) {
+        List<Integer> energyFaces = config.energyFaces();
+        List<Integer> itemFaces = config.itemFaces();
+        List<Integer> fluidFaces = config.fluidFaces();
+        int activeSwitches = config.activeSwitches();
+        if (activeSwitches == ChannelConfigComponent.LEGACY_SWITCHES) {
+            // 旧版组件没有掩码字段：列表存旧 6 态编号，迁移口径与旧存档一致
+            if (!isValidLegacyFaceList(energyFaces) || !isValidLegacyFaceList(itemFaces) || !isValidLegacyFaceList(fluidFaces)) {
+                return false;
+            }
+            activeSwitches = legacyMask(energyFaces, FaceOption.TYPE_ENERGY) | legacyMask(itemFaces, FaceOption.TYPE_ITEM) | legacyMask(fluidFaces, FaceOption.TYPE_FLUID);
+            energyFaces = migrateLegacyFaceList(energyFaces);
+            itemFaces = migrateLegacyFaceList(itemFaces);
+            fluidFaces = migrateLegacyFaceList(fluidFaces);
+        } else if (!isValidFaceList(energyFaces) || !isValidFaceList(itemFaces) || !isValidFaceList(fluidFaces)) {
             return false;
         }
+        // 目标设备已初始化才能判定「这台设备该方向能不能选」；initMachine 幂等
+        target.initMachine();
         for (Direction d : Direction.values()) {
             int idx = d.get3DDataValue();
-            int energyMode = config.energyFaces().get(idx);
-            int itemMode = config.itemFaces().get(idx);
-            int fluidMode = config.fluidFaces().get(idx);
-            target.energyFaceMode.put(d, energyMode);
-            target.itemFaceMode.put(d, itemMode);
-            target.fluidFaceMode.put(d, fluidMode);
-            // 同步客户端 int[6] DescSynced 数组（rpcSyncFaceInfo 客户端写入）
-            target.energyFaceData[idx] = energyMode;
-            target.itemFaceData[idx] = itemMode;
-            target.fluidFaceData[idx] = fluidMode;
-            // 推送同步到 tracking 玩家
-            target.rpcToTracking("rpcSyncFaceInfo", idx, energyMode, itemMode, fluidMode);
+            // 复制来源可能是另一类方块（或旧版本存的配置），逐项按目标设备的可选范围收敛：
+            // 直接写入会让频道方块装上一个「点了也不生效」的面；频道只有朝向面是入口，
+            // 其余五面在这里一并落回关闭。
+            target.energyFaceMode.put(d, clampToTarget(target, d, FaceOption.TYPE_ENERGY, energyFaces.get(idx)));
+            target.itemFaceMode.put(d, clampToTarget(target, d, FaceOption.TYPE_ITEM, itemFaces.get(idx)));
+            target.fluidFaceMode.put(d, clampToTarget(target, d, FaceOption.TYPE_FLUID, fluidFaces.get(idx)));
         }
-        target.setChanged();
+        // 主动开关只保留目标支持的资源页位上仍允许开启的位
+        int mask = 0;
+        for (int type = 0; type < FaceOption.TYPE_COUNT; type++) {
+            if (!target.allowsFaceActiveSwitch(type)) {
+                continue;
+            }
+            int bits = FaceOption.activeInputBit(type) | FaceOption.activeOutputBit(type);
+            mask |= activeSwitches & bits;
+        }
+        target.faceActiveSwitches = mask;
+        target.onFaceConfigChanged();
         return true;
     }
 
-    /** 入口校验：面模式列表必须为固定 6 项（Direction 序）且每值在 FaceOption 合法区间。 */
+    /** 越界、不适用于目标设备、或不在目标面入口上的面状态一律落回关闭。 */
+    private static int clampToTarget(AbstractChannelBlockEntity target, Direction direction, int changeType, int mode) {
+        return target.allowsFaceMode(direction, changeType, mode) ? mode : FaceOption.OFF;
+    }
+
+    /** 入口校验：面状态列表必须为固定 6 项（Direction 序）且每值在 4 态合法区间。 */
     private static boolean isValidFaceList(List<Integer> faces) {
         if (faces == null || faces.size() != 6) {
             return false;
         }
         for (Integer v : faces) {
-            if (v == null || v < 0 || v >= FaceOption.size()) {
+            if (v == null || !FaceOption.isValid(v)) {
                 return false;
             }
         }
         return true;
+    }
+
+    /** 旧版组件校验：固定 6 项且每值在旧 6 态区间。 */
+    private static boolean isValidLegacyFaceList(List<Integer> faces) {
+        if (faces == null || faces.size() != 6) {
+            return false;
+        }
+        for (Integer v : faces) {
+            if (v == null || !FaceOption.isLegacyMode(v)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static List<Integer> migrateLegacyFaceList(List<Integer> faces) {
+        List<Integer> migrated = new ArrayList<>(6);
+        for (Integer v : faces) {
+            migrated.add(FaceOption.migrateLegacyState(v));
+        }
+        return migrated;
+    }
+
+    private static int legacyMask(List<Integer> faces, int changeType) {
+        int mask = 0;
+        for (Integer v : faces) {
+            if (FaceOption.legacyNeedsActiveInput(v)) mask |= FaceOption.activeInputBit(changeType);
+            if (FaceOption.legacyNeedsActiveOutput(v)) mask |= FaceOption.activeOutputBit(changeType);
+        }
+        return mask;
     }
 }

@@ -10,23 +10,11 @@ import java.nio.file.Files;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Contract tests for face config RPC real-time synchronization.
+ * 1.21.1 面配置系统（4 态 FaceOption + 每资源页主动输入/输出开关）实时同步契约。
  * <p>
- * Root cause: {@code rpcSyncFaceInfo} used {@code if(!sender.isServer())} but
- * {@code PacketRPCBlockEntity.executeClient} passes {@code RPCSender.ofServer()},
- * causing client-side {@code energyFaceData / itemFaceData / fluidFaceData}
- * arrays to never update. Also, {@code rpcCycleFaceMode} updated the Map but
- * did not immediately sync to server arrays (only done in {@code doBaseData}
- * on next tick), creating an async stale window.
- * <p>
- * RED phase: These tests FAIL against current production code because the
- * correct patterns are not yet present.
- * <p>
- * GREEN phase: After fixes, all tests PASS.
- * <p>
- * Uses source-code pattern scanning (established project convention) since
- * {@link CmMachineBlockEntity} is abstract and depends on Minecraft classes
- * that cannot be instantiated in unit tests without bootstrap.
+ * 覆盖：S→C 六参数 {@code rpcSyncFaceInfo} 守卫与镜像回写、{@code rpcCycleFaceMode}
+ * 按设备可选范围轮换、{@code rpcToggleFaceActive} / {@code rpcClearFaceModes}、
+ * 统一收口 {@code onFaceConfigChanged} 与初始全量同步。
  */
 class FaceConfigRealtimeSyncContractTest {
 
@@ -39,444 +27,147 @@ class FaceConfigRealtimeSyncContractTest {
         return Files.readString(f.toPath());
     }
 
-    // ════════════════════════════════════════════════════════════════════
-    // 1. rpcSyncFaceInfo guard: must use sender.isServer()
-    //    Current code uses !sender.isServer() — wrong for S2C
-    // ════════════════════════════════════════════════════════════════════
+    static String methodBody(String src, String header) {
+        int idx = src.indexOf(header);
+        assertTrue(idx >= 0, "Method must exist: " + header);
+        int bodyStart = src.indexOf('{', idx);
+        return src.substring(bodyStart, findMatchingBrace(src, bodyStart));
+    }
 
     @Nested
-    class RpcSyncFaceInfoGuard {
+    class RpcSyncFaceInfoContract {
 
         @Test
-        void rpcSyncFaceInfo_uses_isServer_guard() throws Exception {
-            var src = readCmMachineSource();
-            int methodIdx = src.indexOf("public void rpcSyncFaceInfo");
-            assertTrue(methodIdx >= 0, "rpcSyncFaceInfo method must exist");
-            // Extract method body up to the closing brace
-            int bodyStart = src.indexOf('{', methodIdx);
-            int bodyEnd = findMatchingBrace(src, bodyStart);
-            String methodBody = src.substring(bodyStart, bodyEnd);
+        void rpcSyncFaceInfo_uses_isServer_guard_and_bounds_check() throws Exception {
+            var body = methodBody(readCmMachineSource(), "public void rpcSyncFaceInfo");
+            assertFalse(body.contains("!sender.isServer()"),
+                    "rpcSyncFaceInfo must NOT use !sender.isServer()");
+            assertTrue(body.contains("sender.isServer() && isValidFaceIndex(dirIndex)"),
+                    "rpcSyncFaceInfo must guard both sender direction and dirIndex range");
+        }
 
-            // Must use sender.isServer() (not !sender.isServer())
-            // RED: current code has if (!sender.isServer()) — this assertion should FAIL
-            assertFalse(methodBody.contains("!sender.isServer()"),
-                    "RED: rpcSyncFaceInfo must NOT use !sender.isServer(). " +
-                    "Current code uses !sender.isServer() which is wrong because " +
-                    "executeClient passes RPCSender.ofServer() (isServer()=true).");
-            assertTrue(methodBody.contains("sender.isServer()"),
-                    "RED: rpcSyncFaceInfo must use sender.isServer() guard. " +
-                    "FIX: change if(!sender.isServer()) to if(sender.isServer()).");
+        @Test
+        void rpcSyncFaceInfo_writes_face_arrays_switches_and_maps() throws Exception {
+            var body = methodBody(readCmMachineSource(), "public void rpcSyncFaceInfo");
+            assertTrue(body.contains("energyFaceData[dirIndex] = energyMode"));
+            assertTrue(body.contains("itemFaceData[dirIndex] = itemMode"));
+            assertTrue(body.contains("fluidFaceData[dirIndex] = fluidMode"));
+            assertTrue(body.contains("faceActiveSwitches = activeSwitches & activeSwitchMask()"),
+                    "client mirror must mask active switches to supported bits");
+            assertTrue(body.contains("energyFaceMode.put(d, energyMode)"));
+            assertTrue(body.contains("itemFaceMode.put(d, itemMode)"));
+            assertTrue(body.contains("fluidFaceMode.put(d, fluidMode)"));
         }
     }
 
-    // ════════════════════════════════════════════════════════════════════
-    // 2. rpcSyncFaceInfo dirIndex bounds guard
-    // ════════════════════════════════════════════════════════════════════
-
     @Nested
-    class DirIndexBoundsGuard {
+    class RpcCycleFaceModeContract {
 
         @Test
-        void rpcSyncFaceInfo_has_dirIndex_bounds_guard() throws Exception {
-            var src = readCmMachineSource();
-            int methodIdx = src.indexOf("public void rpcSyncFaceInfo");
-            assertTrue(methodIdx >= 0, "rpcSyncFaceInfo method must exist");
-            int bodyStart = src.indexOf('{', methodIdx);
-            int bodyEnd = findMatchingBrace(src, bodyStart);
-            String methodBody = src.substring(bodyStart, bodyEnd);
-
-            // Must guard dirIndex against out-of-bounds (0..5)
-            // GREEN: uses isValidFaceIndex (shared helper) or inline range check
-            boolean hasRangeCheck = methodBody.contains("isValidFaceIndex(dirIndex)") ||
-                    methodBody.contains("dirIndex >= 0 && dirIndex < 6") ||
-                    methodBody.contains("dirIndex >= 0") && methodBody.contains("dirIndex < 6") ||
-                    methodBody.contains("dirIndex >= FaceOption.size()") ||
-                    methodBody.contains("dirIndex > 5");
-            assertTrue(hasRangeCheck,
-                    "RED: rpcSyncFaceInfo must guard dirIndex against 0..5 range. " +
-                    "FIX: add if (dirIndex >= 0 && dirIndex < 6) guard.");
+        void rpcCycleFaceMode_guards_before_direction_and_uses_allowed_rotation() throws Exception {
+            var body = methodBody(readCmMachineSource(), "public void rpcCycleFaceMode");
+            int guardIdx = body.indexOf("isValidFaceIndex(dirIndex)");
+            int directionIdx = body.indexOf("Direction.from3DDataValue(dirIndex)");
+            assertTrue(guardIdx >= 0 && directionIdx >= 0 && guardIdx < directionIdx,
+                    "dirIndex guard must precede Direction.from3DDataValue");
+            assertTrue(body.contains("FaceOption.nextAllowed(current, candidate -> allowsFaceMode(direction, changeType, candidate))"),
+                    "rotation must skip states disallowed by target device");
+            assertTrue(body.contains("onFaceConfigChanged()"),
+                    "face change must go through unified onFaceConfigChanged()");
         }
 
         @Test
-        void rpcSyncFaceInfo_arrayWrite_uses_guarded_flow() throws Exception {
-            var src = readCmMachineSource();
-            int methodIdx = src.indexOf("public void rpcSyncFaceInfo");
-            assertTrue(methodIdx >= 0, "rpcSyncFaceInfo method must exist");
-            int bodyStart = src.indexOf('{', methodIdx);
-            int bodyEnd = findMatchingBrace(src, bodyStart);
-            String methodBody = src.substring(bodyStart, bodyEnd);
-
-            // After bounds guard + isServer check, must write all three arrays
-            // RED: Currently writes if(!sender.isServer()) — with wrong guard
-            // FIX: Write under sender.isServer() after bounds check
-            assertTrue(methodBody.contains("energyFaceData[dirIndex]"),
-                    "RED: rpcSyncFaceInfo must write energyFaceData[dirIndex]. " +
-                    "FIX: add energyFaceData[dirIndex] = energyMode under correct guard.");
-            assertTrue(methodBody.contains("itemFaceData[dirIndex]"),
-                    "RED: rpcSyncFaceInfo must write itemFaceData[dirIndex].");
-            assertTrue(methodBody.contains("fluidFaceData[dirIndex]"),
-                    "RED: rpcSyncFaceInfo must write fluidFaceData[dirIndex].");
+        void rpcCycleFaceMode_handles_all_three_types_and_default_rejects() throws Exception {
+            var body = methodBody(readCmMachineSource(), "public void rpcCycleFaceMode");
+            assertTrue(body.contains("case FaceOption.TYPE_ENERGY -> map = energyFaceMode"));
+            assertTrue(body.contains("case FaceOption.TYPE_ITEM -> map = itemFaceMode"));
+            assertTrue(body.contains("case FaceOption.TYPE_FLUID -> map = fluidFaceMode"));
+            assertTrue(body.contains("default ->"), "invalid changeType must return without write");
         }
     }
 
-    // ════════════════════════════════════════════════════════════════════
-    // 3. rpcCycleFaceMode: immediate array sync after Map update
-    // ════════════════════════════════════════════════════════════════════
-
     @Nested
-    class RpcCycleFaceModeImmediateSync {
+    class ActiveSwitchAndClearContract {
 
         @Test
-        void rpcCycleFaceMode_updates_energyFaceData_after_map_put() throws Exception {
-            var src = readCmMachineSource();
-            int methodIdx = src.indexOf("public void rpcCycleFaceMode");
-            assertTrue(methodIdx >= 0, "rpcCycleFaceMode method must exist");
-            int bodyStart = src.indexOf('{', methodIdx);
-            int bodyEnd = findMatchingBrace(src, bodyStart);
-            String methodBody = src.substring(bodyStart, bodyEnd);
-
-            // After map.put(direction, mode), must immediately update arrays
-            // Find the map.put call region
-            int putIdx = methodBody.indexOf("map.put(direction, mode)");
-            assertTrue(putIdx >= 0, "map.put(direction, mode) must exist");
-            String afterPut = methodBody.substring(putIdx);
-
-            // Must write energyFaceData after map.put
-            // RED: no array write after map.put — this assertion should FAIL
-            assertTrue(afterPut.contains("energyFaceData"),
-                    "RED: rpcCycleFaceMode must update energyFaceData immediately " +
-                    "after map.put(direction, mode). " +
-                    "FIX: add energyFaceData[dirIndex] assignment right after map.put.");
-            assertTrue(afterPut.contains("itemFaceData"),
-                    "RED: rpcCycleFaceMode must update itemFaceData immediately " +
-                    "after map.put(direction, mode).");
-            assertTrue(afterPut.contains("fluidFaceData"),
-                    "RED: rpcCycleFaceMode must update fluidFaceData immediately " +
-                    "after map.put(direction, mode).");
+        void rpcToggleFaceActive_checks_support_and_clears_masks() throws Exception {
+            var body = methodBody(readCmMachineSource(), "public void rpcToggleFaceActive");
+            assertTrue(body.contains("!sender.isRemote()"), "C→S RPC must require remote sender");
+            assertTrue(body.contains("changeType < 0 || changeType >= FaceOption.TYPE_COUNT"));
+            assertTrue(body.contains("allowsFaceActiveSwitch(changeType)"),
+                    "switch must be rejected on resource pages the target does not support");
+            assertTrue(body.contains("faceActiveSwitches ^= bit"));
+            assertTrue(body.contains("onFaceConfigChanged()"));
         }
 
         @Test
-        void rpcCycleFaceMode_arrayWrite_before_rpcToTracking() throws Exception {
+        void rpcClearFaceModes_clears_page_and_active_bits() throws Exception {
             var src = readCmMachineSource();
-            int methodIdx = src.indexOf("public void rpcCycleFaceMode");
-            assertTrue(methodIdx >= 0, "rpcCycleFaceMode method must exist");
-            int bodyStart = src.indexOf('{', methodIdx);
-            int bodyEnd = findMatchingBrace(src, bodyStart);
-            String methodBody = src.substring(bodyStart, bodyEnd);
-
-            int putIdx = methodBody.indexOf("map.put(direction, mode)");
-            assertTrue(putIdx >= 0, "map.put(direction, mode) must exist");
-            String afterPut = methodBody.substring(putIdx);
-
-            // Array write must come BEFORE the full-face sync (rpcToTracking moved into syncAllFacesToClients)
-            int arrayWriteIdx = afterPut.indexOf("energyFaceData");
-            int syncIdx = afterPut.indexOf("syncAllFacesToClients");
-            assertTrue(arrayWriteIdx >= 0 && syncIdx >= 0,
-                    "Both array write and syncAllFacesToClients call must exist");
-            assertTrue(arrayWriteIdx < syncIdx,
-                    "RED: Array write must occur BEFORE syncAllFacesToClients. "
-                            + "syncAllFacesToClients pushes all faces to clients; arrays must be up to date first.");
-        }
-
-        @Test
-        void rpcCycleFaceMode_sends_triplet_in_rpcToTracking() throws Exception {
-            var src = readCmMachineSource();
-            int methodIdx = src.indexOf("public void rpcCycleFaceMode");
-            assertTrue(methodIdx >= 0, "rpcCycleFaceMode method must exist");
-            int bodyStart = src.indexOf('{', methodIdx);
-            int bodyEnd = findMatchingBrace(src, bodyStart);
-            String methodBody = src.substring(bodyStart, bodyEnd);
-
-            // rpcCycleFaceMode must invoke the full-face sync helper (all 6 faces × 3 types)
-            int syncIdx = methodBody.indexOf("syncAllFacesToClients()");
-            assertTrue(syncIdx >= 0, "rpcCycleFaceMode must call syncAllFacesToClients() for full sync");
-
-            // syncAllFacesToClients must rpcToTracking all three modes per face
-            int helperIdx = src.indexOf("private void syncAllFacesToClients");
-            assertTrue(helperIdx >= 0, "syncAllFacesToClients helper must exist");
-            int helperBodyStart = src.indexOf('{', helperIdx);
-            int helperBodyEnd = findMatchingBrace(src, helperBodyStart);
-            String helperBody = src.substring(helperBodyStart, helperBodyEnd);
-            int rpcIdx = helperBody.indexOf("rpcToTracking(\"rpcSyncFaceInfo\"");
-            assertTrue(rpcIdx >= 0, "syncAllFacesToClients must rpcToTracking rpcSyncFaceInfo");
-            int rpcLineEnd = helperBody.indexOf('\n', rpcIdx);
-            if (rpcLineEnd < 0) rpcLineEnd = helperBody.length();
-            String rpcLine = helperBody.substring(rpcIdx, Math.min(rpcLineEnd, helperBody.length()));
-            assertTrue(rpcLine.contains("energyFaceData[idx]") &&
-                            rpcLine.contains("itemFaceData[idx]") &&
-                            rpcLine.contains("fluidFaceData[idx]"),
-                    "syncAllFacesToClients must send all three modes (energy, item, fluid) per face");
+            var rpcBody = methodBody(src, "public void rpcClearFaceModes");
+            assertTrue(rpcBody.contains("clearFaceModes(changeType)"));
+            var clearBody = methodBody(src, "public void clearFaceModes");
+            assertTrue(clearBody.contains("map.put(direction, FaceOption.OFF)"));
+            assertTrue(clearBody.contains("faceActiveSwitches &= ~(FaceOption.activeInputBit(changeType) | FaceOption.activeOutputBit(changeType))"));
+            assertTrue(clearBody.contains("onFaceConfigChanged()"));
         }
     }
 
-    // ════════════════════════════════════════════════════════════════════
-    // 4. rpcCycleFaceMode: all three config types handled consistently
-    // ════════════════════════════════════════════════════════════════════
-
     @Nested
-    class RpcCycleFaceModeAllTypes {
+    class UnifiedSyncContract {
 
         @Test
-        void rpcCycleFaceMode_updates_energy_data_for_changeType_0() throws Exception {
-            var src = readCmMachineSource();
-            int methodIdx = src.indexOf("public void rpcCycleFaceMode");
-            assertTrue(methodIdx >= 0, "rpcCycleFaceMode method must exist");
-            int bodyStart = src.indexOf('{', methodIdx);
-            int bodyEnd = findMatchingBrace(src, bodyStart);
-            String methodBody = src.substring(bodyStart, bodyEnd);
-
-            // For changeType 0 (energy), rpcCycleFaceMode uses energyFaceMode map
-            int case0Idx = methodBody.indexOf("case 0");
-            assertTrue(case0Idx >= 0, "case 0 (energy) must exist");
-
-            // After the switch, the uniform code path updates all three arrays
-            // using the local 'map' reference
-            // The current code only reads map values for rpcToTracking but doesn't
-            // write arrays. Fixed code will write all three after map.put.
+        void onFaceConfigChanged_rebuilds_and_broadcasts() throws Exception {
+            var body = methodBody(readCmMachineSource(), "public void onFaceConfigChanged");
+            int dirtyIdx = body.indexOf("setChanged()");
+            int wakeIdx = body.indexOf("wakeForConfig()");
+            int rebuildIdx = body.indexOf("rebuildFaceData()");
+            int syncIdx = body.indexOf("syncAllFacesToClients()");
+            assertTrue(dirtyIdx >= 0 && wakeIdx >= 0 && rebuildIdx >= 0 && syncIdx >= 0,
+                    "onFaceConfigChanged must setChanged, wakeForConfig, rebuildFaceData, syncAllFacesToClients");
+            assertTrue(dirtyIdx < wakeIdx && wakeIdx < rebuildIdx && rebuildIdx < syncIdx,
+                    "unified sync order: dirty -> wake -> rebuild -> broadcast");
         }
 
         @Test
-        void rpcCycleFaceMode_updates_item_data_for_changeType_1() throws Exception {
-            var src = readCmMachineSource();
-            int methodIdx = src.indexOf("public void rpcCycleFaceMode");
-            assertTrue(methodIdx >= 0, "rpcCycleFaceMode method must exist");
-            int bodyStart = src.indexOf('{', methodIdx);
-            int bodyEnd = findMatchingBrace(src, bodyStart);
-            String methodBody = src.substring(bodyStart, bodyEnd);
-            assertTrue(methodBody.contains("case 1"),
-                    "case 1 (item) must exist");
-            assertTrue(methodBody.contains("map = itemFaceMode"),
-                    "case 1 must use itemFaceMode map");
+        void syncAllFacesToClients_sends_six_args_with_active_switches() throws Exception {
+            var body = methodBody(readCmMachineSource(), "private void syncAllFacesToClients");
+            int rpcIdx = body.indexOf("rpcToTracking(\"rpcSyncFaceInfo\"");
+            assertTrue(rpcIdx >= 0, "syncAllFacesToClients must push rpcSyncFaceInfo");
+            String line = body.substring(rpcIdx, body.indexOf(';', rpcIdx));
+            assertTrue(line.contains("energyFaceData[idx]") && line.contains("itemFaceData[idx]")
+                            && line.contains("fluidFaceData[idx]") && line.contains("faceActiveSwitches"),
+                    "rpcSyncFaceInfo payload must carry three face values plus active switch mask");
         }
 
         @Test
-        void rpcCycleFaceMode_updates_fluid_data_for_changeType_2() throws Exception {
+        void rpcRequestFaceSync_unicasts_six_args_to_requester() throws Exception {
+            var body = methodBody(readCmMachineSource(), "public void rpcRequestFaceSync");
+            assertTrue(body.contains("sender.isRemote() && sender.asPlayer() != null"));
+            int rpcIdx = body.indexOf("rpcToPlayer(sender.asPlayer(), \"rpcSyncFaceInfo\"");
+            assertTrue(rpcIdx >= 0, "request must unicast sync packets to requester");
+            String line = body.substring(rpcIdx, body.indexOf(';', rpcIdx));
+            assertTrue(line.contains("faceActiveSwitches"));
+        }
+
+        @Test
+        void doBaseData_still_rebuilds_face_data() throws Exception {
             var src = readCmMachineSource();
-            int methodIdx = src.indexOf("public void rpcCycleFaceMode");
-            assertTrue(methodIdx >= 0, "rpcCycleFaceMode method must exist");
-            int bodyStart = src.indexOf('{', methodIdx);
-            int bodyEnd = findMatchingBrace(src, bodyStart);
-            String methodBody = src.substring(bodyStart, bodyEnd);
-            assertTrue(methodBody.contains("case 2"),
-                    "case 2 (fluid) must exist");
-            assertTrue(methodBody.contains("map = fluidFaceMode"),
-                    "case 2 must use fluidFaceMode map");
+            var body = methodBody(src, "public void doBaseData");
+            assertTrue(body.contains("rebuildFaceData()") || body.contains("doBaseDataHeavy()") || body.contains("doBaseDataFast()"));
+            var rebuild = methodBody(src, "private boolean rebuildFaceData");
+            assertTrue(rebuild.contains("energyFaceData[idx] = e"));
+            assertTrue(rebuild.contains("itemFaceData[idx] = i"));
+            assertTrue(rebuild.contains("fluidFaceData[idx] = f"));
+        }
+
+        @Test
+        void rpcSetRedstoneMode_does_not_sync_face_info() throws Exception {
+            var body = methodBody(readCmMachineSource(), "public void rpcSetRedstoneMode");
+            assertFalse(body.contains("rpcSyncFaceInfo") || body.contains("onFaceConfigChanged"),
+                    "redstone mode change must not broadcast face config");
         }
     }
 
-    // ════════════════════════════════════════════════════════════════════
-    // 5a. rpcCycleFaceMode: dirIndex guard must come BEFORE
-    //     Direction.from3DDataValue and map.put
-    // ════════════════════════════════════════════════════════════════════
-
-    @Nested
-    class RpcCycleFaceModeGuardOrder {
-
-        @Test
-        void rpcCycleFaceMode_rejects_invalid_dirIndex_before_direction_resolution() throws Exception {
-            var src = readCmMachineSource();
-            int methodIdx = src.indexOf("public void rpcCycleFaceMode");
-            assertTrue(methodIdx >= 0, "rpcCycleFaceMode method must exist");
-            int bodyStart = src.indexOf('{', methodIdx);
-            int bodyEnd = findMatchingBrace(src, bodyStart);
-            String methodBody = src.substring(bodyStart, bodyEnd);
-
-            // The dirIndex bounds guard must come BEFORE Direction.from3DDataValue
-            // RED (v1): current code called from3DDataValue before inline guard
-            // GREEN: now uses isValidFaceIndex(dirIndex) at the top
-            int guardIdx = methodBody.indexOf("isValidFaceIndex(dirIndex)");
-            int directionIdx = methodBody.indexOf("Direction.from3DDataValue(dirIndex)");
-            assertTrue(guardIdx >= 0, "dirIndex bounds guard (isValidFaceIndex) must exist");
-            assertTrue(directionIdx >= 0, "Direction.from3DDataValue must exist");
-            assertTrue(guardIdx < directionIdx,
-                    "RED: dirIndex guard (isValidFaceIndex) must come BEFORE Direction.from3DDataValue. " +
-                    "Current code calls from3DDataValue first, silently returning " +
-                    "a wrong Direction for out-of-bounds indices.");
-        }
-
-        @Test
-        void rpcCycleFaceMode_rejects_invalid_dirIndex_before_map_put() throws Exception {
-            var src = readCmMachineSource();
-            int methodIdx = src.indexOf("public void rpcCycleFaceMode");
-            assertTrue(methodIdx >= 0, "rpcCycleFaceMode method must exist");
-            int bodyStart = src.indexOf('{', methodIdx);
-            int bodyEnd = findMatchingBrace(src, bodyStart);
-            String methodBody = src.substring(bodyStart, bodyEnd);
-
-            // The dirIndex bounds guard must come BEFORE map.put(direction, mode)
-            // RED (v1): current code did map.put before inline guard
-            // GREEN: now uses isValidFaceIndex(dirIndex) at the top
-            int guardIdx = methodBody.indexOf("isValidFaceIndex(dirIndex)");
-            int mapPutIdx = methodBody.indexOf("map.put(direction, mode)");
-            assertTrue(guardIdx >= 0, "dirIndex bounds guard (isValidFaceIndex) must exist");
-            assertTrue(mapPutIdx >= 0, "map.put(direction, mode) must exist");
-            assertTrue(guardIdx < mapPutIdx,
-                    "RED: dirIndex guard must come BEFORE map.put. " +
-                    "Current code modifies the Map before validating dirIndex.");
-        }
-
-        @Test
-        void rpcCycleFaceMode_rejects_invalid_changeType_before_map_write() throws Exception {
-            var src = readCmMachineSource();
-            int methodIdx = src.indexOf("public void rpcCycleFaceMode");
-            assertTrue(methodIdx >= 0, "rpcCycleFaceMode method must exist");
-            int bodyStart = src.indexOf('{', methodIdx);
-            int bodyEnd = findMatchingBrace(src, bodyStart);
-            String methodBody = src.substring(bodyStart, bodyEnd);
-
-            // The default case in the switch must exit before any map modification.
-            // Verify: default -> return occurs before map.put(direction, mode)
-            int defaultIdx = methodBody.indexOf("default ->");
-            int mapPutIdx = methodBody.indexOf("map.put(direction, mode)");
-            assertTrue(defaultIdx >= 0, "default case in switch must exist");
-            assertTrue(mapPutIdx >= 0, "map.put(direction, mode) must exist");
-            assertTrue(defaultIdx < mapPutIdx,
-                    "RED: invalid changeType must return before map.put. " +
-                    "The default case must exit before any Map mutation.");
-        }
-    }
-
-    // ════════════════════════════════════════════════════════════════════
-    // 5b. rpcSyncFaceInfo: C2S rejection — client sender should not write
-    // ════════════════════════════════════════════════════════════════════
-
-    @Nested
-    class RpcSyncFaceInfoC2SRejection {
-
-        @Test
-        void rpcSyncFaceInfo_client_sender_rejected() throws Exception {
-            var src = readCmMachineSource();
-            int methodIdx = src.indexOf("public void rpcSyncFaceInfo");
-            assertTrue(methodIdx >= 0, "rpcSyncFaceInfo method must exist");
-            int bodyStart = src.indexOf('{', methodIdx);
-            int bodyEnd = findMatchingBrace(src, bodyStart);
-            String methodBody = src.substring(bodyStart, bodyEnd);
-
-            // When sender.isServer() is false (client-originated), arrays must NOT be written
-            // The guard should be sender.isServer() — so the natural flow handles rejection
-            // because the body is only executed when sender.isServer() == true
-            assertFalse(methodBody.contains("!sender.isServer()"),
-                    "RED: rpcSyncFaceInfo must NOT have !sender.isServer() guard. " +
-                    "Current code uses !sender.isServer() which incorrectly handles " +
-                    "the S2C case (executeClient uses RPCSender.ofServer()).");
-        }
-    }
-
-    // ════════════════════════════════════════════════════════════════════
-    // 6. rpcCycleFaceMode does not duplicate energyFaceData read
-    //    (no redundant map.getOrDefault for array write since we use local vars)
-    // ════════════════════════════════════════════════════════════════════
-
-    @Nested
-    class NoRedundantReads {
-
-        @Test
-        void rpcCycleFaceMode_uses_local_values_for_all_three_arrays() throws Exception {
-            var src = readCmMachineSource();
-            int methodIdx = src.indexOf("public void rpcCycleFaceMode");
-            assertTrue(methodIdx >= 0, "rpcCycleFaceMode method must exist");
-            int bodyStart = src.indexOf('{', methodIdx);
-            int bodyEnd = findMatchingBrace(src, bodyStart);
-            String methodBody = src.substring(bodyStart, bodyEnd);
-
-            // After map.put, must read all three mode values into local variables
-            int localEnergyIdx = methodBody.indexOf("int newEnergyMode =");
-            int localItemIdx = methodBody.indexOf("int newItemMode =");
-            int localFluidIdx = methodBody.indexOf("int newFluidMode =");
-            assertTrue(localEnergyIdx >= 0,
-                    "Must read energy mode into local variable newEnergyMode");
-            assertTrue(localItemIdx >= 0,
-                    "Must read item mode into local variable newItemMode");
-            assertTrue(localFluidIdx >= 0,
-                    "Must read fluid mode into local variable newFluidMode");
-
-            // Local vars must be used for array writes
-            int arrayWriteEnergyIdx = methodBody.indexOf("energyFaceData[dirIndex] = newEnergyMode");
-            int arrayWriteItemIdx = methodBody.indexOf("itemFaceData[dirIndex] = newItemMode");
-            int arrayWriteFluidIdx = methodBody.indexOf("fluidFaceData[dirIndex] = newFluidMode");
-            assertTrue(arrayWriteEnergyIdx >= 0,
-                    "energyFaceData must be written using newEnergyMode local variable");
-            assertTrue(arrayWriteItemIdx >= 0,
-                    "itemFaceData must be written using newItemMode local variable");
-            assertTrue(arrayWriteFluidIdx >= 0,
-                    "fluidFaceData must be written using newFluidMode local variable");
-
-            // Same locals feed the full-face sync helper
-            int syncIdx = methodBody.indexOf("syncAllFacesToClients()");
-            assertTrue(syncIdx >= 0, "syncAllFacesToClients call must exist");
-
-            // Verify order: local reads before array writes before full-face sync
-            assertTrue(localEnergyIdx < arrayWriteEnergyIdx,
-                    "Local variable read must come before array write");
-            assertTrue(arrayWriteEnergyIdx < syncIdx,
-                    "Array write must come before syncAllFacesToClients");
-        }
-    }
-
-    // ════════════════════════════════════════════════════════════════════
-    // 7. doBaseData still syncs arrays (regression guard)
-    // ════════════════════════════════════════════════════════════════════
-
-    @Nested
-    class DoBaseDataStillSyncs {
-
-        @Test
-        void doBaseData_syncs_energyFaceData_from_map() throws Exception {
-            var src = readCmMachineSource();
-            int methodIdx = src.indexOf("public void doBaseData");
-            assertTrue(methodIdx >= 0, "doBaseData method must exist");
-            int bodyStart = src.indexOf('{', methodIdx);
-            int bodyEnd = findMatchingBrace(src, bodyStart);
-            String methodBody = src.substring(bodyStart, bodyEnd);
-
-            // doBaseData (or its heavy helper after the idle split) must rebuild arrays from maps
-            assertTrue(methodBody.contains("rebuildFaceData()") || methodBody.contains("doBaseDataHeavy()"),
-                    "REGRESSION: doBaseData must call rebuildFaceData() (directly or via doBaseDataHeavy) to sync faceData from maps");
-            int rebuildIdx = src.indexOf("private boolean rebuildFaceData");
-            assertTrue(rebuildIdx >= 0, "rebuildFaceData helper must exist");
-            int rebuildBodyStart = src.indexOf('{', rebuildIdx);
-            int rebuildBodyEnd = findMatchingBrace(src, rebuildBodyStart);
-            String rebuildBody = src.substring(rebuildBodyStart, rebuildBodyEnd);
-            assertTrue(rebuildBody.contains("energyFaceData[idx]") &&
-                            rebuildBody.contains("itemFaceData[idx]") &&
-                            rebuildBody.contains("fluidFaceData[idx]"),
-                    "REGRESSION: rebuildFaceData must sync all three arrays from faceMode maps");
-        }
-    }
-
-
-    // ════════════════════════════════════════════════════════════════════
-    // 8. rpcSetRedstoneMode must NOT broadcast face info (redundant — no
-    //    face data changes when redstone mode is toggled)
-    // ════════════════════════════════════════════════════════════════════
-
-    @Nested
-    class RpcSetRedstoneModeNoFaceSync {
-
-        @Test
-        void rpcSetRedstoneMode_does_not_call_rpcSyncFaceInfo() throws Exception {
-            var src = readCmMachineSource();
-            int methodIdx = src.indexOf("public void rpcSetRedstoneMode");
-            assertTrue(methodIdx >= 0, "rpcSetRedstoneMode method must exist");
-            int bodyStart = src.indexOf('{', methodIdx);
-            int bodyEnd = findMatchingBrace(src, bodyStart);
-            String methodBody = src.substring(bodyStart, bodyEnd);
-
-            // RED: current code has a 6-face rpcSyncFaceInfo broadcast loop
-            assertFalse(methodBody.contains("rpcSyncFaceInfo"),
-                    "RED: rpcSetRedstoneMode must NOT call rpcSyncFaceInfo. " +
-                    "Redstone mode change does not change face config data. " +
-                    "FIX: remove the 6-face rpcSyncFaceInfo broadcast loop.");
-        }
-    }
-
-    // ════════════════════════════════════════════════════════════════════
-    // Utility
-    // ════════════════════════════════════════════════════════════════════
-
-    /**
-     * Find the closing brace matching the opening brace at {@code openIdx}.
-     */
     static int findMatchingBrace(String s, int openIdx) {
         if (s.charAt(openIdx) != '{') {
             throw new IllegalArgumentException("Character at openIdx must be '{'");
@@ -487,7 +178,7 @@ class FaceConfigRealtimeSyncContractTest {
             if (c == '{') depth++;
             else if (c == '}') {
                 depth--;
-                if (depth == 0) return i + 1; // exclusive end
+                if (depth == 0) return i + 1;
             }
         }
         throw new IllegalArgumentException("No matching brace found from index " + openIdx);

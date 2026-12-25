@@ -121,6 +121,8 @@ public final class KERMachineBlockUIFactory {
 
         var controlButton = textureElement(-27, 81, 26, 26, sprite(HANDLER, 152, 40, 26, 26), () -> controlTooltip(), () -> uiState.setControlOpen(true), null, null);
         var controlPanel = textureElement(-61, 81, 60, 85, sprite(HANDLER, 91, 40, 60, 85), null, null, null, null);
+        // 1.21.1 新版面配置叠加底图（50x75，含第 4 行主动开关/清空格）：盖住旧 60x85 面板的内区，留 5px 外框。
+        var controlPanelUnderlay = textureElement(-56, 86, 50, 75, fullTexture(KERConstants.PANEL_CONFIG_LEGACY, 50, 75), null, null, null, null);
         var closeButton = textureElement(-11, 81, 10, 10, IGuiTexture.EMPTY, () -> controlTooltip(), () -> uiState.setControlOpen(false), null, null);
 
         var energyModeBinding = createTransferModeBinding(-54, 145, TransferModeButtonState.U_ENERGY, 0, uiState);
@@ -140,15 +142,40 @@ public final class KERMachineBlockUIFactory {
         rebindClickToRefreshAll(itemModeButton, 1, uiState, refreshTransferButtons);
         rebindClickToRefreshAll(fluidModeButton, 2, uiState, refreshTransferButtons);
 
-        var frontButton = faceModeElement(machine, uiState, -39, 103, 0, "kenergyengineering.info.front");
-        var backButton = faceModeElement(machine, uiState, -25, 117, 1, "kenergyengineering.info.back");
-        var leftButton = faceModeElement(machine, uiState, -53, 103, 2, "kenergyengineering.info.left");
-        var rightButton = faceModeElement(machine, uiState, -25, 103, 3, "kenergyengineering.info.right");
-        var upButton = faceModeElement(machine, uiState, -39, 89, 4, "kenergyengineering.info.up");
-        var downButton = faceModeElement(machine, uiState, -39, 117, 5, "kenergyengineering.info.down");
+        // 面按钮坐标 = 叠加层原点 (-56,86) + 1.21.1 纹理像素坐标（12×12）。
+        var frontButton = faceModeElement(machine, uiState, -37, 103, 0, "kenergyengineering.info.front");
+        var backButton = faceModeElement(machine, uiState, -23, 117, 1, "kenergyengineering.info.back");
+        var leftButton = faceModeElement(machine, uiState, -51, 103, 2, "kenergyengineering.info.left");
+        var rightButton = faceModeElement(machine, uiState, -23, 103, 3, "kenergyengineering.info.right");
+        var upButton = faceModeElement(machine, uiState, -37, 89, 4, "kenergyengineering.info.up");
+        var downButton = faceModeElement(machine, uiState, -37, 117, 5, "kenergyengineering.info.down");
+        // 主动输入/输出切换按钮：第 4 行左右两格（50x75 叠加层 5,45 与 33,45，12×12）。
+        var activeInputButton = dynamicTextureElement(
+                -51, 131, 12, 12,
+                () -> fullTexture(machine.isFaceActiveInput(uiState.getSelectedTransferMode()) ? KERConstants.ICON_FACE_ACTIVE_IN : KERConstants.ICON_FACE_ACTIVE_OFF, 12, 12),
+                () -> activeSwitchTooltip(machine, uiState, false),
+                () -> machine.rpcToServer("rpcToggleFaceActive", uiState.getSelectedTransferMode(), 0),
+                null,
+                uiState::isControlOpen);
+        var activeOutputButton = dynamicTextureElement(
+                -23, 131, 12, 12,
+                () -> fullTexture(machine.isFaceActiveOutput(uiState.getSelectedTransferMode()) ? KERConstants.ICON_FACE_ACTIVE_OUT : KERConstants.ICON_FACE_ACTIVE_OFF, 12, 12),
+                () -> activeSwitchTooltip(machine, uiState, true),
+                () -> machine.rpcToServer("rpcToggleFaceActive", uiState.getSelectedTransferMode(), 1),
+                null,
+                uiState::isControlOpen);
+        // 清空按钮：第 4 行中间格（19,45），当前资源页六面全部禁用并关闭该页主动开关。
+        var clearFacesButton = dynamicTextureElement(
+                -37, 131, 12, 12,
+                () -> fullTexture(KERConstants.ICON_FACE_ALL_OFF, 12, 12),
+                () -> List.of(ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.face_clear")),
+                () -> machine.rpcToServer("rpcClearFaceModes", uiState.getSelectedTransferMode()),
+                null,
+                uiState::isControlOpen);
 
         root.addChild(controlButton);
         root.addChild(controlPanel);
+        root.addChild(controlPanelUnderlay);
         root.addChild(closeButton);
         root.addChild(energyModeButton);
         root.addChild(itemModeButton);
@@ -159,11 +186,15 @@ public final class KERMachineBlockUIFactory {
         root.addChild(rightButton);
         root.addChild(upButton);
         root.addChild(downButton);
+        root.addChild(activeInputButton);
+        root.addChild(activeOutputButton);
+        root.addChild(clearFacesButton);
 
         Runnable syncSidebar = () -> {
             boolean open = uiState.isControlOpen();
             controlButton.setDisplay(!open);
             controlPanel.setDisplay(open);
+            controlPanelUnderlay.setDisplay(open);
             closeButton.setDisplay(open);
             energyModeButton.setDisplay(open);
             itemModeButton.setDisplay(open);
@@ -174,6 +205,9 @@ public final class KERMachineBlockUIFactory {
             rightButton.setDisplay(open);
             upButton.setDisplay(open);
             downButton.setDisplay(open);
+            activeInputButton.setDisplay(open);
+            activeOutputButton.setDisplay(open);
+            clearFacesButton.setDisplay(open);
         };
         syncSidebar.run();
         root.addEventListener(UIEvents.TICK, event -> syncSidebar.run());
@@ -413,14 +447,41 @@ public final class KERMachineBlockUIFactory {
         return itemSlot;
     }
 
+    /** 面按钮图标（KERConstants.ICON_FACE_*，12x12 整图）：7 种显示变体，索引对应 FaceOption.VARIANT_*。 */
+    private static final IGuiTexture[] FACE_MODE_ICONS = {
+            fullTexture(KERConstants.ICON_FACE_OFF, 12, 12),           // VARIANT_OFF 禁用
+            fullTexture(KERConstants.ICON_FACE_BE_OUT, 12, 12),        // VARIANT_BE_OUT 输出
+            fullTexture(KERConstants.ICON_FACE_BE_IN, 12, 12),         // VARIANT_BE_IN 输入
+            fullTexture(KERConstants.ICON_FACE_BOTH, 12, 12),          // VARIANT_BOTH 输入/输出
+            fullTexture(KERConstants.ICON_FACE_IN, 12, 12),            // VARIANT_IN 主动输入
+            fullTexture(KERConstants.ICON_FACE_OUT, 12, 12),           // VARIANT_OUT 主动输出
+            fullTexture(KERConstants.ICON_FACE_BOTH_IN_OUT, 12, 12),   // VARIANT_BOTH_IN_OUT 主动输入/输出
+    };
+
+    private static int faceVariant(CmMachineBlockEntity machine, UIState uiState, int logicalSide) {
+        int selected = uiState.getSelectedTransferMode();
+        int state = faceMode(machine, selected, logicalSide);
+        return FaceOption.displayVariant(state, machine.isFaceActiveInput(selected), machine.isFaceActiveOutput(selected));
+    }
+
     private static UIElement faceModeElement(CmMachineBlockEntity machine, UIState uiState, int x, int y, int logicalSide, String tooltipKey) {
         return dynamicTextureElement(
                 x, y, 12, 12,
-                () -> sprite(HANDLER, 121, 126 + faceMode(machine, uiState.getSelectedTransferMode(), logicalSide) * 12, 12, 12),
-                () -> List.of(
-                        ComponentHelper.translated(ComponentHelper.GOLD, tooltipKey),
-                        ComponentHelper.translated("kenergyengineering.info." + FaceOption.toStr(faceMode(machine, uiState.getSelectedTransferMode(), logicalSide)))),
-                null,
+                () -> {
+                    int variant = faceVariant(machine, uiState, logicalSide);
+                    return variant >= 0 && variant < FACE_MODE_ICONS.length ? FACE_MODE_ICONS[variant] : FACE_MODE_ICONS[FaceOption.VARIANT_OFF];
+                },
+                () -> {
+                    List<Component> lines = new ArrayList<>(3);
+                    lines.add(ComponentHelper.translated(ComponentHelper.GOLD, tooltipKey));
+                    lines.add(ComponentHelper.translated("kenergyengineering.info." + FaceOption.variantKey(faceVariant(machine, uiState, logicalSide))));
+                    // 第三行：相邻方块名称（保留 Component 自带格式修饰符，不压平成字符串）
+                    Component adjacent = adjacentBlockName(machine, logicalSide);
+                    if (adjacent != null) {
+                        lines.add(adjacent);
+                    }
+                    return lines;
+                },
                 () -> {
                     Direction direction = logicalDirection(machine, logicalSide);
                     if (direction != null) {
@@ -429,7 +490,28 @@ public final class KERMachineBlockUIFactory {
                         machine.rpcToServer("rpcCycleFaceMode", uiState.getSelectedTransferMode(), direction.get3DDataValue());
                     }
                 },
+                null,
                 uiState::isControlOpen);
+    }
+
+    /** 相邻方块名称；world 或逻辑方向不可得时返回 null（tooltip 跳过该行）。 */
+    @Nullable
+    private static Component adjacentBlockName(CmMachineBlockEntity machine, int logicalSide) {
+        Direction direction = logicalDirection(machine, logicalSide);
+        if (direction == null || machine.getLevel() == null) {
+            return null;
+        }
+        net.minecraft.world.level.block.state.BlockState state = machine.getLevel().getBlockState(machine.getBlockPos().relative(direction));
+        return state.getBlock().getName();
+    }
+
+    /** 主动输入/输出切换按钮 tooltip：标题（gold）+ 当前开关状态。 */
+    private static List<Component> activeSwitchTooltip(CmMachineBlockEntity machine, UIState uiState, boolean output) {
+        int selected = uiState.getSelectedTransferMode();
+        boolean enabled = output ? machine.isFaceActiveOutput(selected) : machine.isFaceActiveInput(selected);
+        return List.of(
+                ComponentHelper.translated(ComponentHelper.GOLD, output ? "kenergyengineering.info.out" : "kenergyengineering.info.in"),
+                ComponentHelper.translated(enabled ? "kenergyengineering.info.active_on" : "kenergyengineering.info.active_off"));
     }
 
     public static RevealProgressBar energyGauge(CmMachineBlockEntity machine, int x, int y, int width, int height, int xOff, int yOff, boolean displayValue) {
@@ -1041,18 +1123,7 @@ public final class KERMachineBlockUIFactory {
         list.add(ComponentHelper.translated(ComponentHelper.RED, Math.abs(machine.eff) + " FE/t"));
         list.add(ComponentHelper.translated("kenergyengineering.info.bar_energy_max"));
         list.add(ComponentHelper.translated(ComponentHelper.RED, machine.effAuc + " FE/t"));
-        list.add(ComponentHelper.translated("kenergyengineering.info.bar_energy_in_max"));
-        list.add(ComponentHelper.translated(ComponentHelper.RED, machine.energyRec + " FE/t"));
-        list.add(ComponentHelper.translated("kenergyengineering.info.bar_energy_out_max"));
-        list.add(ComponentHelper.translated(ComponentHelper.RED, machine.energyExt + " FE/t"));
-        list.add(ComponentHelper.translated("kenergyengineering.info.bar_item_in_max"));
-        list.add(ComponentHelper.translated(ComponentHelper.RED, machine.itemRec + " IS/t"));
-        list.add(ComponentHelper.translated("kenergyengineering.info.bar_item_out_max"));
-        list.add(ComponentHelper.translated(ComponentHelper.RED, machine.itemExt + " IS/t"));
-        list.add(ComponentHelper.translated("kenergyengineering.info.bar_fluid_in_max"));
-        list.add(ComponentHelper.translated(ComponentHelper.RED, machine.fluidRec + " mB/t"));
-        list.add(ComponentHelper.translated("kenergyengineering.info.bar_fluid_out_max"));
-        list.add(ComponentHelper.translated(ComponentHelper.RED, machine.fluidExt + " mB/t"));
+        // 1.21.1 面权限语义下外部传输不限速，旧的 FE/t、IS/t、mB/t 速率上限提示已移除
         return list;
     }
 

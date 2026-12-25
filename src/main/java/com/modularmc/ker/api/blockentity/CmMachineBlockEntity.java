@@ -11,6 +11,7 @@ import com.modularmc.ker.api.option.IngredientType;
 import com.modularmc.ker.api.option.MachineType;
 import com.modularmc.ker.api.option.RedstoneMode;
 import com.modularmc.ker.common.blockentity.PipeBlockEntity;
+import com.modularmc.ker.common.data.KERTags;
 import com.modularmc.ker.common.blockentity.TransferNetworks;
 import com.modularmc.ker.common.gui.KERMachineBlockUIFactory;
 import com.modularmc.ker.common.item.upgrades.IUpgradableMachine;
@@ -246,6 +247,35 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     public int[] itemFaceData = new int[6];
     public int[] fluidFaceData = new int[6];
 
+    /**
+     * 主动输入/主动输出开关位掩码（按资源页独立）：bit(changeType*2) = 主动输入，bit(changeType*2+1) = 主动输出。
+     * 服务端权威，客户端镜像经 rpcSyncFaceInfo 同步；旧档由 readTileData 折算。
+     */
+    public int faceActiveSwitches = 0;
+
+    /** 是否已按「拆卸时朝向 → 放置时朝向」旋转过面配置（运行期一次性，不持久化）。 */
+    private boolean faceRotationApplied;
+
+    /**
+     * 面语义版本键，逐级迁移：
+     * <ul>
+     * <li>1 = 被动面（BE_IN / BE_OUT / BOTH）不再由机器主动搬运，仅 OUT 主动推。
+     * 缺键即旧档：产能类机器（引擎/单元）的能量 BOTH 面迁移为 OUT——旧版靠 BOTH 主动放电。</li>
+     * <li>2 = 能量「向外」档位只留给产能类。版本 1 的存档里普通机器能量面仍是 BOTH/OUT，
+     * 迁移为 BE_IN（保留外部可塞电），否则升级后会被归一化成关闭、整台机器断电。</li>
+     * <li>3 = 面配置改为 4 状态（OFF / BE_OUT / BE_IN / BOTH）+ 每资源页 2 个主动开关。
+     * 旧 6 态（IN/OUT/BE_IN/BE_OUT/BOTH）按级迁移后折算：IN → BE_IN + 主动输入，
+     * OUT → BE_OUT + 主动输出；开关掩码另存 {@link #FACE_ACTIVE_SWITCHES_KEY}。</li>
+     * </ul>
+     */
+    public static final String FACE_SEMANTICS_KEY = "faceSemantics";
+    /** 面配置 NBT 键：主动输入/输出开关位掩码（扳手拆卸快照与读档共用）。 */
+    public static final String FACE_ACTIVE_SWITCHES_KEY = "faceActiveSwitches";
+    /** 面语义版本 3：4 面状态 + 每资源页主动开关。 */
+    public static final int FACE_SEMANTICS_ACTIVE_SWITCHES = 3;
+    private static final int FACE_SEMANTICS_PASSIVE = 1;
+    private static final int FACE_SEMANTICS_ENERGY_DIRECTIONS = 2;
+
     // ───── P1-T2/P2: 乘法模型与批处理字段 ─────
     public double durationMultiplier = 1.0;
     public double powerMultiplier = 1.0;
@@ -343,14 +373,25 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
 
     public CmMachineBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
+        // 默认面取 initialFaceMode*()：普通机器能量面为 BE_IN，物品/流体面为 BOTH；
+        // 产能类能量面覆写为 BE_OUT，并通过 initialActiveOutput 默认开启能量页主动输出。
+        // 构造期覆写只能返回常量，不能读取尚未初始化的子类字段。
+        int energyMode = initialFaceModeEnergy();
+        int itemMode = initialFaceModeItem();
+        int fluidMode = initialFaceModeFluid();
         for (Direction d : Direction.values()) {
-            energyFaceMode.put(d, FaceOption.BOTH);
-            itemFaceMode.put(d, FaceOption.BOTH);
-            fluidFaceMode.put(d, FaceOption.BOTH);
+            energyFaceMode.put(d, energyMode);
+            itemFaceMode.put(d, itemMode);
+            fluidFaceMode.put(d, fluidMode);
         }
-        Arrays.fill(energyFaceData, FaceOption.BOTH);
-        Arrays.fill(itemFaceData, FaceOption.BOTH);
-        Arrays.fill(fluidFaceData, FaceOption.BOTH);
+        Arrays.fill(energyFaceData, energyMode);
+        Arrays.fill(itemFaceData, itemMode);
+        Arrays.fill(fluidFaceData, fluidMode);
+        faceActiveSwitches = 0;
+        for (int resource = 0; resource < FaceOption.TYPE_COUNT; resource++) {
+            if (initialActiveInput(resource)) faceActiveSwitches |= FaceOption.activeInputBit(resource);
+            if (initialActiveOutput(resource)) faceActiveSwitches |= FaceOption.activeOutputBit(resource);
+        }
     }
 
     public abstract int inventorySize();
@@ -418,6 +459,8 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
 
         for (var tank : tanks) tank.setChangeListener(this::onTankChanged);
         combinedFluidHandler = createCombinedFluidHandler();
+        // 能力对象已就绪，才能准确判定「这台方块有没有这种资源」→ 面配置归一化放最后
+        normalizeFaceModes();
     }
 
     // ───── ldlib2 NBT: 确保反序列化前 handler 已初始化 ─────
@@ -487,6 +530,8 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         active = a;
         if (level != null) {
             BlockState state = getBlockState();
+            // BE 已移除时不得回写方块状态，否则会把破坏位置重新写成未接入方块。
+            if (isRemoved()) return;
             if (state.hasProperty(com.modularmc.ker.common.block.machine.BaseMachineBlock.ACTIVE) && state.getValue(com.modularmc.ker.common.block.machine.BaseMachineBlock.ACTIVE) != a) {
                 level.setBlock(worldPosition,
                         state.setValue(com.modularmc.ker.common.block.machine.BaseMachineBlock.ACTIVE, a), Block.UPDATE_ALL);
@@ -537,8 +582,73 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         return Direction.from3DDataValue(facingVal);
     }
 
+    /**
+     * 把六面配置从 {@code from} 朝向的逻辑面整体旋转到 {@code to} 朝向。
+     * <p>
+     * 面配置按世界方向存储（capability 查询直接用 Direction），GUI 与拆卸重放都以
+     * 「机器正面」为逻辑基准。机器被拆下换方向重放时，必须把旧朝向的逻辑面映射到新朝向，
+     * 否则「正面」会跑到世界北面去。
+     */
+    private void rotateFaceModes(Direction from, Direction to) {
+        int[] energy = new int[6];
+        int[] item = new int[6];
+        int[] fluid = new int[6];
+        for (Direction oldDir : Direction.values()) {
+            Direction newDir = faceForLogicalSide(to, logicalSideForFace(from, oldDir));
+            if (newDir == null) {
+                continue;
+            }
+            int newIndex = newDir.get3DDataValue();
+            energy[newIndex] = energyFaceMode.getOrDefault(oldDir, initialFaceModeEnergy());
+            item[newIndex] = itemFaceMode.getOrDefault(oldDir, initialFaceModeItem());
+            fluid[newIndex] = fluidFaceMode.getOrDefault(oldDir, initialFaceModeFluid());
+        }
+        for (Direction direction : Direction.values()) {
+            int index = direction.get3DDataValue();
+            energyFaceMode.put(direction, energy[index]);
+            itemFaceMode.put(direction, item[index]);
+            fluidFaceMode.put(direction, fluid[index]);
+        }
+    }
+
+    /**
+     * 逻辑面编号 → 世界方向；编号为 0 前 / 1 后 / 2 左 / 3 右 / 4 上 / 5 下。
+     *
+     * <p>
+     * 任意朝向都是<b>双射</b>（六个方向互不重复），包括频道这类六向方块朝上/朝下的情形：
+     * 竖直朝向以北方为向上参考，左右按水平叉积补齐，不能直接套用水平朝向的上下方向。
+     */
+    @Nullable
+    public static Direction faceForLogicalSide(Direction facing, int logicalSide) {
+        // 朝上/朝下时没有屏幕意义上的「上」，固定取北方；水平朝向取世界 UP。
+        Direction up = facing.getAxis() == Direction.Axis.Y ? Direction.NORTH : Direction.UP;
+        // 左 = front × up：水平朝向等价于 facing.getClockWise()（Y 轴朝向调用它会抛异常）。
+        Direction left = facing.getAxis() == Direction.Axis.Y ? (facing == Direction.UP ? Direction.WEST : Direction.EAST) : facing.getClockWise();
+        return switch (logicalSide) {
+            case 0 -> facing;
+            case 1 -> facing.getOpposite();
+            case 2 -> left;
+            case 3 -> left.getOpposite();
+            case 4 -> up;
+            case 5 -> up.getOpposite();
+            default -> null;
+        };
+    }
+
+    /** 世界方向 → 逻辑面编号；{@link #faceForLogicalSide} 的逆映射，找不到时返回 -1。 */
+    public static int logicalSideForFace(Direction facing, Direction direction) {
+        for (int side = 0; side < 6; side++) {
+            if (faceForLogicalSide(facing, side) == direction) {
+                return side;
+            }
+        }
+        return -1;
+    }
+
     public int initialFaceModeEnergy() {
-        return FaceOption.BOTH;
+        // 普通机器是耗能方：默认「输入」——外部线缆/管道可塞电，但拿不走机器的工作电量。
+        // 产能类（引擎 / 单元 / 创造单元）覆写为「输出」并开启能量页主动输出。
+        return FaceOption.BE_IN;
     }
 
     public int initialFaceModeItem() {
@@ -547,6 +657,16 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
 
     public int initialFaceModeFluid() {
         return FaceOption.BOTH;
+    }
+
+    /** 初始主动输入开关（默认关闭）；需要默认主动搬运的子类覆写。 */
+    public boolean initialActiveInput(int changeType) {
+        return false;
+    }
+
+    /** 初始主动输出开关（默认关闭）；产能类能量页覆写为开启。 */
+    public boolean initialActiveOutput(int changeType) {
+        return false;
     }
 
     public boolean hasFaceCapabilityEnergy(@Nullable Direction side) {
@@ -561,50 +681,243 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         return !tanks.isEmpty();
     }
 
+    // ───── 面配置可选范围：由方块标签组合决定 ─────
+
+    /**
+     * 该面类型在此方块上是否存在，决定面板该页有没有「关闭」之外的可选模式。
+     *
+     * <p>
+     * 只问「有没有这种资源」，与朝向/接入状态无关——频道方块的面能力要接入后才暴露，
+     * 但玩家在未接入时也该能预配置面，故不走 {@link #hasFaceCapabilityFluid} 那套带 side 的门控。
+     */
+    protected boolean supportsFaceResource(int changeType) {
+        return switch (changeType) {
+            case FaceOption.TYPE_ENERGY -> energyStorage != null;
+            case FaceOption.TYPE_ITEM -> itemHandler != null && itemHandler.getSlots() > 0;
+            case FaceOption.TYPE_FLUID -> !tanks.isEmpty();
+            default -> false;
+        };
+    }
+
+    /**
+     * 主动开关（主动输入/主动输出）是否允许，默认允许；带
+     * {@code kenergyengineering:no_active_face_energy} / {@code _item} / {@code _fluid} 的方块被去除。
+     */
+    protected boolean allowsActiveFace(int changeType) {
+        BlockState state = getBlockState();
+        return switch (changeType) {
+            case FaceOption.TYPE_ENERGY -> !state.is(KERTags.NO_ACTIVE_FACE_ENERGY);
+            case FaceOption.TYPE_ITEM -> !state.is(KERTags.NO_ACTIVE_FACE_ITEM);
+            case FaceOption.TYPE_FLUID -> !state.is(KERTags.NO_ACTIVE_FACE_FLUID);
+            default -> false;
+        };
+    }
+
+    /** 该资源页能否打开主动开关：有这种资源，且方块标签未收回该资源的主动面。 */
+    public boolean allowsFaceActiveSwitch(int changeType) {
+        return supportsFaceResource(changeType) && allowsActiveFace(changeType);
+    }
+
+    /**
+     * 该面模式在这个方向上是否有实际用途——按设备功能性判定，与方块标签无关。
+     *
+     * <p>
+     * 四个状态归成两种能力：<b>向内</b>（{@code BE_IN} 外部塞入、{@code BOTH} 的收侧）
+     * 要求设备有可进项；<b>向外</b>（{@code BE_OUT} 外部抽取、{@code BOTH} 的发侧）要求设备有可出项。
+     * 主动输入/主动输出是页级开关，只修饰已含对应方向的面状态，不单独进入轮换。
+     */
+    protected boolean supportsFaceDirection(int changeType, int mode) {
+        boolean needIn = FaceOption.hasInput(mode);
+        boolean needOut = FaceOption.hasOutput(mode);
+        if (!needIn && !needOut) {
+            return true; // OFF 不需要任何方向能力
+        }
+        return switch (changeType) {
+            case FaceOption.TYPE_ENERGY -> (!needIn || canPullEnergy()) && (!needOut || canExternalExtract());
+            case FaceOption.TYPE_ITEM -> (!needIn || hasItemSlot(false)) && (!needOut || hasItemSlot(true));
+            case FaceOption.TYPE_FLUID -> (!needIn || hasTank(false)) && (!needOut || hasTank(true));
+            default -> false;
+        };
+    }
+
+    /** 能量主动输入是否有意义：普通机器取电、能量单元充电；引擎是纯电源，灌电只会来回搬运。 */
+    private boolean canPullEnergy() {
+        if (!canExternalExtract()) {
+            return true;
+        }
+        return machineType() == MachineType.CELL || machineType() == MachineType.CREATIVE_CELL;
+    }
+
+    /** 是否存在可进（{@code output=false}）/ 可出（{@code output=true}）的物品槽。 */
+    private boolean hasItemSlot(boolean output) {
+        if (itemHandler == null) {
+            return false;
+        }
+        for (int slot = 0; slot < itemHandler.getSlots(); slot++) {
+            IngredientType type = slotType(slot);
+            if (output ? type.canOut() : type.canIn()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 是否存在可进（{@code output=false}）/ 可出（{@code output=true}）的流体罐。 */
+    private boolean hasTank(boolean output) {
+        for (int tank = 0; tank < tanks.size(); tank++) {
+            IngredientType type = tankType(tank);
+            if (output ? type.canOut() : type.canIn()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 面配置可选范围的类型级判定：关闭恒可选；其余三档要求该资源存在，且该方向在设备功能上有意义。
+     * 写入路径请用带方向的 {@link #allowsFaceMode(Direction, int, int)}——本方法不看「这一面是不是入口」。
+     */
+    public final boolean allowsFaceMode(int changeType, int mode) {
+        if (!FaceOption.isValid(mode)) {
+            return false;
+        }
+        if (mode == FaceOption.OFF) {
+            return true;
+        }
+        if (!supportsFaceResource(changeType)) {
+            return false;
+        }
+        return supportsFaceDirection(changeType, mode);
+    }
+
+    /**
+     * 方向级可选范围：在类型级 {@link #allowsFaceMode(int, int)} 之外再收一层
+     * 「这一面是不是本设备的面入口」。
+     */
+    public final boolean allowsFaceMode(@Nullable Direction direction, int changeType, int mode) {
+        if (!FaceOption.isValid(mode)) {
+            return false;
+        }
+        if (direction != null && !supportsFaceOnSide(direction)) {
+            return mode == FaceOption.OFF;
+        }
+        return allowsFaceMode(changeType, mode);
+    }
+
+    /** 该世界方向是否是本设备的面配置入口。默认六面都可配，共享存储型方块可收窄。 */
+    protected boolean supportsFaceOnSide(Direction direction) {
+        return true;
+    }
+
+    /**
+     * 把面配置归一到可选集合内（非法项落回 {@link FaceOption#OFF}）。
+     * 放在 {@link #initMachine()} 末尾执行——此时能力对象已建好，{@link #supportsFaceResource} 才能给出准确答案。
+     */
+    protected void normalizeFaceModes() {
+        normalizeFaceMap(energyFaceMode, FaceOption.TYPE_ENERGY);
+        normalizeFaceMap(itemFaceMode, FaceOption.TYPE_ITEM);
+        normalizeFaceMap(fluidFaceMode, FaceOption.TYPE_FLUID);
+        normalizeFaceActiveSwitches();
+    }
+
+    private void normalizeFaceMap(Map<Direction, Integer> map, int changeType) {
+        for (Direction direction : Direction.values()) {
+            int mode = map.getOrDefault(direction, FaceOption.OFF);
+            if (!allowsFaceMode(direction, changeType, mode)) {
+                map.put(direction, FaceOption.OFF);
+            }
+        }
+    }
+
+    /** 清掉不支持/被标签收回的页的主动开关位，防止读档或粘贴带入无效位。 */
+    private int activeSwitchMask() {
+        int mask = 0;
+        for (int type = 0; type < FaceOption.TYPE_COUNT; type++) {
+            mask |= FaceOption.activeInputBit(type) | FaceOption.activeOutputBit(type);
+        }
+        return mask;
+    }
+
+    private void normalizeFaceActiveSwitches() {
+        int allowed = 0;
+        for (int type = 0; type < FaceOption.TYPE_COUNT; type++) {
+            if (allowsFaceActiveSwitch(type)) {
+                allowed |= FaceOption.activeInputBit(type) | FaceOption.activeOutputBit(type);
+            }
+        }
+        faceActiveSwitches &= allowed;
+    }
+
+    /** 该资源页的主动输入开关是否开启（含标签门控；GUI 客户端同样可读）。 */
+    public boolean isFaceActiveInput(int changeType) {
+        return changeType >= 0 && changeType < FaceOption.TYPE_COUNT && (faceActiveSwitches & FaceOption.activeInputBit(changeType)) != 0 && allowsActiveFace(changeType);
+    }
+
+    /** 该资源页的主动输出开关是否开启（含标签门控；GUI 客户端同样可读）。 */
+    public boolean isFaceActiveOutput(int changeType) {
+        return changeType >= 0 && changeType < FaceOption.TYPE_COUNT && (faceActiveSwitches & FaceOption.activeOutputBit(changeType)) != 0 && allowsActiveFace(changeType);
+    }
+
+    /** 直接写某资源页的主动开关位（RPC、连接器、拆卸恢复与测试共用，不含门控与同步）。 */
+    public void setFaceActiveSwitch(int changeType, boolean output, boolean enabled) {
+        if (changeType < 0 || changeType >= FaceOption.TYPE_COUNT) {
+            return;
+        }
+        int bit = output ? FaceOption.activeOutputBit(changeType) : FaceOption.activeInputBit(changeType);
+        faceActiveSwitches = enabled ? (faceActiveSwitches | bit) : (faceActiveSwitches & ~bit);
+    }
+
+    /**
+     * 面配置（状态或主动开关）服务端写入后统一收口：标脏、唤醒重算 hasActiveFace、刷新镜像并推送客户端。
+     * 调用方须保证在服务端线程执行（RPC / 物品使用 / 拆卸恢复都满足）。
+     */
+    public void onFaceConfigChanged() {
+        setChanged();
+        wakeForConfig();
+        rebuildFaceData();
+        syncAllFacesToClients();
+    }
+
+    /** 外部能否向该面写入能量：状态含输入（输入 / 输入输出）。 */
     protected boolean canReceiveEnergy(@Nullable Direction side) {
         if (!hasFaceCapabilityEnergy(side)) return false;
         if (side == null) return true;
-        return FaceOption.isIn(energyFaceMode.getOrDefault(side, FaceOption.OFF)) || energyFaceMode.getOrDefault(side, FaceOption.OFF) == FaceOption.BOTH;
+        return FaceOption.allowsExternalInsert(energyFaceMode.getOrDefault(side, FaceOption.OFF));
     }
 
+    /** 外部能否从该面取出能量：状态含输出（输出 / 输入输出）。 */
     protected boolean canExtractEnergy(@Nullable Direction side) {
         if (!hasFaceCapabilityEnergy(side)) return false;
         if (side == null) return true;
-        return FaceOption.isOut(energyFaceMode.getOrDefault(side, FaceOption.OFF)) || energyFaceMode.getOrDefault(side, FaceOption.OFF) == FaceOption.BOTH;
+        return FaceOption.allowsExternalExtract(energyFaceMode.getOrDefault(side, FaceOption.OFF));
     }
 
-    /**
-     * 物品面接收门控（主动/被动语义）：仅「被动输入 / 被动双向」允许被外部塞入；
-     * 「主动输入」由机器自身主动拉取（{@link #doActiveItemIo}），不开放给外部。
-     */
+    /** 物品面接收门控：状态含输入（输入 / 输入输出）即可被外部塞入。 */
     protected boolean canReceiveItem(@Nullable Direction side) {
         if (!hasFaceCapabilityItem(side)) return false;
         if (side == null) return true;
-        int mode = itemFaceMode.getOrDefault(side, FaceOption.OFF);
-        return mode == FaceOption.BE_IN || mode == FaceOption.BOTH;
+        return FaceOption.allowsExternalInsert(itemFaceMode.getOrDefault(side, FaceOption.OFF));
     }
 
-    /**
-     * 物品面提取门控（主动/被动语义）：仅「被动输出 / 被动双向」允许被外部抽取；
-     * 「主动输出」由机器自身主动推出（{@link #doActiveItemIo}），不开放给外部。
-     */
+    /** 物品面提取门控：状态含输出（输出 / 输入输出）即可被外部抽取。 */
     protected boolean canExtractItem(@Nullable Direction side) {
         if (!hasFaceCapabilityItem(side)) return false;
         if (side == null) return true;
-        int mode = itemFaceMode.getOrDefault(side, FaceOption.OFF);
-        return mode == FaceOption.BE_OUT || mode == FaceOption.BOTH;
+        return FaceOption.allowsExternalExtract(itemFaceMode.getOrDefault(side, FaceOption.OFF));
     }
 
+    /** 外部能否向该面写入流体：状态含输入（输入 / 输入输出）。 */
     protected boolean canReceiveFluid(@Nullable Direction side) {
         if (!hasFaceCapabilityFluid(side)) return false;
         if (side == null) return true;
-        return FaceOption.isIn(fluidFaceMode.getOrDefault(side, FaceOption.OFF)) || fluidFaceMode.getOrDefault(side, FaceOption.OFF) == FaceOption.BOTH;
+        return FaceOption.allowsExternalInsert(fluidFaceMode.getOrDefault(side, FaceOption.OFF));
     }
 
+    /** 外部能否从该面取出流体：状态含输出（输出 / 输入输出）。 */
     protected boolean canExtractFluid(@Nullable Direction side) {
         if (!hasFaceCapabilityFluid(side)) return false;
         if (side == null) return true;
-        return FaceOption.isOut(fluidFaceMode.getOrDefault(side, FaceOption.OFF)) || fluidFaceMode.getOrDefault(side, FaceOption.OFF) == FaceOption.BOTH;
+        return FaceOption.allowsExternalExtract(fluidFaceMode.getOrDefault(side, FaceOption.OFF));
     }
 
     public boolean signalAllowRun() {
@@ -695,6 +1008,18 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             case com.modularmc.ker.api.option.MachineType.GENERATOR, com.modularmc.ker.api.option.MachineType.ENGINE_SOLAR, com.modularmc.ker.api.option.MachineType.ENGINE_EXTRACTION, com.modularmc.ker.api.option.MachineType.ENGINE_METAL, com.modularmc.ker.api.option.MachineType.ENGINE_BIOMASS, com.modularmc.ker.api.option.MachineType.CELL, com.modularmc.ker.api.option.MachineType.CREATIVE_CELL -> true;
             default -> false;
         };
+    }
+
+    /**
+     * 旧档 {@code faceSemantics} 1 → 2 迁移的适用范围：只有「能量向外档位在新语义下不成立」的
+     * 方块才需要把 {@code BOTH}/{@code OUT} 改写成 {@code BE_IN}。
+     * <p>
+     * 不能只看 {@link #canExternalExtract()}：频道这类共享存储两向都真实存在（覆写了
+     * {@link #supportsFaceDirection}），改写会让旧档频道停止对外供电。按「这台设备到底有没有
+     * 能量输出档位」判定，与面可选范围共用同一份事实。
+     */
+    private boolean migratesEnergyOutputToPassiveInput() {
+        return !canExternalExtract() && !supportsFaceDirection(FaceOption.TYPE_ENERGY, FaceOption.BE_OUT);
     }
 
     // ───── 变更监听：内容变化同步唤醒/重算 ─────
@@ -791,12 +1116,21 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         return h;
     }
 
-    private boolean hasActiveItemFace() {
+    /** 重算 6 面 × 3 类是否存在机器主动面（面状态含对应方向且该页主动开关开启）。 */
+    private void recomputeActiveFace() {
+        boolean energyIn = isFaceActiveInput(FaceOption.TYPE_ENERGY);
+        boolean energyOut = isFaceActiveOutput(FaceOption.TYPE_ENERGY);
+        boolean itemIn = isFaceActiveInput(FaceOption.TYPE_ITEM);
+        boolean itemOut = isFaceActiveOutput(FaceOption.TYPE_ITEM);
+        boolean fluidIn = isFaceActiveInput(FaceOption.TYPE_FLUID);
+        boolean fluidOut = isFaceActiveOutput(FaceOption.TYPE_FLUID);
         for (Direction d : Direction.values()) {
-            int mode = itemFaceMode.getOrDefault(d, FaceOption.OFF);
-            if (mode == FaceOption.IN || mode == FaceOption.OUT) return true;
+            if (FaceOption.isActive(energyFaceMode.getOrDefault(d, FaceOption.OFF), energyIn, energyOut) || FaceOption.isActive(itemFaceMode.getOrDefault(d, FaceOption.OFF), itemIn, itemOut) || FaceOption.isActive(fluidFaceMode.getOrDefault(d, FaceOption.OFF), fluidIn, fluidOut)) {
+                hasActiveFace = true;
+                return;
+            }
         }
-        return false;
+        hasActiveFace = false;
     }
 
     /**
@@ -811,9 +1145,11 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         // ① 光合注能契约：无任务也要补能（未装卡时是一次 boolean 早退）
         injectPhotosynInIdle();
 
-        // ② 主动物品 IO：只有存在 IN/OUT 面时才搬运；拉入会改指纹唤醒
+        // ② 主动 IO：只有存在主动面时才搬运；拉入会经 changeListener 直接唤醒
         if (hasActiveFace) {
             doActiveItemIo();
+            doActiveFluidIo();
+            doActiveEnergyIo();
             if (runState != STATE_IDLE) return false;
         }
 
@@ -924,7 +1260,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         if (rebuildFaceData()) {
             syncAllFacesToClients();
         }
-        hasActiveFace = hasActiveItemFace();
+        recomputeActiveFace();
     }
 
     /** 每 tick 段：镜像值、主动物品 IO、首次全量同步。 */
@@ -947,9 +1283,11 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         effAuc = efficientIn;
         pushLazyIfChanged();
 
-        // ── 主动物品 IO：面配置 IN=机器主动拉取 / OUT=机器主动推出（64/tick）──
+        // ── 主动 IO：面状态含对应方向 + 页级主动开关开启（无速率上限，每次尽力搬空）──
         if (hasActiveFace) {
             doActiveItemIo();
+            doActiveFluidIo();
+            doActiveEnergyIo();
         }
     }
 
@@ -1603,7 +1941,8 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             if (!signalAllowRun() || !canReceiveEnergy(side)) {
                 return 0;
             }
-            return energyStorage.receiveEnergy(Math.min(maxReceive, maxReceiveEnergy), simulate);
+            // 速率不限流：storage 的 maxReceive 恒为不限，实际由空余容量封顶
+            return energyStorage.receiveEnergy(maxReceive, simulate);
         }
 
         @Override
@@ -1614,7 +1953,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             if (!signalAllowRun() || !canExtractEnergy(side)) {
                 return 0;
             }
-            return energyStorage.extractEnergy(Math.min(maxExtract, maxExtractEnergy), simulate);
+            return energyStorage.extractEnergy(maxExtract, simulate);
         }
 
         @Override
@@ -1689,7 +2028,8 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             @Override
             public ItemStack extractItem(int slot, int amount, boolean simulate) {
                 if (!signalAllowRun() || !canExtractItem(side) || !slotType(slot).canOut()) return ItemStack.EMPTY;
-                return itemHandler.extractItem(slot, Math.min(amount, maxExtractItem), simulate);
+                // 速率不限流：只按面权限与槽位类型门控，数量由调用方决定
+                return itemHandler.extractItem(slot, amount, simulate);
             }
 
             @Override
@@ -1719,7 +2059,9 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
 
             @Override
             public FluidStack getFluidInTank(int tank) {
-                return canExtractFluid(side) ? combinedFluidHandler.getFluidInTank(tank) : FluidStack.EMPTY;
+                // 观察读不设面权限门控（否则主动输出面在外部读取侧表现为空罐），
+                // 抽取权限由 drain 单独门控
+                return combinedFluidHandler.getFluidInTank(tank);
             }
 
             @Override
@@ -1799,6 +2141,45 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     }
 
     // ───── NBT ─────
+    /** 4 态 + 每资源页主动开关的旧档迁移（semantics &lt; {@link #FACE_SEMANTICS_ACTIVE_SWITCHES}）。 */
+    private void migrateLegacyFaceConfig(int semantics) {
+        // 1) 旧版 BOTH 兼作「机器主动推送」→ 产能类机器的能量 BOTH 面改写为旧 OUT。
+        if (semantics < FACE_SEMANTICS_PASSIVE && canExternalExtract()) {
+            for (Direction direction : Direction.values()) {
+                if (energyFaceMode.getOrDefault(direction, FaceOption.OFF) == FaceOption.LEGACY_BOTH) {
+                    energyFaceMode.put(direction, FaceOption.LEGACY_OUT);
+                }
+            }
+        }
+        // 2) 能量「向外」档位只给产能类 → 耗能机器的旧 BOTH/OUT 保留有效半边旧 BE_IN。
+        if (semantics < FACE_SEMANTICS_ENERGY_DIRECTIONS && migratesEnergyOutputToPassiveInput()) {
+            for (Direction direction : Direction.values()) {
+                int mode = energyFaceMode.getOrDefault(direction, FaceOption.OFF);
+                if (mode == FaceOption.LEGACY_BOTH || mode == FaceOption.LEGACY_OUT) {
+                    energyFaceMode.put(direction, FaceOption.LEGACY_BE_IN);
+                }
+            }
+        }
+        // 3) 旧 6 态折算为新 4 态：IN → BE_IN + 主动输入，OUT → BE_OUT + 主动输出。
+        // 页级开关无法表达同一页内混合主动/被动面，出现 IN/OUT 即按该页开启对应主动开关。
+        int mask = 0;
+        mask |= migrateLegacyMap(energyFaceMode, FaceOption.TYPE_ENERGY);
+        mask |= migrateLegacyMap(itemFaceMode, FaceOption.TYPE_ITEM);
+        mask |= migrateLegacyMap(fluidFaceMode, FaceOption.TYPE_FLUID);
+        faceActiveSwitches = mask;
+    }
+
+    private int migrateLegacyMap(Map<Direction, Integer> map, int changeType) {
+        int mask = 0;
+        for (Direction direction : Direction.values()) {
+            int legacy = map.getOrDefault(direction, FaceOption.OFF);
+            map.put(direction, FaceOption.migrateLegacyState(legacy));
+            if (FaceOption.legacyNeedsActiveInput(legacy)) mask |= FaceOption.activeInputBit(changeType);
+            if (FaceOption.legacyNeedsActiveOutput(legacy)) mask |= FaceOption.activeOutputBit(changeType);
+        }
+        return mask;
+    }
+
     @Override
     protected void readTileData(ValueInput input) {
         if (energyStorage != null) energyStorage.setEnergy(input.getInt("energy").orElse(0));
@@ -1821,15 +2202,42 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         upgradeSize = MAX_UPGRADE_SLOTS; // Always 6; old upgrade_size NBT is ignored
         // Read old upgrade_size for forward compat (value discarded, always 6)
         input.getInt("upgrade_size").ifPresent(oldSize -> { /* ignored — all 6 slots always unlocked */ });
-        for (Direction direction : Direction.values()) {
-            int idx = direction.get3DDataValue();
-            energyFaceMode.put(direction, input.getInt("direEnergy" + idx).orElse(initialFaceModeEnergy()));
-            itemFaceMode.put(direction, input.getInt("direItem" + idx).orElse(initialFaceModeItem()));
-            fluidFaceMode.put(direction, input.getInt("direFluid" + idx).orElse(initialFaceModeFluid()));
+        // 仅真实存档/更新包应用面配置；GUI 空同步缺键时不能把 RPC 镜像重置为默认值。
+        boolean hasFaceConfig = input.getInt("direEnergy" + Direction.NORTH.get3DDataValue()).isPresent();
+        // 存档加载时 level 尚未绑定，按服务端存档处理；GUI 空同步只发生在已入世界的 BE。
+        boolean clientSide = level != null && level.isClientSide();
+        if (!clientSide || hasFaceConfig) {
+            for (Direction direction : Direction.values()) {
+                int idx = direction.get3DDataValue();
+                energyFaceMode.put(direction, input.getInt("direEnergy" + idx).orElse(initialFaceModeEnergy()));
+                itemFaceMode.put(direction, input.getInt("direItem" + idx).orElse(initialFaceModeItem()));
+                fluidFaceMode.put(direction, input.getInt("direFluid" + idx).orElse(initialFaceModeFluid()));
+            }
+            // 扳手拆卸的物品会带着旧朝向的面配置重新放置。面配置按世界方向存储，
+            // 若不按「旧朝向 → 新朝向」旋转，玩家换个方向摆放后面语义就整体错位。
+            // 只跑一次：同一份 tag 若被重复应用，二次旋转会把配置拧回去。
+            input.getInt("facingVal").ifPresent(savedFacingRaw -> {
+                if (!faceRotationApplied) {
+                    faceRotationApplied = true;
+                    Direction savedFacing = Direction.from3DDataValue(savedFacingRaw);
+                    Direction currentFacing = getFacing();
+                    if (savedFacing != currentFacing) {
+                        rotateFaceModes(savedFacing, currentFacing);
+                    }
+                }
+            });
+            // 面语义迁移：逐级补齐，每级只跑一次；版本 3 把旧 6 态折算为 4 态 + 页级主动开关。
+            int semantics = input.getInt(FACE_SEMANTICS_KEY).orElse(0);
+            if (semantics < FACE_SEMANTICS_ACTIVE_SWITCHES) {
+                migrateLegacyFaceConfig(semantics);
+            } else {
+                faceActiveSwitches = input.getInt(FACE_ACTIVE_SWITCHES_KEY).orElse(0) & activeSwitchMask();
+            }
+            normalizeFaceModes();
+            // 读档后立即重建 faceData 镜像与服务端状态
+            rebuildFaceData();
+            recomputeActiveFace();
         }
-        // Rebuild client-mirror faceData from restored faceMode maps so server-side state
-        // is correct immediately after load (doBaseData change-detection will sync to clients).
-        rebuildFaceData();
         loadSerializedHandlers(input);
 
         // ── P5-T1: Old save compatibility — unconditional progress reset ──
@@ -1871,6 +2279,9 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             output.store("direItem" + idx, Codec.INT, itemFaceMode.getOrDefault(direction, initialFaceModeItem()));
             output.store("direFluid" + idx, Codec.INT, fluidFaceMode.getOrDefault(direction, initialFaceModeFluid()));
         }
+        // 写入即视为已迁移，后续读档不重复改写面语义。
+        output.store(FACE_SEMANTICS_KEY, Codec.INT, FACE_SEMANTICS_ACTIVE_SWITCHES);
+        output.store(FACE_ACTIVE_SWITCHES_KEY, Codec.INT, faceActiveSwitches);
         saveSerializedHandlers(output);
     }
 
@@ -1894,34 +2305,84 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     /** C→S: 切换面配置 */
     @RPCMethod
     public void rpcCycleFaceMode(RPCSender sender, int changeType, int dirIndex) {
-        // 同 rpcSetRedstoneMode：C→S 方向服务端执行时 isRemote()=true。
         if (sender.isRemote() && isValidFaceIndex(dirIndex)) {
             Direction direction = Direction.from3DDataValue(dirIndex);
             Map<Direction, Integer> map;
             switch (changeType) {
-                case 0 -> map = energyFaceMode;
-                case 1 -> map = itemFaceMode;
-                case 2 -> map = fluidFaceMode;
+                case FaceOption.TYPE_ENERGY -> map = energyFaceMode;
+                case FaceOption.TYPE_ITEM -> map = itemFaceMode;
+                case FaceOption.TYPE_FLUID -> map = fluidFaceMode;
                 default -> {
                     return;
                 }
             }
-            int mode = map.getOrDefault(direction, FaceOption.OFF) + 1;
-            if (mode >= FaceOption.size()) mode = 0;
+            int current = map.getOrDefault(direction, FaceOption.OFF);
+            // 可选范围由方向级 + 类型级两层判定给出（该面是不是入口 → 设备功能性与标签）：
+            // 跳过的模式点了不生效；频道只有朝向面能配，其余五面点了只会落回关闭。
+            int mode = FaceOption.nextAllowed(current, candidate -> allowsFaceMode(direction, changeType, candidate));
+            if (mode == current) {
+                // 该页只有当前模式可选（资源不存在 → 只剩关闭），点击视为无操作
+                return;
+            }
             map.put(direction, mode);
-            setChanged();
-            wakeForConfig();
-            // Immediately sync arrays to match updated maps, preventing stale
-            // window between doBaseData ticks. Use local reads for consistency.
-            int newEnergyMode = energyFaceMode.getOrDefault(direction, FaceOption.OFF);
-            int newItemMode = itemFaceMode.getOrDefault(direction, FaceOption.OFF);
-            int newFluidMode = fluidFaceMode.getOrDefault(direction, FaceOption.OFF);
-            energyFaceData[dirIndex] = newEnergyMode;
-            itemFaceData[dirIndex] = newItemMode;
-            fluidFaceData[dirIndex] = newFluidMode;
-            // 完整同步全部 6 面 × 3 类型（int[] 元素变更不触发 @DescSynced；
-            // 单面同步会导致其他面/其他类型保持旧值——进入界面时选中的类型才更新）。
-            syncAllFacesToClients();
+            // 面配置改动可能新增/移除机器主动面，必须刷新 hasActiveFace 与客户端镜像。
+            onFaceConfigChanged();
+        }
+    }
+
+    /** C→S: 切换某资源页的主动输入/输出开关（output=0 输入切换，1 输出切换）。 */
+    @RPCMethod
+    public void rpcToggleFaceActive(RPCSender sender, int changeType, int output) {
+        if (!sender.isRemote() || changeType < 0 || changeType >= FaceOption.TYPE_COUNT) {
+            return;
+        }
+        if (!allowsFaceActiveSwitch(changeType)) {
+            return;
+        }
+        int bit = output != 0 ? FaceOption.activeOutputBit(changeType) : FaceOption.activeInputBit(changeType);
+        faceActiveSwitches ^= bit;
+        onFaceConfigChanged();
+    }
+
+    /**
+     * 清空某资源页的全部面配置：六个方向改为 OFF，并关闭该页的主动输入/输出开关。
+     * 不触碰其他资源页；RPC 与测试共用。
+     */
+    public void clearFaceModes(int changeType) {
+        Map<Direction, Integer> map;
+        switch (changeType) {
+            case FaceOption.TYPE_ENERGY -> map = energyFaceMode;
+            case FaceOption.TYPE_ITEM -> map = itemFaceMode;
+            case FaceOption.TYPE_FLUID -> map = fluidFaceMode;
+            default -> {
+                return;
+            }
+        }
+        for (Direction direction : Direction.values()) {
+            map.put(direction, FaceOption.OFF);
+        }
+        faceActiveSwitches &= ~(FaceOption.activeInputBit(changeType) | FaceOption.activeOutputBit(changeType));
+        onFaceConfigChanged();
+    }
+
+    /** C→S: 清空当前资源页的面配置（全部禁用）。 */
+    @RPCMethod
+    public void rpcClearFaceModes(RPCSender sender, int changeType) {
+        if (!sender.isRemote() || changeType < 0 || changeType >= FaceOption.TYPE_COUNT) {
+            return;
+        }
+        clearFaceModes(changeType);
+    }
+
+    /** C→S：GUI 打开时客户端请求全量面配置（服务端逐面单播 rpcSyncFaceInfo）。 */
+    @RPCMethod
+    public void rpcRequestFaceSync(RPCSender sender) {
+        if (sender.isRemote() && sender.asPlayer() != null) {
+            for (Direction d : Direction.values()) {
+                int idx = d.get3DDataValue();
+                rpcToPlayer(sender.asPlayer(), "rpcSyncFaceInfo", idx,
+                        energyFaceData[idx], itemFaceData[idx], fluidFaceData[idx], faceActiveSwitches);
+            }
         }
     }
 
@@ -1946,7 +2407,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         return changed;
     }
 
-    /** 推送全部 6 面 × 3 类型 faceData 到 tracking 客户端（逐面复用 rpcSyncFaceInfo）。 */
+    /** 推送全部 6 面 × 3 类型 faceData 与主动开关到 tracking 客户端（逐面复用 rpcSyncFaceInfo）。 */
     private void syncAllFacesToClients() {
         // 客户端 createUI 重建 menu 时无 server level，rpcToTracking 会抛
         // "BlockEntity is not on a server"（面配置修复 5c672bf 引入的回归）——服务端才推送。
@@ -1955,35 +2416,37 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         }
         for (Direction d : Direction.values()) {
             int idx = d.get3DDataValue();
-            rpcToTracking("rpcSyncFaceInfo", idx, energyFaceData[idx], itemFaceData[idx], fluidFaceData[idx]);
+            rpcToTracking("rpcSyncFaceInfo", idx, energyFaceData[idx], itemFaceData[idx], fluidFaceData[idx], faceActiveSwitches);
         }
     }
 
-    // ───── 主动物品 IO（面配置 IN=主动输入 / OUT=主动输出，64/tick）─────
-
-    /** 机器主动拉取/推出的统一传输量（化繁为简：与管道一致 64/tick）。 */
-    private static final int ACTIVE_IO_RATE = 64;
+    // ───── 主动 IO（状态含对应方向 + 页级主动开关开启；无速率上限，每次尽力搬空）─────
 
     /**
-     * 主动物品 IO：按面配置执行机器自身的拉取/推送（每 tick 调用一次）。
-     * IN 面 → 从相邻容器拉取到输入槽；OUT 面 → 从输出槽推送到相邻容器。
-     * 相邻为管道时跳过（管道由逐级传递独立处理）。
+     * 机器主动物品 IO：主动输入开启时含输入状态的面自拉，主动输出开启时含输出状态的面自推。
+     * 两个方向互相独立，同一面在「输入/输出」+ 两个开关都开启时同时具备拉/推（face_both_in_out）。
      */
-    private void doActiveItemIo() {
+    protected void doActiveItemIo() {
         if (level == null || level.isClientSide() || itemHandler == null) {
+            return;
+        }
+        boolean activeIn = isFaceActiveInput(FaceOption.TYPE_ITEM);
+        boolean activeOut = isFaceActiveOutput(FaceOption.TYPE_ITEM);
+        if (!activeIn && !activeOut) {
             return;
         }
         for (Direction direction : Direction.values()) {
             int mode = itemFaceMode.getOrDefault(direction, FaceOption.OFF);
-            if (mode == FaceOption.IN) {
+            if (FaceOption.machinePulls(mode, activeIn)) {
                 activePullItems(direction);
-            } else if (mode == FaceOption.OUT) {
+            }
+            if (FaceOption.machinePushes(mode, activeOut)) {
                 activePushItems(direction);
             }
         }
     }
 
-    /** 主动输入：从该面相邻容器拉取物品到机器输入槽（每 tick 最多 {@link #ACTIVE_IO_RATE}）。 */
+    /** 主动拉取：从相邻容器（非管道）拉物品到输入槽，尽力搬空源槽（无速率上限）。 */
     private void activePullItems(Direction direction) {
         BlockPos sourcePos = worldPosition.relative(direction);
         if (level.getBlockEntity(sourcePos) instanceof PipeBlockEntity) {
@@ -1993,7 +2456,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         if (source == null) {
             return;
         }
-        int remaining = ACTIVE_IO_RATE;
+        int remaining = Integer.MAX_VALUE; // 无速率上限：剩余预算取最大，每次拉取到源槽搬空/输入槽满为止
         for (int srcSlot = 0; srcSlot < source.getSlots() && remaining > 0; srcSlot++) {
             ItemStack simulated = source.extractItem(srcSlot, remaining, true);
             if (simulated.isEmpty()) {
@@ -2018,7 +2481,13 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         }
     }
 
-    /** 主动输出：从机器输出槽推送物品到该面相邻容器（每 tick 最多 {@link #ACTIVE_IO_RATE}）。 */
+    /**
+     * 主动推出：从输出槽推物品到相邻容器（非管道），尽力搬空输出槽（无速率上限）。
+     * <p>
+     * 记账口径：每次都以 capability 的实际返回值为准。先模拟提取拿到「本次真的能取出多少」
+     * （超堆叠槽单次提取量可能小于槽内数量），再模拟插入拿到目标能收多少，随后才执行
+     * 提取与插入；目标实收 = 机器实扣，绝不按「意欲推送量」记账——否则超堆叠槽会复制物品。
+     */
     private void activePushItems(Direction direction) {
         BlockPos targetPos = worldPosition.relative(direction);
         if (level.getBlockEntity(targetPos) instanceof PipeBlockEntity) {
@@ -2028,61 +2497,262 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         if (sink == null) {
             return;
         }
-        int remaining = ACTIVE_IO_RATE;
-        for (int slot = 0; slot < itemHandler.getSlots() && remaining > 0; slot++) {
+        for (int slot = 0; slot < itemHandler.getSlots(); slot++) {
             if (!slotType(slot).canOut()) {
                 continue; // 仅输出槽
             }
-            ItemStack stack = itemHandler.getStackInSlot(slot);
-            if (stack.isEmpty()) {
-                continue;
-            }
-            int toPush = Math.min(stack.getCount(), remaining);
-            ItemStack toInsert = stack.copy();
-            toInsert.setCount(toPush);
-            ItemStack leftover = TransferNetworks.insertItem(sink, toInsert, false);
-            int accepted = toPush - leftover.getCount();
-            if (accepted > 0) {
-                itemHandler.extractItem(slot, accepted, false);
-                remaining -= accepted;
+            // 同一 tick 内循环搬空该槽，直到槽空或目标拒收（保持"无速率上限"语义）
+            while (true) {
+                ItemStack stack = itemHandler.getStackInSlot(slot);
+                if (stack.isEmpty()) {
+                    break;
+                }
+                int countBefore = stack.getCount();
+                ItemStack simExtract = itemHandler.extractItem(slot, countBefore, true);
+                if (simExtract.isEmpty()) {
+                    break; // 该槽当前不可提取
+                }
+                ItemStack simLeft = TransferNetworks.insertItem(sink, simExtract.copy(), true);
+                int acceptable = simExtract.getCount() - simLeft.getCount();
+                if (acceptable <= 0) {
+                    break; // 目标拒收或已满：物品留在输出槽
+                }
+                ItemStack extracted = itemHandler.extractItem(slot, acceptable, false);
+                if (extracted.isEmpty()) {
+                    break; // 防御：模拟与实际不一致时放弃本槽，不做无依据的扣减
+                }
+                ItemStack leftover = TransferNetworks.insertItem(sink, extracted.copy(), false);
+                if (!leftover.isEmpty()) {
+                    // 防御竞态：真实插入失败的部分原样退回本槽（直接合并，绕过堆叠上限——
+                    // 这些物品刚从该槽取出，槽内必然容得下），不凭空消失
+                    ItemStack current = itemHandler.getStackInSlot(slot);
+                    if (current.isEmpty()) {
+                        itemHandler.setStackInSlot(slot, leftover);
+                    } else if (ItemStack.isSameItemSameComponents(current, leftover)) {
+                        current.grow(leftover.getCount());
+                        itemHandler.setStackInSlot(slot, current);
+                    } else {
+                        itemHandler.insertItem(slot, leftover, false);
+                    }
+                    break;
+                }
+                if (itemHandler.getStackInSlot(slot).getCount() >= countBefore) {
+                    break; // 防御：提取未生效（异常 capability）时终止，避免死循环
+                }
             }
         }
     }
 
-    // ───── 主动能量 IO（能量单元/发电机向相邻机器主动推送）─────
+    /**
+     * 机器主动流体 IO：主动输入开启时含输入状态的面自拉（相邻 → 输入罐），
+     * 主动输出开启时含输出状态的面自推（输出罐 → 相邻），无速率上限；两个方向互相独立。
+     * 相邻为管道时跳过（由管道逐级传递处理，同物品/能量口径；本模组没有流体管道，判定为防御性对齐）。
+     */
+    protected void doActiveFluidIo() {
+        if (level == null || level.isClientSide() || tanks.isEmpty()) {
+            return;
+        }
+        boolean activeIn = isFaceActiveInput(FaceOption.TYPE_FLUID);
+        boolean activeOut = isFaceActiveOutput(FaceOption.TYPE_FLUID);
+        if (!activeIn && !activeOut) {
+            return;
+        }
+        for (Direction direction : Direction.values()) {
+            int mode = fluidFaceMode.getOrDefault(direction, initialFaceModeFluid());
+            if (FaceOption.machinePulls(mode, activeIn)) {
+                activePullFluid(direction);
+            }
+            if (FaceOption.machinePushes(mode, activeOut)) {
+                activePushFluid(direction);
+            }
+        }
+    }
+
+    /** 主动推：逐输出罐搬进相邻容器。 */
+    private void activePushFluid(Direction direction) {
+        if (!hasFaceCapabilityFluid(direction)) {
+            return;
+        }
+        if (level.getBlockEntity(worldPosition.relative(direction)) instanceof PipeBlockEntity) {
+            return; // 相邻为管道：由管道逐级传递处理
+        }
+        IFluidHandler sink = TransferNetworks.getFluids(level, worldPosition.relative(direction), direction.getOpposite());
+        if (sink == null) {
+            return;
+        }
+        // 逐输出罐推送，源取罐本身：combinedFluidHandler 恒定从首个可输出罐出液，
+        // 罐 0 的流体被相邻拒收时后面的罐会被全部堵死（两罐装不同流体时必现）。
+        // 不经 getFluidHandler(side)：主动输出面会被 canExtractFluid（只放行被动面）挡死。
+        for (int tank = 0; tank < tanks.size(); tank++) {
+            if (!tankType(tank).canOut()) {
+                continue; // 仅输出罐
+            }
+            pushFluidTank(tanks.get(tank), sink);
+        }
+    }
 
     /**
-     * 能量主动输出：向相邻能量接收方（机器/Cable）主动推送能量。
-     * 修复：能量单元（Cell/CreativeCell）仅被动暴露 capability，Cable 可抽取，
-     * 但相邻机器（无 Cable 时）无法直接获得能量。主动推送使能量单元能直接供电相邻机器。
+     * 主动拉：把相邻容器的流体搬进本机可输入罐（IN 面）。
      * <p>
-     * 仅对 energyFaceMode 为 OUT/BOTH 的面推送；每 tick 最多 {@link #maxExtractEnergy}。
+     * 与物品侧同一记账口径：模拟抽 → 模拟灌 → 实抽 → 实灌；实灌不足的部分倒回源，
+     * 不以「想抽多少」记账。相邻方块必须自己暴露 {@code IFluidHandler}（容器、接口、
+     * 储罐皆可），本方法不按方块类型做特判。
+     */
+    private void activePullFluid(Direction direction) {
+        if (!hasFaceCapabilityFluid(direction)) {
+            return;
+        }
+        BlockPos sourcePos = worldPosition.relative(direction);
+        if (level.getBlockEntity(sourcePos) instanceof PipeBlockEntity) {
+            return;
+        }
+        IFluidHandler source = TransferNetworks.getFluids(level, sourcePos, direction.getOpposite());
+        if (source == null) {
+            return;
+        }
+        for (int srcTank = 0; srcTank < source.getTanks(); srcTank++) {
+            FluidStack inTank = source.getFluidInTank(srcTank);
+            if (inTank.isEmpty()) {
+                continue;
+            }
+            FluidStack simulated = source.drain(inTank.copy(), IFluidHandler.FluidAction.SIMULATE);
+            if (simulated.isEmpty()) {
+                continue;
+            }
+            int acceptable = fillFluidRange(simulated.copy(), IFluidHandler.FluidAction.SIMULATE, true);
+            if (acceptable <= 0) {
+                continue;
+            }
+            FluidStack toDrain = simulated.copy();
+            toDrain.setAmount(acceptable);
+            FluidStack drained = source.drain(toDrain, IFluidHandler.FluidAction.EXECUTE);
+            if (drained.isEmpty()) {
+                continue;
+            }
+            int filled = fillFluidRange(drained.copy(), IFluidHandler.FluidAction.EXECUTE, true);
+            if (filled < drained.getAmount()) {
+                // 防御竞态：实灌不足的部分原样退回源，不蒸发
+                FluidStack back = drained.copy();
+                back.setAmount(drained.getAmount() - filled);
+                source.fill(back, IFluidHandler.FluidAction.EXECUTE);
+            }
+        }
+    }
+
+    /**
+     * 把单个罐搬进相邻容器：同 tick 循环到罐空或对方拒收（无速率上限，同物品口径）。
+     * <p>
+     * 全程按 capability 的实际返回值记账：先模拟拿「对方能收多少」，再按此量实抽、实灌；
+     * 灌入阶段实收小于实抽的部分倒回本罐，流体不凭空消失。
+     * <p>
+     * 子类复用：频道方块的主动输出把共享罐逐个交给本方法，记账口径与机器主动输出一致。
+     */
+    protected static void pushFluidTank(IFluidHandler source, IFluidHandler sink) {
+        while (true) {
+            FluidStack available = source.drain(Integer.MAX_VALUE, IFluidHandler.FluidAction.SIMULATE);
+            if (available.isEmpty()) {
+                return;
+            }
+            int acceptable = sink.fill(available, IFluidHandler.FluidAction.SIMULATE);
+            if (acceptable <= 0) {
+                return; // 目标拒收或已满：留在罐里
+            }
+            FluidStack extracted = source.drain(acceptable, IFluidHandler.FluidAction.EXECUTE);
+            if (extracted.isEmpty()) {
+                return; // 防御：模拟与执行不一致时放弃本罐，不做无依据的扣减
+            }
+            int filled = sink.fill(extracted, IFluidHandler.FluidAction.EXECUTE);
+            if (filled < extracted.getAmount()) {
+                // 防御竞态：未被接收的部分倒回本罐，不凭空消失
+                source.fill(extracted.copyWithAmount(extracted.getAmount() - filled),
+                        IFluidHandler.FluidAction.EXECUTE);
+                return;
+            }
+        }
+    }
+
+    /**
+     * 机器主动能量 IO：主动输入开启时含输入状态的面自拉（相邻 → 本机储能），
+     * 主动输出开启时含输出状态的面自推（本机储能 → 相邻），两个方向互相独立。
+     *
+     * <p>
+     * 推只在产能类机器（{@link #canExternalExtract()} 为 true，沿用旧名：这类机器的储能本就该被取走）
+     * 生效——普通机器即使把面设成含输出状态也不会往外送电，避免耗能设备把输入电倒灌回网络。
+     * 拉对所有带储能、且该面暴露能量能力的机器生效（耗能设备的供电方式之一）。
      */
     protected void doActiveEnergyIo() {
         if (level == null || level.isClientSide() || energyStorage == null) {
             return;
         }
+        boolean activeIn = isFaceActiveInput(FaceOption.TYPE_ENERGY);
+        boolean activeOut = isFaceActiveOutput(FaceOption.TYPE_ENERGY);
+        if (!activeIn && !activeOut) {
+            return;
+        }
         for (Direction direction : Direction.values()) {
             int mode = energyFaceMode.getOrDefault(direction, initialFaceModeEnergy());
-            if (mode != FaceOption.OUT && mode != FaceOption.BOTH) {
-                continue;
+            if (FaceOption.machinePulls(mode, activeIn)) {
+                activePullEnergy(direction);
             }
-            if (canExtractEnergy(direction) && !canExternalExtract()) {
-                continue;
+            if (FaceOption.machinePushes(mode, activeOut) && canExternalExtract()) {
+                activePushEnergy(direction);
             }
-            IEnergyStorage sink = TransferNetworks.getEnergy(level, worldPosition.relative(direction), direction.getOpposite());
-            if (sink == null || !sink.canReceive()) {
-                continue;
-            }
-            // 本机可推能量 = min(储能, maxExtractEnergy)
-            int available = Math.min(energyStorage.getEnergyStored(), maxExtractEnergy);
-            if (available <= 0) {
-                continue;
-            }
-            int accepted = sink.receiveEnergy(available, false);
-            if (accepted > 0) {
-                energyStorage.extractEnergy(accepted, false);
-            }
+        }
+    }
+
+    /** 主动推：把本机储能送给相邻接收方（速率不限流，接收方上限封顶）。 */
+    private void activePushEnergy(Direction direction) {
+        // 不按 hasFaceCapabilityEnergy 过滤：引擎类只在 UP 面暴露能量能力，但旧行为允许
+        // 侧面主动输出把电推给相邻机器；收紧会静默改变既有存档的供电方式。
+        IEnergyStorage sink = TransferNetworks.getEnergy(level, worldPosition.relative(direction), direction.getOpposite());
+        if (sink == null || !sink.canReceive()) {
+            return;
+        }
+        // 速率不限流：可推能量 = 当前储能，接收方上限与对面容量再封顶
+        int available = energyStorage.getEnergyStored();
+        if (available <= 0) {
+            return;
+        }
+        int accepted = sink.receiveEnergy(available, false);
+        if (accepted > 0) {
+            energyStorage.extractEnergy(accepted, false);
+        }
+    }
+
+    /**
+     * 主动拉：从相邻能量源抽取到本机储能（IN 面）。
+     * <p>
+     * 与物品/流体侧同一记账口径：模拟抽 → 模拟收 → 实抽 → 实收，实收不足的部分退回源。
+     * 相邻方块必须自己暴露 {@code IEnergyStorage}；创造能量单元等「被动输出」面正是这条路径的源。
+     */
+    private void activePullEnergy(Direction direction) {
+        if (!hasFaceCapabilityEnergy(direction)) {
+            return;
+        }
+        int space = maxStorageEnergy - energyStorage.getEnergyStored();
+        if (space <= 0) {
+            return;
+        }
+        IEnergyStorage source = TransferNetworks.getEnergy(level, worldPosition.relative(direction), direction.getOpposite());
+        if (source == null || !source.canExtract()) {
+            return;
+        }
+        int available = source.extractEnergy(space, true);
+        if (available <= 0) {
+            return;
+        }
+        int acceptable = energyStorage.receiveEnergy(available, true);
+        if (acceptable <= 0) {
+            return;
+        }
+        int drained = source.extractEnergy(acceptable, false);
+        if (drained <= 0) {
+            return;
+        }
+        int received = energyStorage.receiveEnergy(drained, false);
+        if (received < drained) {
+            // 防御竞态：实收不足的部分原样退回源（对方拒收则只能视为竞态损失）
+            source.receiveEnergy(drained - received, false);
         }
     }
 
@@ -2098,15 +2768,21 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         return remaining;
     }
 
-    /** S→C: 同步面配置到客户端 */
+    /** S→C: 同步面配置与主动开关到客户端 */
     @RPCMethod
-    public void rpcSyncFaceInfo(RPCSender sender, int dirIndex, int energyMode, int itemMode, int fluidMode) {
-        // Guard: only accept from server (executeClient uses RPCSender.ofServer()),
-        // and validate dirIndex range to prevent ArrayIndexOutOfBoundsException.
+    public void rpcSyncFaceInfo(RPCSender sender, int dirIndex, int energyMode, int itemMode, int fluidMode, int activeSwitches) {
+        // S→C 包在客户端执行时 sender 为 ofServer()（isServer()=true）；校验 dirIndex 防越界写数组
         if (sender.isServer() && isValidFaceIndex(dirIndex)) {
             energyFaceData[dirIndex] = energyMode;
             itemFaceData[dirIndex] = itemMode;
             fluidFaceData[dirIndex] = fluidMode;
+            faceActiveSwitches = activeSwitches & activeSwitchMask();
+            Direction d = Direction.from3DDataValue(dirIndex);
+            // 同步 maps：客户端 rebuildFaceData 以 maps 为源重算，只写 faceData 不写 maps
+            // 会在后续 rebuild 时被回滚（回退默认按钮状态）
+            energyFaceMode.put(d, energyMode);
+            itemFaceMode.put(d, itemMode);
+            fluidFaceMode.put(d, fluidMode);
         }
     }
 

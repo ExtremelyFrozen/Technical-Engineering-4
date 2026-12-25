@@ -64,13 +64,13 @@ class ChannelConnectorItemApplyToContractTest {
             var src = readSource();
             String body = methodBody(src, "private static boolean isValidFaceList");
 
-            // Each value must satisfy 0 <= v < FaceOption.size()
-            assertTrue(body.contains("FaceOption.size()"),
-                    "RED: applyTo must bound face values by FaceOption.size(). " +
-                    "FIX: reject values v < 0 or v >= FaceOption.size().");
-            assertTrue(body.contains("v < 0") || body.contains("v < 0)"),
-                    "RED: applyTo must reject negative face values. " +
-                    "FIX: reject v < 0 in isValidFaceList.");
+            // Each value must satisfy FaceOption.isValid(v) (4-state 0..3)
+            assertTrue(body.contains("FaceOption.isValid(v)"),
+                    "RED: applyTo must bound face values by FaceOption.isValid(v). " +
+                    "FIX: reject values outside the 4-state range.");
+            assertTrue(body.contains("!FaceOption.isValid(v)"),
+                    "RED: applyTo must reject invalid face values. " +
+                    "FIX: return false when !FaceOption.isValid(v).");
         }
 
         @Test

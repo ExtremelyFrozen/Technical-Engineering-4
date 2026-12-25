@@ -2,6 +2,7 @@ package com.modularmc.ker.common.data;
 
 import com.modularmc.ker.KER;
 import com.modularmc.ker.api.blockentity.CmMachineBlockEntity;
+import com.modularmc.ker.api.option.FaceOption;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -92,6 +93,7 @@ public final class WrenchDismantleService {
                                    int[] energyFaceData,
                                    int[] itemFaceData,
                                    int[] fluidFaceData,
+                                   int faceActiveSwitches,
                                    int redstoneMode,
                                    int facingVal,
                                    boolean active,
@@ -159,8 +161,8 @@ public final class WrenchDismantleService {
 
             snapshot = new MachineSnapshot(
                     state, invSnap, upgSnap, energy, tankSnap,
-                    energyFace, itemFace, fluidFace,
-                    machine.redstoneMode, machine.facingVal, machine.active,
+                    energyFace, itemFace, fluidFace, machine.faceActiveSwitches,
+                    machine.redstoneMode, machine.getFacing().get3DDataValue(), machine.active,
                     machine.upgradeSize);
         }
 
@@ -198,6 +200,9 @@ public final class WrenchDismantleService {
             }
 
             preEncodedOutput.putInt("upgrade_size", snapshot.upgradeSize);
+            // 面配置按当前 4 态 + 主动开关格式写出，并带语义版本，避免重放置时被当旧 6 态档迁移
+            preEncodedOutput.putInt(CmMachineBlockEntity.FACE_SEMANTICS_KEY, CmMachineBlockEntity.FACE_SEMANTICS_ACTIVE_SWITCHES);
+            preEncodedOutput.putInt(CmMachineBlockEntity.FACE_ACTIVE_SWITCHES_KEY, snapshot.faceActiveSwitches);
             preEncodedOutput.putInt("redstoneMode", snapshot.redstoneMode);
             preEncodedOutput.putInt("facingVal", snapshot.facingVal);
             preEncodedOutput.putBoolean("active", snapshot.active);
@@ -390,9 +395,19 @@ public final class WrenchDismantleService {
 
             for (Direction dir : Direction.values()) {
                 int idx = dir.get3DDataValue();
-                machine.energyFaceMode.put(dir, snap.energyFaceData[idx]);
-                machine.itemFaceMode.put(dir, snap.itemFaceData[idx]);
-                machine.fluidFaceMode.put(dir, snap.fluidFaceData[idx]);
+                // 快照可能来自旧版本（组件随物品跨版本留存）或换到另一类方块上，
+                // 逐项按当前设备的可选范围收敛，别把已去除的档位原样装回去
+                machine.energyFaceMode.put(dir, clampFace(machine, dir, FaceOption.TYPE_ENERGY, snap.energyFaceData[idx]));
+                machine.itemFaceMode.put(dir, clampFace(machine, dir, FaceOption.TYPE_ITEM, snap.itemFaceData[idx]));
+                machine.fluidFaceMode.put(dir, clampFace(machine, dir, FaceOption.TYPE_FLUID, snap.fluidFaceData[idx]));
+            }
+            machine.faceActiveSwitches = 0;
+            for (int type = 0; type < FaceOption.TYPE_COUNT; type++) {
+                if (!machine.allowsFaceActiveSwitch(type)) continue;
+                if ((snap.faceActiveSwitches & FaceOption.activeInputBit(type)) != 0)
+                    machine.setFaceActiveSwitch(type, false, true);
+                if ((snap.faceActiveSwitches & FaceOption.activeOutputBit(type)) != 0)
+                    machine.setFaceActiveSwitch(type, true, true);
             }
 
             machine.redstoneMode = snap.redstoneMode;
@@ -400,11 +415,19 @@ public final class WrenchDismantleService {
             machine.active = snap.active;
             machine.upgradeSize = snap.upgradeSize;
 
-            machine.setChanged();
+            machine.markDirty("redstoneMode");
+            machine.markDirty("facingVal");
+            machine.markDirty("active");
+            machine.onFaceConfigChanged();
             LOGGER.warn("Restored machine at {} from snapshot after failed dismantle", machine.getBlockPos());
         } catch (Exception e) {
             LOGGER.error("CRITICAL: Failed to restore machine at {} after failed dismantle. " + "Contents may be lost!", machine.getBlockPos(), e);
             throw new RuntimeException("Failed to restore machine after failed dismantle", e);
         }
+    }
+
+    /** 越界、当前设备不提供、或不在该面入口上的面模式一律落回关闭。 */
+    private static int clampFace(CmMachineBlockEntity machine, Direction direction, int changeType, int mode) {
+        return machine.allowsFaceMode(direction, changeType, mode) ? mode : FaceOption.OFF;
     }
 }

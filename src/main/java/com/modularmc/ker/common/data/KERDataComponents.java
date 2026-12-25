@@ -82,19 +82,24 @@ public final class KERDataComponents {
      * （空串 = 未携带频道接入信息）。
      */
     public record ChannelConfigComponent(List<Integer> energyFaces, List<Integer> itemFaces,
-                                         List<Integer> fluidFaces, String channelId) {
+                                         List<Integer> fluidFaces, String channelId, int activeSwitches) {
+
+        /** 旧版组件占位：没有 activeSwitches 字段，读取时按旧 6 态规则迁移。 */
+        public static final int LEGACY_SWITCHES = -1;
 
         public static final Codec<ChannelConfigComponent> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.INT.listOf().fieldOf("energyFaces").forGetter(ChannelConfigComponent::energyFaces),
                 Codec.INT.listOf().fieldOf("itemFaces").forGetter(ChannelConfigComponent::itemFaces),
                 Codec.INT.listOf().fieldOf("fluidFaces").forGetter(ChannelConfigComponent::fluidFaces),
-                Codec.STRING.optionalFieldOf("channelId", "").forGetter(ChannelConfigComponent::channelId)).apply(instance, ChannelConfigComponent::new));
+                Codec.STRING.optionalFieldOf("channelId", "").forGetter(ChannelConfigComponent::channelId),
+                Codec.INT.optionalFieldOf("activeSwitches", LEGACY_SWITCHES).forGetter(ChannelConfigComponent::activeSwitches)).apply(instance, ChannelConfigComponent::new));
 
         public static final StreamCodec<ByteBuf, ChannelConfigComponent> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.INT.apply(ByteBufCodecs.list()), ChannelConfigComponent::energyFaces,
                 ByteBufCodecs.INT.apply(ByteBufCodecs.list()), ChannelConfigComponent::itemFaces,
                 ByteBufCodecs.INT.apply(ByteBufCodecs.list()), ChannelConfigComponent::fluidFaces,
                 ByteBufCodecs.STRING_UTF8, ChannelConfigComponent::channelId,
+                ByteBufCodecs.INT, ChannelConfigComponent::activeSwitches,
                 ChannelConfigComponent::new);
     }
 

@@ -95,6 +95,35 @@ public class MachineItemHandler extends ItemStackHandler {
     }
 
     @Override
+    public ItemStack extractItem(int slot, int amount, boolean simulate) {
+        if (amount <= 0) {
+            return ItemStack.EMPTY;
+        }
+        validateSlotIndex(slot);
+        ItemStack existing = stacks.get(slot);
+        if (existing.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        int toExtract = Math.min(amount, existing.getCount());
+        if (toExtract <= 0) {
+            return ItemStack.EMPTY;
+        }
+        if (simulate) {
+            return existing.copyWithCount(toExtract);
+        }
+        if (toExtract >= existing.getCount()) {
+            stacks.set(slot, ItemStack.EMPTY);
+            onContentsChanged(slot);
+            return existing;
+        }
+        // 超堆叠：不能整栈复制后 shrink 原对象，先取副本再收缩原栈
+        ItemStack extracted = existing.copyWithCount(toExtract);
+        existing.shrink(toExtract);
+        onContentsChanged(slot);
+        return extracted;
+    }
+
+    @Override
     public boolean isItemValid(int slot, ItemStack stack) {
         return validator.test(slot, stack);
     }

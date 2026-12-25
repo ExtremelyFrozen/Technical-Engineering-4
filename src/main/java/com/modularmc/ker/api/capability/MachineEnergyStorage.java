@@ -6,8 +6,13 @@ public class MachineEnergyStorage extends EnergyStorage {
 
     private Runnable changeListener = () -> {};
 
+    public MachineEnergyStorage(int capacity) {
+        super(capacity, Integer.MAX_VALUE, Integer.MAX_VALUE);
+    }
+
     public MachineEnergyStorage(int capacity, int maxReceive, int maxExtract) {
-        super(capacity, maxReceive, maxExtract);
+        // 1.21.1 语义：机器/频道能量收发速率恒不限，只受容量与对端上限约束
+        super(capacity, Integer.MAX_VALUE, Integer.MAX_VALUE);
     }
 
     public void setChangeListener(Runnable changeListener) {
@@ -49,8 +54,16 @@ public class MachineEnergyStorage extends EnergyStorage {
 
     @Override
     public int receiveEnergy(int maxReceive, boolean simulate) {
-        int received = super.receiveEnergy(maxReceive, simulate);
-        if (received > 0 && !simulate) {
+        // 速率不限流：忽略 maxReceive 限速镜像字段，只受空余容量与调用方请求量约束
+        if (maxReceive <= 0 || capacity <= 0) {
+            return 0;
+        }
+        int received = Math.min(capacity - energy, maxReceive);
+        if (received <= 0) {
+            return 0;
+        }
+        if (!simulate) {
+            this.energy += received;
             changeListener.run();
         }
         return received;
@@ -58,8 +71,16 @@ public class MachineEnergyStorage extends EnergyStorage {
 
     @Override
     public int extractEnergy(int maxExtract, boolean simulate) {
-        int extracted = super.extractEnergy(maxExtract, simulate);
-        if (extracted > 0 && !simulate) {
+        // 速率不限流：忽略 maxExtract 限速镜像字段，只受当前存量与调用方请求量约束
+        if (maxExtract <= 0 || energy <= 0) {
+            return 0;
+        }
+        int extracted = Math.min(energy, maxExtract);
+        if (extracted <= 0) {
+            return 0;
+        }
+        if (!simulate) {
+            this.energy -= extracted;
             changeListener.run();
         }
         return extracted;

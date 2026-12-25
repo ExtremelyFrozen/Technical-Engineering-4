@@ -260,11 +260,15 @@ public final class KERLangHandler {
         add("info.bar_mode", "Mode: ", "传输模式: ");
         add("info.in", "Active Input", "主动输入");
         add("info.out", "Active Output", "主动输出");
-        add("info.be_in", "Passive Input", "被动输入");
-        add("info.be_out", "Passive Output", "被动输出");
-        add("info.both", "Passive Both-Side", "被动双向");
+        add("info.both_in_out", "Active Input/Output", "主动输入/输出");
+        add("info.be_in", "Input", "输入");
+        add("info.be_out", "Output", "输出");
+        add("info.both", "Input/Output", "输入/输出");
         add("info.none", "None", "无");
         add("info.off", "Off", "禁用");
+        add("info.active_on", "Enabled", "已开启");
+        add("info.active_off", "Disabled", "已关闭");
+        add("info.face_clear", "Clear", "清空");
         add("info.low", "Low", "低电平");
         add("info.high", "High", "高电平");
         add("info.bar_ideas", "Information: ", "信息: ");

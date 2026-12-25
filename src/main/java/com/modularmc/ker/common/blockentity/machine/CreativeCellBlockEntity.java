@@ -33,12 +33,18 @@ public class CreativeCellBlockEntity extends CmMachineBlockEntity {
     }
 
     /**
-     * 创造能量单元默认能量 IO = 主动推出（OUT）：作为无限能量源，
-     * 默认向相邻机器/网络输出能量（问题 10 修复）。
+     * 创造能量单元默认能量 IO = 输出并开启主动输出：作为无限能量源，
+     * 默认向相邻机器/网络输出能量。
      */
     @Override
     public int initialFaceModeEnergy() {
-        return com.modularmc.ker.api.option.FaceOption.OUT;
+        // 同能量单元：创造单元默认「输出」并开启能量页主动输出，对外供电
+        return com.modularmc.ker.api.option.FaceOption.BE_OUT;
+    }
+
+    @Override
+    public boolean initialActiveOutput(int changeType) {
+        return changeType == com.modularmc.ker.api.option.FaceOption.TYPE_ENERGY;
     }
 
     @Override
@@ -106,7 +112,5 @@ public class CreativeCellBlockEntity extends CmMachineBlockEntity {
             }
         }
 
-        // 主动能量输出：创造能量单元默认主动向相邻机器推送无限能量（问题 10）
-        doActiveEnergyIo();
-    }
+        }
 }

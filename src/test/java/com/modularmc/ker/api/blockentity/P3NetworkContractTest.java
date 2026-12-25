@@ -519,28 +519,29 @@ class P3NetworkContractTest {
         }
 
         @Test
-        void getEnergyStorageExtractBoundedByMaxExtractEnergy() throws Exception {
+        void getEnergyStorageExtractIsNotRateLimited() throws Exception {
             var src = readMainSource(CM_SRC);
-            // The extractEnergy must use Math.min(maxExtract, maxExtractEnergy)
             int extractIdx = src.indexOf("extractEnergy(int maxExtract, boolean simulate)");
             assertTrue(extractIdx >= 0);
-            // 方法体含多道前置守卫（canExternalExtract / signalAllowRun / canExtractEnergy），
-            // 300 字符窗口会截断，放宽到下一方法起始之前
             int methodEnd = src.indexOf("public int getEnergyStored()", extractIdx);
             assertTrue(methodEnd > extractIdx, "extractEnergy method body must end before getEnergyStored");
             String methodBody = src.substring(extractIdx, methodEnd);
-            assertTrue(methodBody.contains("Math.min(maxExtract, maxExtractEnergy)"),
-                    "P3-T6: getEnergyStorage.extractEnergy must bound by maxExtractEnergy");
+            assertTrue(methodBody.contains("energyStorage.extractEnergy(maxExtract, simulate)"),
+                    "1.21.1 语义: getEnergyStorage.extractEnergy 只按面权限门控，不限速");
+            assertFalse(methodBody.contains("Math.min(maxExtract, maxExtractEnergy)"),
+                    "1.21.1 语义: 不再用 maxExtractEnergy 截断外部抽取");
         }
 
         @Test
-        void getEnergyStorageReceiveBoundedByMaxReceiveEnergy() throws Exception {
+        void getEnergyStorageReceiveIsNotRateLimited() throws Exception {
             var src = readMainSource(CM_SRC);
             int receiveIdx = src.indexOf("receiveEnergy(int maxReceive, boolean simulate)");
             assertTrue(receiveIdx >= 0);
             String methodBody = src.substring(receiveIdx, receiveIdx + 300);
-            assertTrue(methodBody.contains("maxReceiveEnergy"),
-                    "P3-T6: getEnergyStorage.receiveEnergy must bound by maxReceiveEnergy");
+            assertTrue(methodBody.contains("energyStorage.receiveEnergy(maxReceive, simulate)"),
+                    "1.21.1 语义: getEnergyStorage.receiveEnergy 只按面权限门控，不限速");
+            assertFalse(methodBody.contains("Math.min(maxReceive, maxReceiveEnergy)"),
+                    "1.21.1 语义: 不再用 maxReceiveEnergy 截断外部输入");
         }
 
         @Test
@@ -605,16 +606,16 @@ class P3NetworkContractTest {
         @Test
         void canReceiveEnergyChecksFaceOption() throws Exception {
             var src = readMainSource(CM_SRC);
-            // canReceiveEnergy must check FaceOption.isIn or BOTH
-            assertTrue(src.contains("FaceOption.isIn"),
-                    "P3-T7: canReceiveEnergy must check FaceOption.isIn");
+            // canReceiveEnergy must route through FaceOption.allowsExternalInsert
+            assertTrue(src.contains("FaceOption.allowsExternalInsert"),
+                    "P3-T7: canReceiveEnergy must check FaceOption.allowsExternalInsert");
         }
 
         @Test
         void canExtractEnergyChecksFaceOption() throws Exception {
             var src = readMainSource(CM_SRC);
-            assertTrue(src.contains("FaceOption.isOut"),
-                    "P3-T7: canExtractEnergy must check FaceOption.isOut");
+            assertTrue(src.contains("FaceOption.allowsExternalExtract"),
+                    "P3-T7: canExtractEnergy must check FaceOption.allowsExternalExtract");
         }
 
         @Test
@@ -628,17 +629,21 @@ class P3NetworkContractTest {
         @Test
         void faceModeDefaultsToBothForMachines() throws Exception {
             var src = readMainSource(CM_SRC);
-            // Default face mode should be FaceOption.BOTH
-            assertTrue(src.contains("energyFaceMode.put(d, FaceOption.BOTH)"),
-                    "P3-T7: Default energy face mode must be BOTH");
+            // 普通机器能量默认被动输入；物品/流体默认输入输出（4 态语义）。
+            assertTrue(src.contains("return FaceOption.BE_IN;"),
+                    "P3-T7: normal machine energy face default must be BE_IN");
+            assertTrue(src.contains("initialFaceModeItem() {\n        return FaceOption.BOTH;"),
+                    "P3-T7: item face default must be BOTH");
+            assertTrue(src.contains("initialFaceModeFluid() {\n        return FaceOption.BOTH;"),
+                    "P3-T7: fluid face default must be BOTH");
         }
 
         @Test
         void engineInitialFaceModeIsOut() throws Exception {
             var src = readMainSource(
                     "com/modularmc/ker/api/blockentity/EngineBlockEntity.java");
-            assertTrue(src.contains("return FaceOption.OUT"),
-                    "P3-T7: Engine initial face mode must be OUT");
+            assertTrue(src.contains("return FaceOption.BE_OUT;"),
+                    "P3-T7: Engine initial energy face mode must be BE_OUT");
         }
 
         @Test
@@ -1068,10 +1073,11 @@ class P3NetworkContractTest {
         void energyStorageNeverGoesNegative() {
             var storage = new MachineEnergyStorage(1000, 100, 100);
             storage.setEnergy(500);
-            // maxExtract=100, so we can only extract 100 at once
+            // 1.21.1 语义：MachineEnergyStorage 收发速率恒不限，按调用方请求量/存量/容量结算
             int extracted = storage.extractEnergy(1000, false);
-            assertEquals(100, extracted, "Should extract at most maxExtract=100");
-            assertEquals(400, storage.getEnergyStored(), "Storage should be 400 after extracting 100");
+            assertEquals(500, extracted, "Unlimited-rate storage should extract requested amount up to stored energy");
+            assertEquals(0, storage.getEnergyStored(), "Storage should be empty after extracting all 500");
+            assertEquals(0, storage.extractEnergy(100, false), "Empty storage must never go negative");
         }
 
         @Test

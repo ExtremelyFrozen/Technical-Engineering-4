@@ -17,6 +17,20 @@ public class KERConstants {
     public static final Identifier ADJUST_MINUS_NORMAL = KER.id("textures/gui/buttons/adjust_minus_normal.png");
     public static final Identifier ADJUST_MINUS_HOVER = KER.id("textures/gui/buttons/adjust_minus_hover.png");
 
+    // 面配置面板素材（从 1.21.1 移植：4 态 + 每资源页主动开关）
+    public static final Identifier PANEL_CONFIG_LEGACY = KER.id("textures/gui/panels/panel_config_legacy.png"); // 50x75
+    public static final Identifier ICON_FACE_OFF = KER.id("textures/gui/icons/face_off.png"); // 12x12
+    public static final Identifier ICON_FACE_BE_OUT = KER.id("textures/gui/icons/face_be_out.png");
+    public static final Identifier ICON_FACE_BE_IN = KER.id("textures/gui/icons/face_be_in.png");
+    public static final Identifier ICON_FACE_BOTH = KER.id("textures/gui/icons/face_both.png");
+    public static final Identifier ICON_FACE_IN = KER.id("textures/gui/icons/face_in.png");
+    public static final Identifier ICON_FACE_OUT = KER.id("textures/gui/icons/face_out.png");
+    public static final Identifier ICON_FACE_BOTH_IN_OUT = KER.id("textures/gui/icons/face_both_in_out.png");
+    public static final Identifier ICON_FACE_ACTIVE_OFF = KER.id("textures/gui/icons/face_active_off.png");
+    public static final Identifier ICON_FACE_ACTIVE_IN = KER.id("textures/gui/icons/face_active_in.png");
+    public static final Identifier ICON_FACE_ACTIVE_OUT = KER.id("textures/gui/icons/face_active_out.png");
+    public static final Identifier ICON_FACE_ALL_OFF = KER.id("textures/gui/icons/face_all_off.png");
+
     // Modular 素材族（JEI 兼容层与 XEI 共享布局引擎专用）
     public static final Identifier JEI_HANDLER_MODULAR = KER.id("textures/gui/modular/jei_handler.png"); // 底图：上层
                                                                                                          // 150x50，精炼机下层

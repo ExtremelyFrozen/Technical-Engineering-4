@@ -32,6 +32,17 @@ public class CellBlockEntity extends CmMachineBlockEntity {
     }
 
     @Override
+    public int initialFaceModeEnergy() {
+        // 能量单元是产能方，默认「输出」并开启能量页主动输出：向相邻机器或设备放电。
+        return com.modularmc.ker.api.option.FaceOption.BE_OUT;
+    }
+
+    @Override
+    public boolean initialActiveOutput(int changeType) {
+        return changeType == com.modularmc.ker.api.option.FaceOption.TYPE_ENERGY;
+    }
+
+    @Override
     public IngredientType slotType(int slot) {
         // 能量单元两个槽都需要玩家放入带 FE 的电池/物品（充放电），必须可进可出（BOTH）。
         // 修复：原 IGNORE 的 canIn()/canOut() 均为 false，导致 GUI 无法放入物品。
@@ -94,10 +105,7 @@ public class CellBlockEntity extends CmMachineBlockEntity {
             }
         }
 
-        // 主动能量输出：向相邻能量接收方推送能量（修复：不能只靠管道抽取，
-        // 相邻机器应能直接获得能量单元的电力）
-        doActiveEnergyIo();
-    }
+        }
 
     @Override
     public boolean hasUpgrade() {
