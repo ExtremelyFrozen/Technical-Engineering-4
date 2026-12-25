@@ -965,11 +965,8 @@ class QuarryMiningRangeContract {
 
     @Test
     void quarry_scanMine_usesPlusMinusRadius() throws Exception {
-        // RED: 旧实现 mineRandomBlock 用 Mth.nextInt(-radius+1, radius-1) — 半径
-        // 3 时水平范围 ±2（5×5）而非 ±3（7×7），比标称半径小一格（Deviation #4）。
-        // 单元 A/B：mineRandomBlock 已删，scanMine 游标栅格扫描 x/z 偏移覆盖
-        // -radius..+radius（advanceCursorInLayer 推进 scanX 到 +radius 越界后进行）。
-        // GREEN: scanMine 内层循环边界 scanZ <= +radius、层起点 (-radius, -radius)。
+        // 1.21.1 面板盒语义：游标按工作盒坐标序扫描（scanZ <= maxZ），
+        // 越界防御归位 (minX, minZ)，advanceCursorInLayer 检查 scanX > adjustMaxX()。
         var sourceFile = new java.io.File(
                 "src/main/java/com/modularmc/ten/common/blockentity/machine/QuarryBlockEntity.java");
         assertTrue(sourceFile.exists());
@@ -977,24 +974,24 @@ class QuarryMiningRangeContract {
         int methodStart = content.indexOf("private boolean scanMine()");
         assertTrue(methodStart >= 0, "scanMine must exist");
         int methodEnd = content.indexOf("private void advanceCursorInLayer", methodStart);
-        if (methodEnd < 0) methodEnd = methodStart + 1500;
+        if (methodEnd < 0) methodEnd = methodStart + 2000;
         String methodBody = content.substring(methodStart, methodEnd);
 
-        // 层内栅格扫描必须覆盖 -radius..+radius（不再是 -radius+1..radius-1）
-        assertTrue(methodBody.contains("scanZ <= radius"),
-                "GREEN: scanMine 内层循环必须扫描到 scanZ <= +radius（±radius 全范围）");
-        assertTrue(methodBody.contains("scanX = -radius") && methodBody.contains("scanZ = -radius"),
-                "GREEN: scanMine 每层起点必须为 (-radius, -radius)");
+        // 层内栅格扫描必须覆盖面板 XZ 盒全范围
+        assertTrue(methodBody.contains("while (scanZ <= maxZ)"),
+                "scanMine 内层循环必须扫描到 scanZ <= maxZ（工作盒 Z 上界）");
+        assertTrue(methodBody.contains("scanX = minX") && methodBody.contains("scanZ = minZ"),
+                "scanMine 每层起点必须为 (minX, minZ)");
         assertFalse(methodBody.contains("-radius + 1, radius - 1"),
-                "RED: 旧 mineRandomBlock 的 -radius+1..radius-1 缺陷必须移除");
-        // advanceCursorInLayer 推进 scanX 到 +radius 越界 → 确认 +radius 边界闭合
+                "旧 mineRandomBlock 的 -radius+1..radius-1 缺陷必须保持移除");
+        // advanceCursorInLayer 推进 scanX 到工作盒 X 上界越界 → 确认边界闭合
         int advStart = content.indexOf("private void advanceCursorInLayer()");
         assertTrue(advStart >= 0, "advanceCursorInLayer must exist");
         int advEnd = content.indexOf("private int findNextNonAirLayer", advStart);
-        if (advEnd < 0) advEnd = advStart + 300;
+        if (advEnd < 0) advEnd = advStart + 400;
         String advBody = content.substring(advStart, advEnd);
-        assertTrue(advBody.contains("scanX > radius"),
-                "GREEN: advanceCursorInLayer 必须检测 scanX > +radius 越界推进");
+        assertTrue(advBody.contains("scanX > adjustMaxX()"),
+                "advanceCursorInLayer 必须检测 scanX > adjustMaxX() 越界推进");
     }
 
     @Test

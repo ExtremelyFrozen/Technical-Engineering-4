@@ -724,32 +724,32 @@ class EffectMachineContractTest {
         }
 
         @Test
-        void farm_buildXOffsets_radiusDriven() throws Exception {
-            // RED before fix: fixed new int[9] with -4+i offsets, decoupled from
-            // the radius field. GREEN: array size and offsets must derive from
-            // the radius field (2*radius+1, -radius..+radius).
+        void farm_buildXOffsets_panelSpanDriven() throws Exception {
+            // 1.21.1 语义：行数 = 范围面板 X 跨度（adjustSpanX），列偏移从 adjustMinX 起，
+            // 不再由 radius 推导 2*radius+1。
             var sourceFile = new java.io.File(FARM_SOURCE);
             assertTrue(sourceFile.exists());
             var content = java.nio.file.Files.readString(sourceFile.toPath());
-            assertTrue(content.contains("2 * radius + 1"),
-                    "RED: buildXOffsets must size the row array from radius (2*radius+1)");
-            assertTrue(content.contains("offsets[i] = -radius + i"),
-                    "RED: buildXOffsets must center row offsets on -radius..+radius");
-            assertFalse(content.contains("new int[9]"),
-                    "RED: hardcoded 9-row array must be gone (was decoupled from radius)");
+            assertTrue(content.contains("int size = adjustSpanX()"),
+                    "buildXOffsets must size the row array from panel X span");
+            assertTrue(content.contains("int minOffset = adjustMinX() - worldPosition.getX()"),
+                    "buildXOffsets must start rows at panel min X");
+            assertFalse(content.contains("2 * radius + 1"),
+                    "radius-derived row sizing must be gone after panel migration");
         }
 
         @Test
-        void farm_scanRow_depth_radiusDriven() throws Exception {
-            // 背面 9x9 语义：depth 由 radius 推导（2*radius+1），
-            // 循环从背面第一格起（d=1..depth，不含机器本身行）。
+        void farm_scanRow_usesPanelBoxBounds() throws Exception {
+            // 工作盒语义：逐 Y、逐 Z 扫描面板给出的闭区间，形状完全由范围面板决定。
             var sourceFile = new java.io.File(FARM_SOURCE);
             assertTrue(sourceFile.exists());
             var content = java.nio.file.Files.readString(sourceFile.toPath());
-            assertTrue(content.contains("int depth = 2 * radius + 1"),
-                    "RED: scanRow must derive depth from radius (2*radius+1)");
-            assertTrue(content.contains("for (int d = 1; d <= depth"),
-                    "RED: scanRow depth loop must start from back row (d=1, exclude machine row)");
+            assertTrue(content.contains("int minY = adjustMinY()") && content.contains("int maxY = adjustMaxY()"),
+                    "scanRow must derive Y bounds from the panel box");
+            assertTrue(content.contains("int minZ = adjustMinZ()") && content.contains("int maxZ = adjustMaxZ()"),
+                    "scanRow must derive Z bounds from the panel box");
+            assertFalse(content.contains("int depth = 2 * radius + 1"),
+                    "back-side radius depth must be gone after panel migration");
         }
     }
 

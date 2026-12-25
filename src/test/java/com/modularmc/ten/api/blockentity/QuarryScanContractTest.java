@@ -108,11 +108,14 @@ class QuarryScanContractTest {
         }
 
         @Test
-        void findNextNonAirLayer_scansPlusMinusRadius() throws Exception {
+        void findNextNonAirLayer_scansWorkBoxBounds() throws Exception {
             var content = quarrySource();
-            String body = methodBody(content, "private int findNextNonAirLayer", "private void resetScanCursor", 700);
-            assertTrue(body.contains("dx <= radius") && body.contains("dz <= radius"),
-                    "极速找层必须扫描 ±radius 全范围");
+            String body = methodBody(content, "private int findNextNonAirLayer", "private BlockState blockStateCached", 1400);
+            assertTrue(body.contains("adjustMinX()") && body.contains("adjustMaxX()")
+                            && body.contains("adjustMinZ()") && body.contains("adjustMaxZ()"),
+                    "极速找层必须扫描范围面板工作盒的 XZ 边界");
+            assertTrue(body.contains("probeX") && body.contains("probeZ"),
+                    "极速找层每层采样工作盒中心与四角列");
         }
     }
 
@@ -184,25 +187,23 @@ class QuarryScanContractTest {
         }
 
         @Test
-        void tick_resetsCursorOnRadiusOrModeChange() throws Exception {
+        void tick_resetsCursorOnModeChange() throws Exception {
             var content = quarrySource();
             String body = methodBody(content, "public void tick()", "private void updateMode", 900);
-            assertTrue(body.contains("lastScanRadius != radius"),
-                    "tick 必须探测半径变化（升级 → 复位重扫）");
             assertTrue(body.contains("lastMode != mode"),
                     "tick 必须探测模式变化（挖尽停机后升级增减 → 复位重扫）");
             assertTrue(body.contains("resetScanCursor()"),
-                    "变化后必须复位游标（恢复路径）");
+                    "模式变化后必须复位游标（恢复路径）");
         }
 
         @Test
-        void scanMine_resetsCursorOnRadiusChange() throws Exception {
+        void scanMine_clampsCursorToWorkBoxOnRangeChange() throws Exception {
             var content = quarrySource();
-            String body = methodBody(content, "private boolean scanMine()", "private void advanceCursorInLayer", 2500);
-            assertTrue(body.contains("lastScanRadius != radius"),
-                    "scanMine 必须探测半径变化（升级后从新边界重扫）");
-            assertTrue(body.contains("resetScanCursor()"),
-                    "半径变化后必须复位游标");
+            String body = methodBody(content, "private boolean scanMine()", "private void advanceCursorInLayer", 3000);
+            assertTrue(body.contains("int minX = adjustMinX()") && body.contains("int maxX = adjustMaxX()"),
+                    "scanMine 必须按范围面板工作盒锚定扫描区");
+            assertTrue(body.contains("scanX < minX") && body.contains("scanX = minX"),
+                    "面板改小/旧档游标越界时归位工作盒西北角（防死循环与漏扫）");
         }
     }
 

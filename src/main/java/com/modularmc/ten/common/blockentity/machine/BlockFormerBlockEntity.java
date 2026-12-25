@@ -32,9 +32,14 @@ public class BlockFormerBlockEntity extends RadiusMachineBlockEntity {
         super(type, pos, state);
         setCapacity(kFE(20));
         setEfficiency(10);
-        // 基础宽度 1 格（左右各 0 格），LevelupRg 范围升级使生效范围左右扩大
+        // 基础宽度 1 格；面板默认 1×1×1，靠范围调节/范围升级扩大工作盒
         initialRadius = 1;
         radius = 1;
+    }
+
+    @Override
+    protected boolean rangeAdjustReady() {
+        return true;
     }
 
     @Override
@@ -71,22 +76,8 @@ public class BlockFormerBlockEntity extends RadiusMachineBlockEntity {
 
     @Override
     public java.util.List<net.minecraft.world.phys.AABB> getRangeBoxes() {
-        // 成型机生效范围：沿面向方向延伸 B 格（深度），宽轴由 radius 决定（范围增加=左右扩大）。
-        // 实际放置目标为 offsetTarget(i, j)，i=1..B（深度）、j=±(radius-1)（宽轴）。
-        int b = Math.max(1, getTheoreticalBatchSize());
-        int w = Math.max(1, radius); // 宽轴半径（1 格 = 仅本列）
-        Direction facing = getFacing();
-        int mx = worldPosition.getX();
-        int my = worldPosition.getY();
-        int mz = worldPosition.getZ();
-        int x1, y1, z1, x2, y2, z2;
-        switch (facing) {
-            case NORTH -> { x1 = mx - (w - 1); x2 = mx + w; y1 = my; y2 = my + 1; z1 = mz - b; z2 = mz; }
-            case SOUTH -> { x1 = mx - (w - 1); x2 = mx + w; y1 = my; y2 = my + 1; z1 = mz + 1; z2 = mz + 1 + b; }
-            case EAST  -> { x1 = mx + 1; x2 = mx + 1 + b; y1 = my; y2 = my + 1; z1 = mz - (w - 1); z2 = mz + w; }
-            default    -> { x1 = mx - b; x2 = mx; y1 = my; y2 = my + 1; z1 = mz - (w - 1); z2 = mz + w; }
-        }
-        return java.util.List.of(new net.minecraft.world.phys.AABB(x1, y1, z1, x2, y2, z2));
+        // 线框与实际遍历共用同一个工作盒：中心 = 机器位置 + XYZ 偏移，半径 = range/2 方块、每轴方块数 = range。
+        return java.util.List.of(adjustedRangeBox());
     }
 
     @Override
@@ -118,39 +109,38 @@ public class BlockFormerBlockEntity extends RadiusMachineBlockEntity {
         if (level == null || itemHandler == null) {
             return;
         }
-        // 批量+范围语义：沿面向方向延伸放置 B 格（深度），宽轴 ±(radius-1)（左右扩大）。
-        // 能耗已按 B 放大，必须同步兑现放置量。候选栏逐格补充输入槽。
-        int B = getLockedBatchSize();
-        int w = Math.max(1, radius);
-        for (int i = 1; i <= B; i++) {
-            for (int j = -(w - 1); j <= (w - 1); j++) {
-                ItemStack stack = itemHandler.getStackInSlot(0);
-                if (!(stack.getItem() instanceof BlockItem blockItem)) {
-                    break; // 输入槽耗尽（候选栏也空）→ 停止，下周期重新锁定
-                }
-                BlockPos target = offsetTarget(i, j);
-                BlockState targetState = level.getBlockState(target);
-                if (!targetState.isAir() && !targetState.canBeReplaced()) {
-                    continue; // 该格被占用，跳过尝试下一格
-                }
-                // 放置物块：先检查是否能在目标格存活（花/蘑菇/火把等不适宜表面会立即消失）
-                BlockState placeState = blockItem.getBlock().defaultBlockState();
-                if (!placeState.canSurvive(level, target)) {
-                    continue;
-                }
-                // 领地保护拒绝时跳过该格：物品还没扣，不能先扣再放弃放置
-                if (!MachineActionGuard.canPlace(level, MachineActionGuard.Role.BLOCK_FORMER, target)) {
-                    continue;
-                }
-                level.setBlock(target, placeState, Block.UPDATE_ALL);
-                // 消耗输入槽一个
-                stack.shrink(1);
-                if (stack.isEmpty()) {
-                    // 输入槽耗尽 → 从候选栏补充下一个物块
-                    refillFromCandidates();
-                }
-                setChanged();
+        // 范围面板驱动：按工作盒逐格放置（硬上限 ADJUST_SCAN_LIMIT），候选栏逐格补充输入槽。
+        var bounds = adjustedBounds();
+        int scanned = 0;
+        for (BlockPos cursor : BlockPos.betweenClosed(bounds.min(), bounds.max())) {
+            BlockPos target = cursor.immutable();
+            if (++scanned > ADJUST_SCAN_LIMIT) {
+                break;
             }
+            if (target.equals(worldPosition)) {
+                continue;
+            }
+            ItemStack stack = itemHandler.getStackInSlot(0);
+            if (!(stack.getItem() instanceof BlockItem blockItem)) {
+                break; // 输入槽耗尽（候选栏也空）→ 停止，下周期重新锁定
+            }
+            BlockState targetState = level.getBlockState(target);
+            if (!targetState.isAir() && !targetState.canBeReplaced()) {
+                continue;
+            }
+            BlockState placeState = blockItem.getBlock().defaultBlockState();
+            if (!placeState.canSurvive(level, target)) {
+                continue;
+            }
+            if (!MachineActionGuard.canPlace(level, MachineActionGuard.Role.BLOCK_FORMER, target)) {
+                continue;
+            }
+            level.setBlock(target, placeState, Block.UPDATE_ALL);
+            stack.shrink(1);
+            if (stack.isEmpty()) {
+                refillFromCandidates();
+            }
+            setChanged();
         }
     }
 
@@ -186,18 +176,21 @@ public class BlockFormerBlockEntity extends RadiusMachineBlockEntity {
         if (!(stack.getItem() instanceof BlockItem blockItem)) {
             return false;
         }
-        // 范围判定对齐 applyEffect 的批量+范围语义：面向方向 1..B 格 × 宽轴 ±(radius-1) 内
-        // 任一格可放置（空/可替换且方块可存活）即启动。
-        int B = getTheoreticalBatchSize();
-        int w = Math.max(1, radius);
-        for (int i = 1; i <= B; i++) {
-            for (int j = -(w - 1); j <= (w - 1); j++) {
-                BlockPos target = offsetTarget(i, j);
-                BlockState targetState = level.getBlockState(target);
-                if ((targetState.isAir() || targetState.canBeReplaced())
-                        && blockItem.getBlock().defaultBlockState().canSurvive(level, target)) {
-                    return true;
-                }
+        // 范围判定对齐 applyEffect：工作盒内任一格可放置即启动
+        var bounds = adjustedBounds();
+        int scanned = 0;
+        for (BlockPos cursor : BlockPos.betweenClosed(bounds.min(), bounds.max())) {
+            BlockPos target = cursor.immutable();
+            if (++scanned > ADJUST_SCAN_LIMIT) {
+                break;
+            }
+            if (target.equals(worldPosition)) {
+                continue;
+            }
+            BlockState targetState = level.getBlockState(target);
+            if ((targetState.isAir() || targetState.canBeReplaced())
+                    && blockItem.getBlock().defaultBlockState().canSurvive(level, target)) {
+                return true;
             }
         }
         return false;

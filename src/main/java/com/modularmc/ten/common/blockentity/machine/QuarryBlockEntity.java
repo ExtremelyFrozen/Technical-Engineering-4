@@ -135,12 +135,37 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
         return scanFast;
     }
 
+    /** 初始 XZ 半径 8 → 面板跨度 16 半单位；Y 轴由设备接管（世界底到自身下方一格）。 */
+    public static final int BASE_XZ_RANGE = 16;
+
     public QuarryBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
         setCapacity(kFE(20));
         setEfficiency(10);
-        initialRadius = 3;
-        radius = 3;
+        initialRadius = 8;
+        radius = 8;
+        setDefaultRange(BASE_XZ_RANGE, 1, BASE_XZ_RANGE);
+    }
+
+    @Override
+    protected boolean rangeAdjustReady() {
+        return true;
+    }
+
+    @Override
+    protected int baseRangeCap() {
+        return BASE_XZ_RANGE;
+    }
+
+    /** Y 两行的加减钮摘掉：Y 自动接管后没有可调语义。 */
+    @Override
+    public boolean hidesAdjustRowButton(int row) {
+        return isAdjustRowLocked(row);
+    }
+
+    @Override
+    public int autoRangeMaxY() {
+        return worldPosition.getY() - 1;
     }
 
     @Override
@@ -178,14 +203,7 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
 
     @Override
     public java.util.List<net.minecraft.world.phys.AABB> getRangeBoxes() {
-        // 采矿场生效范围：水平 ±radius 方形，垂直从机器下方一格向下到自动探测到的世界内容底
-        // （不含机器本身）。
-        int r = Math.max(0, radius);
-        int bottom = autoRangeMinY();
-        int top = Math.max(worldPosition.getY() - 1, bottom); // 机器下方一格
-        return java.util.List.of(new net.minecraft.world.phys.AABB(
-                worldPosition.getX() - r, bottom, worldPosition.getZ() - r,
-                worldPosition.getX() + r + 1, top + 1, worldPosition.getZ() + r + 1));
+        return java.util.List.of(adjustedRangeBox());
     }
 
     @Override
@@ -265,11 +283,8 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
         // 停机时探测 lastScanRadius/lastMode 变化；运行态持续跟踪 lastMode，
         // 避免停机瞬间把既有状态误判为「变化」而误复位。
         if (scanCursorInitialized && scanExhausted()) {
-            if (lastScanRadius != radius || lastMode != mode || lastScanMinY != minScanY()) {
-                lastScanRadius = radius;
+            if (lastMode != mode) {
                 lastMode = mode;
-                lastScanMinY = minScanY();
-                scanPassMined = false;
                 resetScanCursor();
             } else if (scanPassMined) {
                 // 到底且本轮确实挖到过方块 → 以机器自身为新起点再扫一轮。
@@ -463,12 +478,7 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
         if (tool.isEmpty()) {
             return false;
         }
-        // 半径变化（升级）→ 游标复位，从 machineY-1 层重扫新范围
-        if (lastScanRadius != radius) {
-            lastScanRadius = radius;
-            resetScanCursor();
-        }
-        // 首次运行 → 初始化游标（尊重存档 scanY，若在合法范围内）
+        // 首次运行 → 初始化游标（从 machineY-1、工作盒西北角开始）
         if (!scanCursorInitialized) {
             scanCursorInitialized = true;
             initScanCursor();
@@ -477,16 +487,24 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
             finishPass(); // 轮次收尾：挖尽 / 重扫一轮 / 等合规工具
             return false;
         }
-        int mx = worldPosition.getX();
-        int mz = worldPosition.getZ();
+        // 扫描区锚定：范围面板的 XZ 盒（以机器自身为 0 点、向四周对称展开）
+        int minX = adjustMinX();
+        int minZ = adjustMinZ();
+        int maxX = adjustMaxX();
+        int maxZ = adjustMaxZ();
+        // 游标越界防御：面板改小 / 旧存档游标超界时归位西北角，防死循环与漏扫
+        if (scanX < minX || scanX > maxX || scanZ < minZ || scanZ > maxZ) {
+            scanX = minX;
+            scanZ = minZ;
+        }
         // 层内 chunk 缓存：扫描当前层时按 chunk 坐标缓存已加载 chunk，
         // 直接读 chunk.getBlockState，避免逐格 level.getBlockState 走 server chunk 层查找。
-        Map<Long, ChunkAccess> chunkCache = new HashMap<>(9);
+        Map<Long, ChunkAccess> chunkCache = new HashMap<>(2);
         boolean layerHasBlock = false; // 本层是否存在非空气方块（空气层跳层标志）
-        // 单层栅格扫描（按层为单位）：每调用只处理当前层，层扫完推进/跳层后返回
-        while (scanZ <= radius) {
-            int x = mx + scanX;
-            int z = mz + scanZ;
+        // 单层栅格扫描（扫描区坐标序）：每调用只处理当前层，层扫完推进/跳层后返回
+        while (scanZ <= maxZ) {
+            int x = scanX;
+            int z = scanZ;
             BlockState state = blockStateCached(chunkCache, x, scanY, z);
             if (state == null) {
                 // chunk 未加载：推进游标跳过（不触发同步加载，防卡顿）
@@ -499,7 +517,7 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
             }
             layerHasBlock = true;
             BlockPos pos = new BlockPos(x, scanY, z);
-            if (!canBreak(state)) {
+            if (!canBreak(state, pos)) {
                 // 非标记/工具不正确：跳过；记下「被工具挡下」供到底时区分真挖尽与工具不行
                 passBlockedByTool = true;
                 advanceCursorInLayer();
@@ -528,11 +546,11 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
             return true;
         }
         // 当前层扫完 → 推进下一层（每 tick 至多处理一层；全空气层整层跳过加速收敛）
-        scanX = -radius;
-        scanZ = -radius;
+        scanX = minX;
+        scanZ = minZ;
         if (scanFast || !layerHasBlock) {
-            // 极速 或 本层全空气 → 跳过空气层直达下一非空气层（findNextNonAirLayer 按层限步）
-            int next = findNextNonAirLayer(scanY - 1, MAX_LAYER_SKIP);
+            // 极速 或 本层全空气 → 跳过空气层直达下一非空气层（按层限步）
+            int next = findNextNonAirLayer(scanY - 1);
             if (next >= minScanY()) {
                 scanY = next;
             } else {
@@ -546,45 +564,45 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
     }
 
     /**
-     * 层内栅格游标推进：scanX 从 -radius 递增到 +radius，越界后 scanZ 进一行。
-     * 层扫完时 scanZ 变为 radius+1，由调用方检测后重置。
+     * 层内栅格游标推进：scanX 在工作盒 X 坐标序内递增，越界后 scanX 回 minX、scanZ 进一行。
      */
     private void advanceCursorInLayer() {
+        int scanMinX = adjustMinX();
         scanX++;
-        if (scanX > radius) {
-            scanX = -radius;
+        if (scanX > adjustMaxX()) {
+            scanX = scanMinX;
             scanZ++;
         }
     }
 
     /**
-     * 极速模式辅助：从 fromY 起向下找最近的非空气层（层内 ±radius 存在非空气方块）。
+     * 极速跳层探测：从 fromY 起向下找最近的非空气层，每层只采 5 个点——工作盒中心 + 盒子四角的列。
+     * 5 点全空即整层跳过，任一非空即停在该层交给正常扫描逐格处理；代价是只落在采样列之外的
+     * 中空层会被跳过，这是极速模式「以速度为先」的取舍。
+     * 单次最多探 {@link #MAX_LAYER_SKIP} 层。
      *
-     * @return 非空气层的 Y；到 1 层为止无可挖层时返回 -1
+     * @param fromY 起始层（向下递减）
+     * @return 非空气层的 Y；限步内或到可挖下界为止无可挖层时返回 {@code minScanY() - 1}
      */
-    /**
-     * 极速模式辅助：从 fromY 起向下找最近的非空气层（层内 ±radius 存在非空气方块）。
-     *
-     * @param fromY     起始层（向下递减）
-     * @param maxLayers 每调用最多检查的层数（限步防单 tick 长循环）；
-     *                  ≤0 表示不限步（initScanCursor 首次初始化用）
-     * @return 非空气层的 Y；限步内或到可挖下界 minScanY() 为止无可挖层时返回 minScanY() - 1
-     */
-    private int findNextNonAirLayer(int fromY, int maxLayers) {
+    private int findNextNonAirLayer(int fromY) {
         if (level == null) {
             return minScanY() - 1;
         }
-        int mx = worldPosition.getX();
-        int mz = worldPosition.getZ();
-        Map<Long, ChunkAccess> cache = new HashMap<>(9);
-        int limit = (maxLayers <= 0) ? minScanY() : Math.max(fromY - maxLayers + 1, minScanY());
+        int minX = adjustMinX();
+        int maxX = adjustMaxX();
+        int minZ = adjustMinZ();
+        int maxZ = adjustMaxZ();
+        int centerX = (minX + maxX) / 2;
+        int centerZ = (minZ + maxZ) / 2;
+        int[] probeX = { centerX, minX, maxX, minX, maxX };
+        int[] probeZ = { centerZ, minZ, minZ, maxZ, maxZ };
+        Map<Long, ChunkAccess> cache = new HashMap<>(2);
+        int limit = Math.max(fromY - MAX_LAYER_SKIP + 1, minScanY());
         for (int y = fromY; y >= limit; y--) {
-            for (int dx = -radius; dx <= radius; dx++) {
-                for (int dz = -radius; dz <= radius; dz++) {
-                    BlockState s = blockStateCached(cache, mx + dx, y, mz + dz);
-                    if (s != null && !s.isAir()) {
-                        return y;
-                    }
+            for (int i = 0; i < probeX.length; i++) {
+                BlockState s = blockStateCached(cache, probeX[i], y, probeZ[i]);
+                if (s != null && !s.isAir()) {
+                    return y;
                 }
             }
         }
@@ -619,8 +637,8 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
                 awaitTool = true;
                 scanPassMined = false;
                 scanY = passStartY;
-                scanX = -radius;
-                scanZ = -radius;
+                scanX = adjustMinX();
+                scanZ = adjustMinZ();
             }
             case RESCAN_FROM_START -> {
                 scanPassMined = false;
@@ -633,33 +651,25 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
     }
 
     /**
-     * 半径变化（升级）后复位游标：从 machineY-1 层起点重新扫描。
+     * 复位游标（模式变化/挖尽后恢复）：从工作盒西北角、machineY-1 层起点重新扫描。
      */
     private void resetScanCursor() {
         scanY = worldPosition.getY() - 1;
         passStartY = scanY;
         passBlockedByTool = false;
-        scanX = -radius;
-        scanZ = -radius;
+        scanX = adjustMinX();
+        scanZ = adjustMinZ();
     }
 
     /**
-     * 首次运行初始化游标：尊重存档中的 scanY（若在 1..machineY-1 合法范围），
-     * 否则从 machineY-1 层开始；极速模式直接锁定最近的非空气层。
+     * 首次运行初始化游标：水平位置回到工作盒西北角，Y 从 machineY-1 开始。
      */
     private void initScanCursor() {
-        int startY = worldPosition.getY() - 1;
-        if (scanY < minScanY() || scanY > startY) {
-            scanY = startY;
-        }
+        scanY = worldPosition.getY() - 1;
         passStartY = scanY;
         passBlockedByTool = false;
-        if (scanFast) {
-            int y = findNextNonAirLayer(scanY, 0); // 首次初始化：不限步扫到底
-            scanY = y < minScanY() ? minScanY() - 1 : y;
-        }
-        scanX = -radius;
-        scanZ = -radius;
+        scanX = adjustMinX();
+        scanZ = adjustMinZ();
     }
 
     /**
@@ -690,20 +700,36 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
         }
     }
 
-    private boolean canBreak(BlockState state) {
+    /** ATM 三种特色矿石及其变种：硬度门禁显式放行，等级仍走工具判定。 */
+    private static final java.util.Set<String> ATM_ORES = java.util.Set.of(
+            "allthemodium_ore", "allthemodium_slate_ore",
+            "unobtainium_ore", "vibranium_ore", "other_vibranium_ore");
+
+    private boolean isAtmOre(BlockState state) {
+        var id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        return "allthemodium".equals(id.getNamespace()) && ATM_ORES.contains(id.getPath());
+    }
+
+    private boolean canBreak(BlockState state, BlockPos pos) {
         ItemStack tool = itemHandler.getStackInSlot(0);
         if (tool.isEmpty()) {
             return false;
         }
+        boolean atmOre = isAtmOre(state);
+        if (!atmOre && level != null && state.getDestroySpeed(level, pos) < 0) {
+            return false; // 不可破坏方块（destroyTime<0）：不靠掉落表为空兜底
+        }
         if (mode == 0) {
-            // 标准模式宽泛名单（用户需求）：挖掘几乎所有无额外数据组件的方块。
-            // 仅排除含方块实体/留存数据的方块（如存能量的机器、容器等，破坏会丢失数据），
-            // 不再依赖 quarry_valids 标签；工具挖掘等级约束保留（isCorrectToolForDrops 含 mining_level）。
-            return !state.hasBlockEntity() && tool.isCorrectToolForDrops(state);
+            // 标准模式：仅跳过带方块实体（组件信息）的方块；无等级要求的方块任意工具可挖，
+            // 需要正确工具的方块按工具等级判定（极速模式仅寻路不同，共用本判定）。
+            if (state.hasBlockEntity()) {
+                return false;
+            }
+            return !state.requiresCorrectToolForDrops() || tool.isCorrectToolForDrops(state);
         }
         if (mode == 3) {
-            // Mineral 矿石扫描：仍限定 c:ores 标签 + 工具正确
-            return TagHelper.containsBlock(state.getBlock(), TagHelper.keyBlock("c:ores")) && tool.isCorrectToolForDrops(state);
+            // Mineral 矿石扫描：c:ores 标签或 ATM 白名单 + 工具正确
+            return (atmOre || TagHelper.containsBlock(state.getBlock(), TagHelper.keyBlock("c:ores"))) && tool.isCorrectToolForDrops(state);
         }
         return false;
     }

@@ -37,9 +37,14 @@ public class BlockBreakerBlockEntity extends RadiusMachineBlockEntity {
         super(type, pos, state);
         setCapacity(kFE(20));
         setEfficiency(10);
-        // 基础宽度 1 格（左右各 0 格），LevelupRg 范围升级使生效范围左右扩大
+        // 基础宽度 1 格；面板默认 1×1×1，靠范围调节/范围升级扩大工作盒
         initialRadius = 1;
         radius = 1;
+    }
+
+    @Override
+    protected boolean rangeAdjustReady() {
+        return true;
     }
 
     @Override
@@ -77,23 +82,8 @@ public class BlockBreakerBlockEntity extends RadiusMachineBlockEntity {
 
     @Override
     public java.util.List<net.minecraft.world.phys.AABB> getRangeBoxes() {
-        // 破坏机生效范围：沿面向方向延伸 B 格（深度），宽轴由 radius 决定（范围增加=左右扩大）。
-        // 实际工作目标为 worldPosition.relative(getFacing(), i)，i=1..B；
-        // 宽轴（垂直于 facing 的水平轴）±(radius-1)（radius=1 时 1 格宽）。
-        int b = Math.max(1, getTheoreticalBatchSize());
-        int w = Math.max(1, radius); // 宽轴半径（1 格 = 仅本列）
-        Direction facing = getFacing();
-        int mx = worldPosition.getX();
-        int my = worldPosition.getY();
-        int mz = worldPosition.getZ();
-        int x1, y1, z1, x2, y2, z2;
-        switch (facing) {
-            case NORTH -> { x1 = mx - (w - 1); x2 = mx + w; y1 = my; y2 = my + 1; z1 = mz - b; z2 = mz; }
-            case SOUTH -> { x1 = mx - (w - 1); x2 = mx + w; y1 = my; y2 = my + 1; z1 = mz + 1; z2 = mz + 1 + b; }
-            case EAST  -> { x1 = mx + 1; x2 = mx + 1 + b; y1 = my; y2 = my + 1; z1 = mz - (w - 1); z2 = mz + w; }
-            default    -> { x1 = mx - b; x2 = mx; y1 = my; y2 = my + 1; z1 = mz - (w - 1); z2 = mz + w; }
-        }
-        return java.util.List.of(new net.minecraft.world.phys.AABB(x1, y1, z1, x2, y2, z2));
+        // 线框与实际遍历共用同一个工作盒：中心 = 机器位置 + XYZ 偏移，半径 = range/2 方块、每轴方块数 = range。
+        return java.util.List.of(adjustedRangeBox());
     }
 
     @Override
@@ -132,39 +122,39 @@ public class BlockBreakerBlockEntity extends RadiusMachineBlockEntity {
         if (tool.isEmpty()) {
             return;
         }
-        // 批量+范围语义：沿面向方向延伸 B 格（深度），宽轴 ±(radius-1)（范围增加=左右扩大）。
-        // 与 Quarry/Farm/MobRip 的批量兑现一致——能耗已按 B 放大，产出必须同步兑现。
-        int B = getLockedBatchSize();
-        int w = Math.max(1, radius); // 宽轴半径
-        for (int i = 1; i <= B; i++) {
-            for (int j = -(w - 1); j <= (w - 1); j++) {
-                // 工具在破坏中途损坏/耗尽 → 停止剩余格，下周期重新锁定
-                if (tool.isEmpty()) {
-                    break;
-                }
-                BlockPos target = offsetTarget(i, j);
-                BlockState state = level.getBlockState(target);
-                if (state.isAir() || state.hasBlockEntity()) {
-                    continue;
-                }
-                if (!tool.isCorrectToolForDrops(state)) {
-                    continue;
-                }
-                List<ItemStack> drops = state.getDrops(WorkingHelper.getLootBuilder(level, target, effectiveToolForDrops(tool)));
-                if (drops.isEmpty()) {
-                    continue;
-                }
-                if (!canFitAll(drops)) {
-                    break; // 输出容量不足：保留进度，输出清空后下周期重试
-                }
-                // 领地保护拒绝时跳过该格：掉落还没入库，不能先塞仓库再放弃破坏
-                if (!MachineActionGuard.canBreak(level, MachineActionGuard.Role.BLOCK_BREAKER, target, state)) {
-                    continue;
-                }
-                fitAll(drops);
-                level.destroyBlock(target, false);
-                ItemNBTHelper.damage(tool, level, 1);
+        // 范围面板驱动：按工作盒逐格遍历（硬上限 ADJUST_SCAN_LIMIT）
+        var bounds = adjustedBounds();
+        int scanned = 0;
+        for (BlockPos cursor : BlockPos.betweenClosed(bounds.min(), bounds.max())) {
+            // betweenClosed 复用 MutableBlockPos：写操作前取不可变拷贝
+            BlockPos target = cursor.immutable();
+            if (++scanned > ADJUST_SCAN_LIMIT || tool.isEmpty()) {
+                break;
             }
+            if (target.equals(worldPosition)) {
+                continue;
+            }
+            BlockState state = level.getBlockState(target);
+            if (state.isAir() || state.hasBlockEntity()) {
+                continue;
+            }
+            if (!tool.isCorrectToolForDrops(state)) {
+                continue;
+            }
+            List<ItemStack> drops = state.getDrops(WorkingHelper.getLootBuilder(level, target, effectiveToolForDrops(tool)));
+            if (drops.isEmpty()) {
+                continue;
+            }
+            if (!canFitAll(drops)) {
+                break; // 输出容量不足：保留进度，输出清空后下周期重试
+            }
+            // 领地保护拒绝时跳过该格：掉落还没入库，不能先塞仓库再放弃破坏
+            if (!MachineActionGuard.canBreak(level, MachineActionGuard.Role.BLOCK_BREAKER, target, state)) {
+                continue;
+            }
+            fitAll(drops);
+            level.destroyBlock(target, false);
+            ItemNBTHelper.damage(tool, level, 1);
         }
     }
 
@@ -200,16 +190,20 @@ public class BlockBreakerBlockEntity extends RadiusMachineBlockEntity {
         if (tool.isEmpty()) {
             return false;
         }
-        // 范围判定对齐 applyEffect 的批量+范围语义：面向方向 1..B 格 × 宽轴 ±(radius-1) 内
-        // 任一格存在可破坏方块即启动。conditionStart 阶段 B 尚未锁定，用理论 B（1+Σbatch）。
-        int B = getTheoreticalBatchSize();
-        int w = Math.max(1, radius);
-        for (int i = 1; i <= B; i++) {
-            for (int j = -(w - 1); j <= (w - 1); j++) {
-                BlockState state = level.getBlockState(offsetTarget(i, j));
-                if (!state.isAir() && !state.hasBlockEntity() && tool.isCorrectToolForDrops(state)) {
-                    return true;
-                }
+        // 范围判定对齐 applyEffect：工作盒内任一格存在可破坏方块即启动
+        var bounds = adjustedBounds();
+        int scanned = 0;
+        for (BlockPos cursor : BlockPos.betweenClosed(bounds.min(), bounds.max())) {
+            BlockPos target = cursor.immutable();
+            if (++scanned > ADJUST_SCAN_LIMIT) {
+                break;
+            }
+            if (target.equals(worldPosition)) {
+                continue;
+            }
+            BlockState state = level.getBlockState(target);
+            if (!state.isAir() && !state.hasBlockEntity() && tool.isCorrectToolForDrops(state)) {
+                return true;
             }
         }
         return false;

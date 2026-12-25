@@ -36,12 +36,26 @@ import java.util.List;
 
 public class FarmBlockEntity extends RadiusMachineBlockEntity {
 
+    /** 初始 XZ 半径 4.5 → 面板跨度 9 半单位。 */
+    public static final int BASE_XZ_RANGE = 9;
+
     public FarmBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
         setCapacity(kFE(20));
         setEfficiency(10);
         initialRadius = 4;
         radius = 4;
+        setDefaultRange(BASE_XZ_RANGE, 1, BASE_XZ_RANGE);
+    }
+
+    @Override
+    protected boolean rangeAdjustReady() {
+        return true;
+    }
+
+    @Override
+    protected int baseRangeCap() {
+        return BASE_XZ_RANGE;
     }
 
     /** 农场有收获动作，奇异催生 / 幼芽复种两张独特组件只放行本机。 */
@@ -61,6 +75,10 @@ public class FarmBlockEntity extends RadiusMachineBlockEntity {
     @Persisted
     @DescSynced
     public int[] xRowMaturity = new int[0];
+
+    /** 上次建表时用的 X 原点（相对机器），面板偏移改了就重建行序，避免在旧列上重复扫描。 */
+    @Persisted
+    public int xRowMinOffset = Integer.MIN_VALUE;
 
     @Override
     public int machineType() {
@@ -94,22 +112,8 @@ public class FarmBlockEntity extends RadiusMachineBlockEntity {
 
     @Override
     public java.util.List<net.minecraft.world.phys.AABB> getRangeBoxes() {
-        // 种植站生效范围：机器背面（FACING 反方向）方形（宽轴 ±radius、深轴 2*radius+1，
-        // radius=4 时 9x9），Y=机器自身一层。范围完全在机器背面（深轴从背面第一格起），不含机器本身。
-        int r = Math.max(0, radius);
-        Direction facing = getFacing();
-        int mx = worldPosition.getX();
-        int my = worldPosition.getY();
-        int mz = worldPosition.getZ();
-        int depth = 2 * r + 1; // 9 格深
-        int minX, maxX, minZ, maxZ;
-        switch (facing) {
-            case NORTH -> { minX = mx - r; maxX = mx + r + 1; minZ = mz + 1; maxZ = mz + 1 + depth; }       // 背面=+Z
-            case SOUTH -> { minX = mx - r; maxX = mx + r + 1; minZ = mz - depth; maxZ = mz; }                 // 背面=-Z
-            case EAST  -> { minX = mx - depth; maxX = mx; minZ = mz - r; maxZ = mz + r + 1; }                 // 背面=-X
-            default    -> { minX = mx + 1; maxX = mx + 1 + depth; minZ = mz - r; maxZ = mz + r + 1; }        // 背面=+X (WEST)
-        }
-        return java.util.List.of(new net.minecraft.world.phys.AABB(minX, my, minZ, maxX, my + 1, maxZ));
+        // 生效范围：范围面板的工作盒，以机器自身为 0 点、XYZ 三轴对称展开；朝向只决定外观。
+        return java.util.List.of(adjustedRangeBox());
     }
 
     @Override
@@ -141,18 +145,16 @@ public class FarmBlockEntity extends RadiusMachineBlockEntity {
         // P3-T1c: Install dynamic output slot limit for slots 6-11 based on lockedB
         installDynamicOutputLimit();
 
-        // Build X offsets for current radius
+        // 按面板 X 跨度生成列偏移
         int[] allOffsets = buildXOffsets();
         if (allOffsets.length == 0) return;
 
-        // Validate or rebuild row order if radius changed (Deviation #3).
-        // buildXOffsets() length is 2*radius+1, so any radius change (e.g.
-        // LevelupRg +2 per level) alters the length and triggers a full rebuild
-        // of the persisted scan state: row order, maturity snapshot, and the
-        // row cursor are all reset to a consistent, in-bounds state.
-        if (xRowOrder.length != allOffsets.length) {
+        // 列数或 X 原点变化（面板范围 / 偏移改了）时重建行序与成熟度缓存
+        int minOffset = adjustMinX() - worldPosition.getX();
+        if (xRowOrder.length != allOffsets.length || xRowMinOffset != minOffset) {
             xRowOrder = allOffsets;
             xRowMaturity = new int[allOffsets.length];
+            xRowMinOffset = minOffset;
             currentRowIndex = 0;
         }
 
@@ -203,14 +205,12 @@ public class FarmBlockEntity extends RadiusMachineBlockEntity {
     }
 
     private int[] buildXOffsets() {
-        // Dynamic square centered on the machine: (2*radius+1) positions along
-        // the width axis (perpendicular to facing), spanning -radius..+radius.
-        // Scan area follows radius upgrades (LevelupRg): radius 4 -> 9 rows,
-        // radius 6 -> 13 rows, radius 8 -> 17 rows, etc. (Deviation #3 fix).
-        int size = 2 * radius + 1;
+        // 工作盒的世界 X 轴逐列（长度 = 面板 X 跨度），行调度只关心列序
+        int size = adjustSpanX();
         int[] offsets = new int[size];
+        int minOffset = adjustMinX() - worldPosition.getX();
         for (int i = 0; i < size; i++) {
-            offsets[i] = -radius + i;
+            offsets[i] = minOffset + i;
         }
         return offsets;
     }
@@ -230,48 +230,21 @@ public class FarmBlockEntity extends RadiusMachineBlockEntity {
         xRowMaturity = newMaturity;
     }
 
-    private int scanRow(int widthOffset) {
+    private int scanRow(int xOffset) {
         if (level == null) return 0;
 
-        BlockState state = getBlockState();
-        Direction facing = state.getValue(HorizontalMachineBlock.FACING);
-
-        int mx = worldPosition.getX();
-        int my = worldPosition.getY();
-        int mz = worldPosition.getZ();
+        int x = worldPosition.getX() + xOffset;
+        int minY = adjustMinY();
+        int maxY = adjustMaxY();
+        int minZ = adjustMinZ();
+        int maxZ = adjustMaxZ();
         int maturity = 0;
 
-        // Scan (2*radius+1) blocks along the depth axis (back direction).
-        // 背面方形：深轴从机器背面第一格起 2*radius+1 格（不含机器本身行），
-        // 宽轴 ±radius（radius=4 时 9x9），与 getRangeBoxes 一致。
-        int depth = 2 * radius + 1;
-        for (int d = 1; d <= depth; d++) {
-            int dx, dz;
-            switch (facing) {
-                case NORTH -> {
-                    dx = widthOffset;
-                    dz = d;
-                }
-                case SOUTH -> {
-                    dx = widthOffset;
-                    dz = -d;
-                }
-                case EAST -> {
-                    dx = -d;
-                    dz = widthOffset;
-                }
-                case WEST -> {
-                    dx = d;
-                    dz = widthOffset;
-                }
-                default -> {
-                    dx = widthOffset;
-                    dz = d;
-                }
-            }
-            BlockPos pos = new BlockPos(mx + dx, my, mz + dz);
-            if (pos.equals(worldPosition)) continue;
-            BlockState scanState = level.getBlockState(pos);
+        for (int y = minY; y <= maxY; y++) {
+            for (int z = minZ; z <= maxZ; z++) {
+            BlockPos pos = new BlockPos(x, y, z);
+                if (pos.equals(worldPosition)) continue;
+                BlockState scanState = level.getBlockState(pos);
             BlockPos below = pos.below();
             BlockState belowState = level.getBlockState(below);
             var ageProp = findAgeProperty(scanState);
@@ -335,6 +308,7 @@ public class FarmBlockEntity extends RadiusMachineBlockEntity {
                     }
                 }
             }
+        }
         }
         return maturity;
     }
