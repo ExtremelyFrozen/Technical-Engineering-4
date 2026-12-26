@@ -26,6 +26,7 @@ import com.lowdragmc.lowdraglib2.gui.texture.GuiTextureGroup;
 import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
+import com.lowdragmc.lowdraglib2.gui.ui.ModularUIClientAccess;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.data.FillDirection;
@@ -349,6 +350,7 @@ public final class KERMachineBlockUIFactory {
         configContents.add(configUnderlay);
 
         int[] panelWidth = { uiState.isControlOpen() ? -1 : 0 };
+        int[] xeiAreaState = { -1 };
 
         Runnable syncSidebar = () -> {
             boolean open = uiState.isControlOpen();
@@ -390,6 +392,11 @@ public final class KERMachineBlockUIFactory {
                 }
             }
             configButton.setDisplay(!uiState.isUpgradeOpen() && panelWidth[0] < CONFIG_TAB_SIZE);
+            int areaState = (configPanel.isDisplayed() ? 1 : 0) | (configButton.isDisplayed() ? 2 : 0);
+            if (areaState != xeiAreaState[0]) {
+                xeiAreaState[0] = areaState;
+                invalidateXeiExtraAreas(root);
+            }
         };
         syncSidebar.run();
         root.addEventListener(UIEvents.TICK, event -> syncSidebar.run());
@@ -414,6 +421,22 @@ public final class KERMachineBlockUIFactory {
             return 0;
         }
         return Math.min(fullHeight, width * fullHeight / fullWidth);
+    }
+
+    /**
+     * 清空 LDLib2 缓存的 XEI 额外排除区，使其下次查询时按当前侧栏/面板可见性重算。
+     * LDLib2 只在缓存为空时重算，展开/收起右侧面板后若不清理，JEI/EMI 的物品列表仍留在原处，
+     * 既与侧栏重叠又会在点击面板时误触物品列表。
+     */
+    private static void invalidateXeiExtraAreas(UIElement root) {
+        ModularUI modularUI = root.getModularUI();
+        if (modularUI == null) {
+            return;
+        }
+        var areas = ModularUIClientAccess.getGuiExtraAreas(modularUI);
+        if (!areas.isEmpty()) {
+            areas.clear();
+        }
     }
 
     /**
@@ -500,6 +523,7 @@ public final class KERMachineBlockUIFactory {
         int[] panelWidth = { uiState.isUpgradeOpen() ? -1 : 0 };
         int[] reportedOpen = { -1 };
         boolean[] fullOpenReported = { false };
+        int[] xeiAreaState = { -1 };
         Runnable syncUpgrade = () -> {
             boolean open = uiState.isUpgradeOpen();
             int desiredOpen = open ? 1 : 0;
@@ -552,6 +576,11 @@ public final class KERMachineBlockUIFactory {
                 }
             }
             upgradeButton.setDisplay(panelWidth[0] < CONFIG_TAB_SIZE);
+            int areaState = (upgradePanel.isDisplayed() ? 1 : 0) | (upgradeButton.isDisplayed() ? 2 : 0);
+            if (areaState != xeiAreaState[0]) {
+                xeiAreaState[0] = areaState;
+                invalidateXeiExtraAreas(root);
+            }
         };
         syncUpgrade.run();
         root.addEventListener(UIEvents.TICK, event -> syncUpgrade.run());
@@ -641,6 +670,7 @@ public final class KERMachineBlockUIFactory {
         root.addChild(adjustButton);
 
         int[] panelWidth = { uiState.isAdjustOpen() ? -1 : 0 };
+        int[] xeiAreaState = { -1 };
         Runnable syncAdjust = () -> {
             boolean open = uiState.isAdjustOpen();
             int w = panelWidth[0];
@@ -674,6 +704,11 @@ public final class KERMachineBlockUIFactory {
                 }
             }
             adjustButton.setDisplay(!uiState.isControlOpen() && !uiState.isUpgradeOpen() && panelWidth[0] < CONFIG_TAB_SIZE);
+            int areaState = (adjustPanel.isDisplayed() ? 1 : 0) | (adjustButton.isDisplayed() ? 2 : 0);
+            if (areaState != xeiAreaState[0]) {
+                xeiAreaState[0] = areaState;
+                invalidateXeiExtraAreas(root);
+            }
         };
         syncAdjust.run();
         root.addEventListener(UIEvents.TICK, event -> syncAdjust.run());
