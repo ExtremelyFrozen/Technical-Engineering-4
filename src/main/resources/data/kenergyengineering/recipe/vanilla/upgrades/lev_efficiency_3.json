@@ -7,9 +7,9 @@
   ],
   "key": {
     "A": "kenergyengineering:efficiency_levelup_2",
-    "B": "minecraft:diamond",
-    "D": "minecraft:gold_ingot",
-    "E": "minecraft:lapis_lazuli"
+    "B": "#c:plates/mushrium",
+    "D": "kenergyengineering:redstone_conductor",
+    "E": "#c:ingots/mushrium"
   },
   "result": {
     "id": "kenergyengineering:efficiency_levelup_3"

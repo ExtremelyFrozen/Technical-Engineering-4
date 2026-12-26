@@ -7,9 +7,9 @@
   ],
   "key": {
     "A": "kenergyengineering:speed_levelup_2",
-    "B": "minecraft:diamond",
-    "D": "minecraft:gold_ingot",
-    "E": "minecraft:redstone"
+    "B": "#c:plates/mushrium",
+    "D": "kenergyengineering:redstone_ai",
+    "E": "#c:ingots/mushrium"
   },
   "result": {
     "id": "kenergyengineering:speed_levelup_3"

@@ -7,15 +7,19 @@ import com.modularmc.ker.utils.ComponentHelper;
 import com.modularmc.ker.utils.CompactNumber;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item.TooltipContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerLevel;
 
 import com.lowdragmc.lowdraglib2.gui.factory.HeldItemUIMenuType;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
@@ -122,14 +126,34 @@ public class EnergyUnitItem extends KERBaseItem implements HeldItemUIMenuType.He
         }
     }
 
+    // ───── Glint sync ─────
+    @Override
+    public void inventoryTick(ItemStack stack, ServerLevel level, Entity owner, EquipmentSlot slot) {
+        super.inventoryTick(stack, level, owner, slot);
+        // Keep legacy / externally created stacks in sync without writing every tick.
+        if (owner.tickCount % 20 != 0) return;
+        boolean charging = EnergyUnitData.of(stack).isCharging();
+        Boolean glint = stack.get(DataComponents.ENCHANTMENT_GLINT_OVERRIDE);
+        if (charging) {
+            if (!Boolean.TRUE.equals(glint)) {
+                stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+            }
+        } else if (Boolean.TRUE.equals(glint)) {
+            stack.remove(DataComponents.ENCHANTMENT_GLINT_OVERRIDE);
+        }
+    }
+
     // ───── Tooltip ─────
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> builder, TooltipFlag flag) {
         super.appendHoverText(stack, context, display, builder, flag);
         EnergyUnitData data = EnergyUnitData.of(stack);
-        builder.accept(Component.literal("FE: " + CompactNumber.format(data.getEnergy()) + " / " + CompactNumber.format(data.capacity()))
-                .withStyle(ChatFormatting.GOLD));
-        builder.accept(Component.literal(data.isCharging() ? "[充能中]" : "[已关闭]")
-                .withStyle(data.isCharging() ? ChatFormatting.GREEN : ChatFormatting.RED));
+        Component energyValue = Component.literal(CompactNumber.format(data.getEnergy()) + "/"
+                + CompactNumber.format(data.capacity()) + " FE").withStyle(ChatFormatting.GRAY);
+        builder.accept(Component.translatable(ComponentHelper.getKey("energy_capacity.tooltip.storage")).append(energyValue));
+        Component chargeState = Component.translatable(ComponentHelper.getKey(data.isCharging()
+                ? "energy_capacity.tooltip.enabled" : "energy_capacity.tooltip.disabled"))
+                .withStyle(data.isCharging() ? ChatFormatting.GREEN : ChatFormatting.RED);
+        builder.accept(Component.translatable(ComponentHelper.getKey("energy_capacity.tooltip.charging")).append(chargeState));
     }
 }

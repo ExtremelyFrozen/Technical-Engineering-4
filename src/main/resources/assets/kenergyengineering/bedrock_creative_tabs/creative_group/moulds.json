@@ -1,0 +1,12 @@
+{
+  "creative_tabs": [
+    "kenergyengineering:main"
+  ],
+  "icon": {
+    "id": "kenergyengineering:mould_blank"
+  },
+  "entries": [
+    "#c:moulds"
+  ],
+  "priority": 0
+}

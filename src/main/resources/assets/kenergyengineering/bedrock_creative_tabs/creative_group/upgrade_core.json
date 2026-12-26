@@ -1,0 +1,14 @@
+{
+  "creative_tabs": [
+    "kenergyengineering:main"
+  ],
+  "icon": {
+    "id": "kenergyengineering:augmented_levelup"
+  },
+  "entries": [
+    "kenergyengineering:augmented_levelup",
+    "kenergyengineering:powered_levelup",
+    "kenergyengineering:relic_levelup"
+  ],
+  "priority": 0
+}

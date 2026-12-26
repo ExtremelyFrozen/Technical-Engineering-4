@@ -1,0 +1,29 @@
+{
+  "creative_tabs": [
+    "kenergyengineering:main"
+  ],
+  "icon": {
+    "id": "kenergyengineering:efficiency_levelup"
+  },
+  "entries": [
+    "kenergyengineering:efficiency_levelup",
+    "kenergyengineering:efficiency_levelup_2",
+    "kenergyengineering:efficiency_levelup_3",
+    "kenergyengineering:parallel_levelup",
+    "kenergyengineering:parallel_levelup_2",
+    "kenergyengineering:parallel_levelup_3",
+    "kenergyengineering:duration_levelup",
+    "kenergyengineering:duration_levelup_2",
+    "kenergyengineering:duration_levelup_3",
+    "kenergyengineering:speed_levelup",
+    "kenergyengineering:speed_levelup_2",
+    "kenergyengineering:speed_levelup_3",
+    "kenergyengineering:energy_expand_levelup",
+    "kenergyengineering:energy_expand_levelup_2",
+    "kenergyengineering:energy_expand_levelup_3",
+    "kenergyengineering:fluid_expand_levelup",
+    "kenergyengineering:fluid_expand_levelup_2",
+    "kenergyengineering:fluid_expand_levelup_3"
+  ],
+  "priority": 0
+}

@@ -1,0 +1,12 @@
+{
+  "creative_tabs": [
+    "kenergyengineering:main"
+  ],
+  "icon": {
+    "id": "kenergyengineering:chlorium_nugget"
+  },
+  "entries": [
+    "#c:nuggets"
+  ],
+  "priority": 0
+}

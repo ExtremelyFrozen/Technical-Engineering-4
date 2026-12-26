@@ -7,9 +7,9 @@
   ],
   "key": {
     "A": "kenergyengineering:duration_levelup_2",
-    "B": "minecraft:diamond",
-    "D": "minecraft:gold_ingot",
-    "E": "minecraft:clock"
+    "B": "#c:plates/mushrium",
+    "D": "minecraft:clock",
+    "E": "#c:ingots/mushrium"
   },
   "result": {
     "id": "kenergyengineering:duration_levelup_3"

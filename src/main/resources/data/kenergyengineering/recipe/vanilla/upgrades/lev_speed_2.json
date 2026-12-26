@@ -7,9 +7,9 @@
   ],
   "key": {
     "A": "kenergyengineering:speed_levelup",
-    "B": "minecraft:gold_ingot",
-    "D": "minecraft:redstone",
-    "E": "minecraft:gunpowder"
+    "B": "#c:plates/chlorium",
+    "D": "minecraft:redstone_block",
+    "E": "#c:ingots/chlorium"
   },
   "result": {
     "id": "kenergyengineering:speed_levelup_2"

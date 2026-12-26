@@ -11,6 +11,10 @@ dependencies {
     implementation(forge.ldlib2.get())
     jarJar(api(forge.ldlib2.get()))
 
+    // Fancy Tab Sections —— 创造模式标签页分节/横幅前置库（随 jar 打包）
+    implementation("maven.modrinth:fancytabsections:7.0-NEOFORGE-26.1.2")
+    jarJar(api("maven.modrinth:fancytabsections:7.0-NEOFORGE-26.1.2"))
+
     // Registrate — 无 26.1.2 版本，需迁移到 NeoForge DeferredRegister（Phase 1+）
     // jarJar(api(forge.registrate.get()))
 
@@ -42,6 +46,14 @@ dependencies {
     // Standard runtime mods //
     localRuntime(libs.testframework)
 
+    // MCTest —— dev-only agent 自动化测试 mod（仅 runClient，不打进发布 jar/POM）
+    localRuntime("com.coolerpromc.mctest:mctest-neoforge-26.1.2:26.1.2.2") {
+        transitive = false
+    }
+
+    // YAMC MCP —— dev-only 客户端 MCP 补充（GUI 控件树/鼠标/按键，端口改到 25600 避开 MCTest）
+    clientLocalRuntime("curse.maven:yamc-mcp-1831975:10527179")
+
     // Optional dev runtime mods — dual-side
     localRuntime(forge.modernfix)
     localRuntime(forge.ferritecore)
@@ -56,6 +68,8 @@ dependencies {
     clientLocalRuntime(forge.jei.neoforge.impl)
     clientLocalRuntime(forge.jade)
     clientLocalRuntime(forge.modernui)
+    // Bedrock Creative Tabs —— 可选兼容（创造栏同类型物品折叠，仅 dev 运行验证）
+    clientLocalRuntime("curse.maven:bedrock-creative-tabs-1733490:9329888")
     // clientLocalRuntime(forge.sodium)
     // clientLocalRuntime(forge.iris)
     // clientLocalRuntime("maven.modrinth:itemzoomer:2.0.1-1.21.1")
@@ -81,11 +95,11 @@ dependencies {
     localRuntime("maven.modrinth:cloth-config:26.1.154+neoforge")
 
     // ── 农业：Mystical Agriculture + Cucumber / Croptopia + epherolib ──
-    localRuntime("maven.modrinth:mystical-agriculture:9.0.7")
-    localRuntime("maven.modrinth:cucumber:9.0.5")
-    localRuntime("curse.maven:mystical-agriculture-compats-1632764:8545230") // Mystical Agriculture Compats 附属 (26.1.2)
-    localRuntime("curse.maven:epherolib-885449:7937982") // Croptopia 前置库 (26.1-1.3.0)
-    localRuntime("curse.maven:croptopia-415438:8085081") // Croptopia 主体 (26.1.2, 4.3.1)
+    // [临时禁用神秘农业] localRuntime("maven.modrinth:mystical-agriculture:9.0.7")
+    // [临时禁用神秘农业] localRuntime("maven.modrinth:cucumber:9.0.5")
+    // [临时禁用神秘农业] localRuntime("curse.maven:mystical-agriculture-compats-1632764:8545230") // Mystical Agriculture Compats 附属 (26.1.2)
+    // [临时禁用神秘农业] localRuntime("curse.maven:epherolib-885449:7937982") // Croptopia 前置库 (26.1-1.3.0)
+    // [临时禁用神秘农业] localRuntime("curse.maven:croptopia-415438:8085081") // Croptopia 主体 (26.1.2, 4.3.1)
 
     // ── 逻辑：Integrated Dynamics 系列 ──
     // 注：cyclopscore / commoncapabilities 在 Modrinth 每版本号有 fabric/neoforge/forge 三变体，

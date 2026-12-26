@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "DAD",
+    " C "
+  ],
+  "key": {
+    "A": "kenergyengineering:hydraulic_widget",
+    "B": "#c:plates/iron",
+    "C": "#c:plates/powered_tin",
+    "D": "#c:gears/powered_tin"
+  },
+  "result": {
+    "id": "kenergyengineering:fluid_expand_levelup"
+  }
+}

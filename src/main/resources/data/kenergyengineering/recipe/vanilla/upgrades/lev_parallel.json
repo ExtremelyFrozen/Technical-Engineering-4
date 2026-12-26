@@ -7,9 +7,9 @@
   ],
   "key": {
     "A": "kenergyengineering:redstone_ai",
-    "B": "minecraft:shulker_shell",
-    "C": "#c:glass_blocks/colorless",
-    "D": "#c:gears/tin"
+    "B": "#c:plates/iron",
+    "C": "#c:plates/powered_tin",
+    "D": "#c:gears/powered_tin"
   },
   "result": {
     "id": "kenergyengineering:parallel_levelup"

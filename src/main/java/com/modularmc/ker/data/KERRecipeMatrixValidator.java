@@ -32,16 +32,6 @@ public class KERRecipeMatrixValidator implements DataProvider {
 
     /** Items deliberately without recipes, with historical justification (map = item → reason). */
     public static final Map<String, String> NO_RECIPE_ALLOWLIST = Map.ofEntries(
-            Map.entry("mould_compressed_small",
-                    "Historically required by compressor but no acquisition recipe; strict parity preserves this"),
-            Map.entry("mould_compressed_large",
-                    "Historically required by compressor but no acquisition recipe; strict parity preserves this"),
-            Map.entry("mould_split",
-                    "Historically required by compressor but no acquisition recipe; strict parity preserves this"),
-            Map.entry("mould_coin", "Coin mould — never had a recipe"),
-            Map.entry("mould_dense_plate", "Dense plate mould — never had a recipe"),
-            Map.entry("spanner", "Wrench tool — never had a recipe"),
-            Map.entry("energy_capacity", "Energy unit item — never had a recipe"),
             Map.entry("royal_jelly", "Royal jelly drop — never had a recipe"),
             Map.entry("spicy_jelly", "Spicy jelly drop — never had a recipe"),
             Map.entry("starlight_dust", "Starlight dust — registered standalone, no recipe"));

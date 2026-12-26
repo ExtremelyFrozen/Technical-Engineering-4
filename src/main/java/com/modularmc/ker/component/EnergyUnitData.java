@@ -119,6 +119,11 @@ public class EnergyUnitData {
     public void save(ItemStack stack) {
         if (stack.isEmpty()) return;
         stack.set(KERDataComponents.ENERGY_UNIT, new EnergyUnitComponent(Math.min(energy, capacity()), charging, upgrades));
+        if (charging) {
+            stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        } else {
+            stack.remove(DataComponents.ENCHANTMENT_GLINT_OVERRIDE);
+        }
         clearLegacyCustomData(stack);
     }
 

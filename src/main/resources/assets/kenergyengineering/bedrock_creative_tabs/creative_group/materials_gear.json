@@ -1,0 +1,12 @@
+{
+  "creative_tabs": [
+    "kenergyengineering:main"
+  ],
+  "icon": {
+    "id": "kenergyengineering:powered_tin_gear"
+  },
+  "entries": [
+    "#c:gears"
+  ],
+  "priority": 0
+}

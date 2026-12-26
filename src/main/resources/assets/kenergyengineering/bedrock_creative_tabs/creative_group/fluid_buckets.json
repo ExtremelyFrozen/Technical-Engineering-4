@@ -1,0 +1,16 @@
+{
+  "creative_tabs": [
+    "kenergyengineering:main"
+  ],
+  "icon": {
+    "id": "kenergyengineering:liquid_honey_bucket"
+  },
+  "entries": [
+    "kenergyengineering:liquid_bizarrerie_bucket",
+    "kenergyengineering:liquid_honey_bucket",
+    "kenergyengineering:liquid_royal_jelly_bucket",
+    "kenergyengineering:liquid_spicy_jelly_bucket",
+    "kenergyengineering:liquid_xp_bucket"
+  ],
+  "priority": 0
+}

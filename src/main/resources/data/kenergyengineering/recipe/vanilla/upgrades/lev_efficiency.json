@@ -7,9 +7,9 @@
   ],
   "key": {
     "A": "kenergyengineering:redstone_conductor",
-    "B": "#c:gears/tin",
-    "C": "minecraft:lapis_lazuli",
-    "D": "minecraft:copper_ingot"
+    "B": "#c:plates/iron",
+    "C": "#c:plates/powered_tin",
+    "D": "#c:gears/powered_tin"
   },
   "result": {
     "id": "kenergyengineering:efficiency_levelup"

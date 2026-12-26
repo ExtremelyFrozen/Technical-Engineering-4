@@ -7,9 +7,9 @@
   ],
   "key": {
     "A": "kenergyengineering:parallel_levelup_2",
-    "B": "minecraft:diamond",
-    "D": "minecraft:gold_ingot",
-    "E": "minecraft:shulker_shell"
+    "B": "#c:plates/mushrium",
+    "D": "minecraft:shulker_shell",
+    "E": "#c:ingots/mushrium"
   },
   "result": {
     "id": "kenergyengineering:parallel_levelup_3"

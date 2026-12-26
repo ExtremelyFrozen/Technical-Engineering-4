@@ -7,9 +7,9 @@
   ],
   "key": {
     "A": "kenergyengineering:efficiency_levelup",
-    "B": "minecraft:gold_ingot",
-    "D": "minecraft:lapis_lazuli",
-    "E": "minecraft:copper_ingot"
+    "B": "#c:plates/chlorium",
+    "D": "minecraft:lapis_block",
+    "E": "#c:ingots/chlorium"
   },
   "result": {
     "id": "kenergyengineering:efficiency_levelup_2"

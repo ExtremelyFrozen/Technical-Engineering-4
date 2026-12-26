@@ -1,0 +1,12 @@
+{
+  "creative_tabs": [
+    "kenergyengineering:main"
+  ],
+  "icon": {
+    "id": "kenergyengineering:copper_wire"
+  },
+  "entries": [
+    "#c:wires"
+  ],
+  "priority": 0
+}

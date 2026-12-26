@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "EBE",
+    "DAD",
+    "EBE"
+  ],
+  "key": {
+    "A": "kenergyengineering:energy_expand_levelup_2",
+    "B": "#c:plates/mushrium",
+    "D": "kenergyengineering:energy_cell",
+    "E": "#c:ingots/mushrium"
+  },
+  "result": {
+    "id": "kenergyengineering:energy_expand_levelup_3"
+  }
+}

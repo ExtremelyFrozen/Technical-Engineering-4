@@ -7,9 +7,9 @@
   ],
   "key": {
     "A": "minecraft:redstone",
-    "B": "minecraft:gunpowder",
-    "C": "minecraft:iron_ingot",
-    "D": "minecraft:copper_ingot"
+    "B": "#c:plates/iron",
+    "C": "#c:plates/powered_tin",
+    "D": "#c:gears/powered_tin"
   },
   "result": {
     "id": "kenergyengineering:speed_levelup"

@@ -117,6 +117,26 @@ public enum Mat {
         };
     }
 
+    /**
+     * Canonical progression tier of this material, or {@code null} when the
+     * material is not part of the tier ladder (e.g. auxiliary metals/gems).
+     */
+    public MaterialTier materialTier() {
+        return switch (this) {
+            case IRON -> MaterialTier.TIER_0;
+            case POWERED_TIN -> MaterialTier.TIER_1;
+            case CHLORIUM -> MaterialTier.TIER_2;
+            case MUSHRIUM -> MaterialTier.TIER_3;
+            default -> null;
+        };
+    }
+
+    /** Convenience numeric form of {@link #materialTier()}; -1 for unranked materials. */
+    public int tierLevel() {
+        MaterialTier tier = materialTier();
+        return tier == null ? -1 : tier.level;
+    }
+
     /** Combined English name: "{material} {category}", e.g. "Tin Ingot". */
     public String englishName(String categoryEn) {
         return englishName() + " " + categoryEn;

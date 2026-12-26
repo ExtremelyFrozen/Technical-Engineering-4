@@ -41,3 +41,10 @@ enumExtensions = "META-INF/enum_extensions.json"
     versionRange = "[${configuration_version},)"
     ordering = "AFTER"
     side = "BOTH"
+
+[[dependencies.${mod_id}]]
+    modId = "fancytabsections"
+    type = "required"
+    versionRange = "[7.0,)"
+    ordering = "AFTER"
+    side = "BOTH"

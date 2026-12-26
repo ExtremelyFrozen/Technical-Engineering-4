@@ -84,6 +84,10 @@ public final class KERLangHandler {
         add("jei_addition_chance_rolls", "Additional Chance: %s%% × %s rolls", "副产概率: %s%% × %s次");
         add("energy_capacity.charging_on", "Charging enabled", "全身充能已开启");
         add("energy_capacity.charging_off", "Charging disabled", "全身充能已关闭");
+        add("energy_capacity.tooltip.storage", "Storage: ", "存储：");
+        add("energy_capacity.tooltip.charging", "Full-body charging: ", "全身充能：");
+        add("energy_capacity.tooltip.enabled", "Enabled", "启用");
+        add("energy_capacity.tooltip.disabled", "Disabled", "禁用");
         // 按键绑定使用原版裸键（不叠加模组前缀）
         addRaw("key.categories." + KER.MOD_ID, "Kenergy Engineering Retechnicalized", "科能工程:再技术化");
         addRaw("key." + KER.MOD_ID + ".toggle_charge", "Toggle Portable Energy Unit Charging", "切换便携式能量单元充能");
