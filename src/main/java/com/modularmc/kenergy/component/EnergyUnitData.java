@@ -127,6 +127,11 @@ public class EnergyUnitData {
         }
         tag.put(TAG_UPGRADES, list);
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        if (charging) {
+            stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        } else {
+            stack.remove(DataComponents.ENCHANTMENT_GLINT_OVERRIDE);
+        }
     }
 
     public static EnergyUnitData of(ItemStack stack) {

@@ -4,8 +4,8 @@ import com.modularmc.kenergy.api.blockentity.RadiusMachineBlockEntity;
 import com.modularmc.kenergy.api.option.IngredientType;
 import com.modularmc.kenergy.api.option.MachineType;
 import com.modularmc.kenergy.common.gui.KERMachineBlockUIFactory;
-import com.modularmc.kenergy.utils.ItemNBTHelper;
 import com.modularmc.kenergy.utils.MachineActionGuard;
+import com.modularmc.kenergy.utils.MachineToolEnergy;
 import com.modularmc.kenergy.utils.WorkingHelper;
 
 import net.minecraft.core.BlockPos;
@@ -46,6 +46,15 @@ public class BlockBreakerBlockEntity extends RadiusMachineBlockEntity {
     @Override
     public boolean supportsRangeAdjust() {
         return true;
+    }
+
+    @Override
+    public void tick() {
+        // 待机时用机器自身 FE 给槽 0 的 FE/AE 工具充能；运行中不抢基础作业储能
+        if (!isActive()) {
+            MachineToolEnergy.chargeToolSlots(this, 0);
+        }
+        super.tick();
     }
 
     @Override
@@ -130,9 +139,13 @@ public class BlockBreakerBlockEntity extends RadiusMachineBlockEntity {
             if (!canFitAll(drops)) break;
             // 领地保护拒绝时跳过该格：掉落还没入库，不能先塞仓库再放弃破坏
             if (!MachineActionGuard.canBreak(level, MachineActionGuard.Role.BLOCK_BREAKER, target, state)) continue;
+            // 工具作业：普通耐久工具扣 1 耐久；FE/AE 工具不扣耐久，由机器自身 FE 充能（见 MachineToolEnergy），
+            // 工具无电且机器供不起充能时停机，保留剩余方块待下一周期。
+            if (!MachineToolEnergy.tryConsumeUse(this, tool, level)) {
+                break;
+            }
             fitAll(drops);
             level.destroyBlock(target, false);
-            ItemNBTHelper.damage(tool, level, 1);
         }
     }
 
@@ -152,6 +165,9 @@ public class BlockBreakerBlockEntity extends RadiusMachineBlockEntity {
         if (level == null || itemHandler == null) return false;
         ItemStack tool = itemHandler.getStackInSlot(0);
         if (tool.isEmpty()) return false;
+        if (!MachineToolEnergy.canWork(tool)) {
+            return false;
+        }
         var bounds = adjustedBounds();
         int scanned = 0;
         for (BlockPos cursor : BlockPos.betweenClosed(bounds.min(), bounds.max())) {

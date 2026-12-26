@@ -662,6 +662,11 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         };
     }
 
+    /** 公开查询该方块是否存在指定资源页，供 UI 默认页回落判定。 */
+    public boolean hasFaceResource(int changeType) {
+        return supportsFaceResource(changeType);
+    }
+
     /**
      * 主动开关（主动输入/主动输出）是否允许，默认允许；带
      * {@code kenergyengineering:no_active_face_energy} / {@code _item} / {@code _fluid} 的方块被去除。
@@ -1135,17 +1140,14 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         return false;
     }
 
-    /** 指定行是否只读：Y 轴自动的设备锁住 Y 半径与 Y 偏移两行。 */
+    /** 指定行是否只读：Y 轴自动的设备仅锁住 Y 半径；偏移三行保持可调。 */
     public boolean isAdjustRowLocked(int row) {
-        return autoYRange() && (row == ADJUST_ROW_RANGE_Y || row == ADJUST_ROW_OFFSET_Y);
+        return autoYRange() && row == ADJUST_ROW_RANGE_Y;
     }
 
-    /**
-     * 指定行是否把加减按钮从面板上摘掉。默认跟随 {@link #isAdjustRowLocked(int)}；
-     * 希望「按钮留在原位、点了没反应」的机型覆写为 false（服务端仍按只读行拒绝改值）。
-     */
+    /** 只读行仍保留按钮（不隐藏、不改色），仅悬停提示并由服务端拒绝；默认一律显示。 */
     public boolean hidesAdjustRowButton(int row) {
-        return isAdjustRowLocked(row);
+        return false;
     }
 
     /** 自动 Y 下界（含）：设备自主探测到的世界内容底。 */
@@ -1238,7 +1240,10 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
 
     public int adjustMinY() {
         if (autoYRange()) {
-            return autoRangeMinY();
+            int lo = level == null ? Integer.MIN_VALUE : level.getMinBuildHeight();
+            int hi = level == null ? Integer.MAX_VALUE : level.getMaxBuildHeight();
+            int minY = Math.min(autoRangeMinY(), autoRangeMaxY()) + offsetY;
+            return Math.max(lo, Math.min(hi, minY));
         }
         int cy = worldPosition.getY() + offsetY;
         return cy - (adjustSpanY() - 1) / 2;
@@ -1246,7 +1251,11 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
 
     public int adjustMaxY() {
         if (autoYRange()) {
-            return Math.max(autoRangeMinY(), autoRangeMaxY());
+            int lo = level == null ? Integer.MIN_VALUE : level.getMinBuildHeight();
+            int hi = level == null ? Integer.MAX_VALUE : level.getMaxBuildHeight();
+            int maxY = Math.max(autoRangeMinY(), autoRangeMaxY()) + offsetY;
+            int clampedMin = adjustMinY();
+            return Math.max(clampedMin, Math.max(lo, Math.min(hi, maxY)));
         }
         return adjustMinY() + adjustSpanY() - 1;
     }
@@ -1259,7 +1268,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     public int adjustOffsetCap(int row) {
         int range = switch (row) {
             case 3 -> adjustSpanX();
-            case 4 -> adjustSpanY();
+            case 4 -> autoYRange() ? Math.max(1, autoRangeMaxY() - autoRangeMinY() + 1) : adjustSpanY();
             case 5 -> adjustSpanZ();
             default -> ADJUST_RANGE_MAX;
         };
@@ -1310,12 +1319,10 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             offsetX = Math.max(-capX, Math.min(offsetX, capX));
             markDirty("offsetX");
         }
-        if (!autoYRange()) {
-            int capY = adjustOffsetCap(4);
-            if (offsetY < -capY || offsetY > capY) {
-                offsetY = Math.max(-capY, Math.min(offsetY, capY));
-                markDirty("offsetY");
-            }
+        int capY = adjustOffsetCap(4);
+        if (offsetY < -capY || offsetY > capY) {
+            offsetY = Math.max(-capY, Math.min(offsetY, capY));
+            markDirty("offsetY");
         }
         int capZ = adjustOffsetCap(5);
         if (offsetZ < -capZ || offsetZ > capZ) {
@@ -2201,7 +2208,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
                 if (!signalAllowRun() || !canReceiveItem(side)) return stack;
                 if (!slotType(slot).canIn() || !valid(slot, stack)) return stack;
-                return itemHandler.insertItem(slot, stack, simulate);
+                return insertItemIntoSlot(slot, stack, simulate);
             }
 
             @Override
@@ -2786,8 +2793,13 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         }
     }
 
+    /** 对外 capability 单槽插入钩子；默认直通，熔炼机可在输入槽上覆盖为多 lane 均分。 */
+    protected ItemStack insertItemIntoSlot(int slot, ItemStack stack, boolean simulate) {
+        return itemHandler.insertItem(slot, stack, simulate);
+    }
+
     /** 尝试将物品插入机器输入槽（slotType canIn），返回剩余。 */
-    private ItemStack insertIntoInputSlots(ItemStack stack, boolean simulate) {
+    protected ItemStack insertIntoInputSlots(ItemStack stack, boolean simulate) {
         ItemStack remaining = stack;
         for (int slot = 0; slot < itemHandler.getSlots() && !remaining.isEmpty(); slot++) {
             if (!slotType(slot).canIn()) {

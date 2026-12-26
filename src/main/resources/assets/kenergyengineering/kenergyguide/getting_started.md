@@ -6,6 +6,8 @@ navigation:
   position: 1010
 item_ids:
 - kenergyengineering:energy_cell
+- kenergyengineering:creative_energy_cell
+- kenergyengineering:energy_capacity
 - kenergyengineering:spanner
 categories:
 - basics

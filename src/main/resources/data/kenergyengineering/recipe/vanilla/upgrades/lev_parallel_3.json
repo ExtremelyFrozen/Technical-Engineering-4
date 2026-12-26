@@ -6,13 +6,13 @@
 			"item": "kenergyengineering:parallel_levelup_2"
 		},
 		"B": {
-			"item": "minecraft:diamond"
+			"tag": "c:plates/mushrium"
 		},
 		"D": {
-			"item": "minecraft:gold_ingot"
+			"item": "minecraft:shulker_shell"
 		},
 		"E": {
-			"item": "minecraft:shulker_shell"
+			"tag": "c:ingots/mushrium"
 		}
 	},
 	"result": {

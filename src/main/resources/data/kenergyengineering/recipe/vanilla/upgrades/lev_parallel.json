@@ -6,13 +6,13 @@
 			"item": "kenergyengineering:redstone_ai"
 		},
 		"B": {
-			"item": "minecraft:shulker_shell"
+			"tag": "c:plates/iron"
 		},
 		"C": {
-			"tag": "c:glass_blocks/colorless"
+			"tag": "c:plates/powered_tin"
 		},
 		"D": {
-			"tag": "c:gears/tin"
+			"tag": "c:gears/powered_tin"
 		}
 	},
 	"result": {

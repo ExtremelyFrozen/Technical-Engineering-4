@@ -154,38 +154,52 @@ public class NetworkLogicGameTest {
         PipeBlockEntity pipe = helper.getBlockEntity(pipePos);
         source.setItem(0, new ItemStack(Items.IRON_INGOT, 4));
 
-        // 阶段 1（t=30）：默认 NORMAL 面——管道不应主动抽取（须扳手显式切 PULL）；二态轮询首次点击 NORMAL→PULL
+        // 阶段 1（t=30）：默认 NORMAL 面——管道不应主动抽取（须扳手显式切 PULL）；首次点击 NORMAL→PUSH（输入）
         helper.runAtTickTime(30, () -> {
             helper.assertTrue(!source.getItem(0).isEmpty() && source.getItem(0).getCount() == 4,
                     "expected NORMAL face to NOT auto-extract items");
             helper.assertTrue(spannerUseOn(helper, pipePos, Direction.WEST).consumesAction(),
                     "expected spanner useItemOn to consume action");
-            helper.assertTrue(pipe.getTransmitter().getConnectionTypeRaw(Direction.WEST) == ConnectionType.PULL,
-                    "expected first click NORMAL->PULL, got " + pipe.getTransmitter().getConnectionTypeRaw(Direction.WEST));
+            helper.assertTrue(pipe.getTransmitter().getConnectionTypeRaw(Direction.WEST) == ConnectionType.PUSH,
+                    "expected first click NORMAL->PUSH, got " + pipe.getTransmitter().getConnectionTypeRaw(Direction.WEST));
         });
-        // 阶段 2（t=56）：PULL 面应完成主动抽取（25 tick 窗口 ≥ 5 个搬运轮）
-        helper.runAtTickTime(56, () -> {
+        // 阶段 2（t=40）：PUSH（仅输入）面不应从源箱子抽取；第二次点击切到 PULL（输出）
+        helper.runAtTickTime(40, () -> {
+            helper.assertTrue(!source.getItem(0).isEmpty() && source.getItem(0).getCount() == 4,
+                    "expected PUSH (input only) face to NOT extract from source chest");
+            helper.assertTrue(spannerUseOn(helper, pipePos, Direction.WEST).consumesAction(), "second click");
+            helper.assertTrue(pipe.getTransmitter().getConnectionTypeRaw(Direction.WEST) == ConnectionType.PULL,
+                    "expected second click PUSH->PULL, got " + pipe.getTransmitter().getConnectionTypeRaw(Direction.WEST));
+        });
+        // 阶段 3（t=66）：PULL 面应完成主动抽取（25 tick 窗口 ≥ 5 个搬运轮）；第三次点击切到 NONE（禁用）
+        helper.runAtTickTime(66, () -> {
             var net = pipe.getTransmitter().getNetwork();
             String diag = "src=" + source.getItem(0) + " tgt=" + target.getItem(0) + " mode=" + pipe.getTransmitter().getConnectionTypeRaw(Direction.WEST) + " netSize=" + (net == null ? -1 : net.size());
             helper.assertTrue(source.getItem(0).isEmpty(), "expected PULL face to auto-extract: " + diag);
             helper.assertTrue(!target.getItem(0).isEmpty(), "expected item routed to target: " + diag);
-            helper.assertTrue(spannerUseOn(helper, pipePos, Direction.WEST).consumesAction(), "second click");
-            helper.assertTrue(pipe.getTransmitter().getConnectionTypeRaw(Direction.WEST) == ConnectionType.NORMAL,
-                    "expected second click PULL->NORMAL, got " + pipe.getTransmitter().getConnectionTypeRaw(Direction.WEST));
             helper.assertTrue(spannerUseOn(helper, pipePos, Direction.WEST).consumesAction(), "third click");
-            helper.assertTrue(pipe.getTransmitter().getConnectionTypeRaw(Direction.WEST) == ConnectionType.PULL,
-                    "expected third click NORMAL->PULL, got " + pipe.getTransmitter().getConnectionTypeRaw(Direction.WEST));
+            helper.assertTrue(pipe.getTransmitter().getConnectionTypeRaw(Direction.WEST) == ConnectionType.NONE,
+                    "expected third click PULL->NONE, got " + pipe.getTransmitter().getConnectionTypeRaw(Direction.WEST));
+            source.setItem(0, new ItemStack(Items.IRON_INGOT, 2));
+        });
+        // 阶段 4（t=82）：NONE（禁用）面不抽取；第四次点击回到 NORMAL（无方向限制）
+        helper.runAtTickTime(82, () -> {
+            helper.assertTrue(source.getItem(0).getCount() == 2,
+                    "expected NONE (disabled) face to not extract items");
+            helper.assertTrue(spannerUseOn(helper, pipePos, Direction.WEST).consumesAction(), "fourth click");
+            helper.assertTrue(pipe.getTransmitter().getConnectionTypeRaw(Direction.WEST) == ConnectionType.NORMAL,
+                    "expected fourth click NONE->NORMAL, got " + pipe.getTransmitter().getConnectionTypeRaw(Direction.WEST));
             helper.succeed();
         });
     }
 
     /**
-     * 机器相邻边按 NORMAL→PULL→NORMAL 二态轮询。
+     * 机器相邻边按 PUSH（输入）→PULL（输出）→NONE（禁用）→NORMAL（无）四态轮询。
      */
-    @TestHolder(value = KER.MOD_ID + ":pipe_machine_face_two_state", enabledByDefault = true)
+    @TestHolder(value = KER.MOD_ID + ":pipe_machine_face_four_state", enabledByDefault = true)
     @GameTest(template = "empty_5x5")
     @PrefixGameTestTemplate(false)
-    public static void pipeMachineFaceTwoState(GameTestHelper helper) {
+    public static void pipeMachineFaceFourState(GameTestHelper helper) {
         BlockPos machinePos = new BlockPos(0, 1, 1);
         BlockPos pipePos = new BlockPos(1, 1, 1);
         helper.setBlock(machinePos, KERBlocks.CELL.get());
@@ -197,10 +211,16 @@ public class NetworkLogicGameTest {
             // 机器边 acceptor 位应已建立（机器注册了 ItemHandler 能力）
             helper.assertTrue(spannerUseOn(helper, pipePos, Direction.WEST).consumesAction(), "first click consume");
             var afterFirst = pipe.getTransmitter().getConnectionTypeRaw(Direction.WEST);
-            helper.assertTrue(afterFirst == ConnectionType.PULL, "machine face first click should be PULL, got " + afterFirst);
+            helper.assertTrue(afterFirst == ConnectionType.PUSH, "machine face first click should be PUSH, got " + afterFirst);
             helper.assertTrue(spannerUseOn(helper, pipePos, Direction.WEST).consumesAction(), "second click consume");
             var afterSecond = pipe.getTransmitter().getConnectionTypeRaw(Direction.WEST);
-            helper.assertTrue(afterSecond == ConnectionType.NORMAL, "machine face second click should be NORMAL, got " + afterSecond);
+            helper.assertTrue(afterSecond == ConnectionType.PULL, "machine face second click should be PULL, got " + afterSecond);
+            helper.assertTrue(spannerUseOn(helper, pipePos, Direction.WEST).consumesAction(), "third click consume");
+            var afterThird = pipe.getTransmitter().getConnectionTypeRaw(Direction.WEST);
+            helper.assertTrue(afterThird == ConnectionType.NONE, "machine face third click should be NONE, got " + afterThird);
+            helper.assertTrue(spannerUseOn(helper, pipePos, Direction.WEST).consumesAction(), "fourth click consume");
+            var afterFourth = pipe.getTransmitter().getConnectionTypeRaw(Direction.WEST);
+            helper.assertTrue(afterFourth == ConnectionType.NORMAL, "machine face fourth click should be NORMAL, got " + afterFourth);
             helper.succeed();
         });
     }

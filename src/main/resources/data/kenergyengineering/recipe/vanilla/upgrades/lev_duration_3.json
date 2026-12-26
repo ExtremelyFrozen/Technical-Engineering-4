@@ -6,13 +6,13 @@
 			"item": "kenergyengineering:duration_levelup_2"
 		},
 		"B": {
-			"item": "minecraft:diamond"
+			"tag": "c:plates/mushrium"
 		},
 		"D": {
-			"item": "minecraft:gold_ingot"
+			"item": "minecraft:clock"
 		},
 		"E": {
-			"item": "minecraft:clock"
+			"tag": "c:ingots/mushrium"
 		}
 	},
 	"result": {

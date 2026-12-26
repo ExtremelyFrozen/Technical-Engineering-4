@@ -6,13 +6,13 @@
 			"item": "kenergyengineering:efficiency_levelup_2"
 		},
 		"B": {
-			"item": "minecraft:diamond"
+			"tag": "c:plates/mushrium"
 		},
 		"D": {
-			"item": "minecraft:gold_ingot"
+			"item": "kenergyengineering:redstone_conductor"
 		},
 		"E": {
-			"item": "minecraft:lapis_lazuli"
+			"tag": "c:ingots/mushrium"
 		}
 	},
 	"result": {

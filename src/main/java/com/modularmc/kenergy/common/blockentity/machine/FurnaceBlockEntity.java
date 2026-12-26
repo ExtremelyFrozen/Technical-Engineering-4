@@ -30,6 +30,8 @@ import com.lowdragmc.lowdraglib2.gui.factory.BlockUIMenuType;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.syncdata.annotation.DescSynced;
 import com.lowdragmc.lowdraglib2.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib2.syncdata.annotation.RPCMethod;
+import com.lowdragmc.lowdraglib2.syncdata.rpc.RPCSender;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -52,6 +54,32 @@ public class FurnaceBlockEntity extends ProcessingMachineBlockEntity {
 
     /** 并行流水线数量：每条 lane 独占一个输入槽、一个输出槽与一条进度箭头。 */
     public static final int LANES = 3;
+
+    /** 物品输入均分：默认开启；关闭时按槽序优先填槽 0。 */
+    @Persisted
+    @DescSynced
+    public boolean balanceInput = true;
+
+    public boolean isBalanceInputEnabled() {
+        return balanceInput;
+    }
+
+    public boolean isInputSlot(int slot) {
+        return slot >= 0 && slot < LANES;
+    }
+
+    /** GUI Shift 快捷移动是否走均分入口；关闭开关时交回原版 Slot.safeInsert 的按序填充。 */
+    public boolean canBalanceInsert(int slot, ItemStack stack) {
+        return balanceInput && isInputSlot(slot) && !stack.isEmpty() && slotType(slot).canIn() && canPlaceItem(slot, stack);
+    }
+
+    @RPCMethod
+    public void rpcToggleBalanceInput(RPCSender sender) {
+        if (sender.isRemote()) {
+            balanceInput = !balanceInput;
+            setChanged();
+        }
+    }
 
     /** 三条 lane 的槽位 y：lane 0 居中，lane 1 在上，lane 2 在下。 */
     public static final int[] LANE_SLOT_Y = { 32, 14, 50 };
@@ -138,6 +166,94 @@ public class FurnaceBlockEntity extends ProcessingMachineBlockEntity {
     @Override
     protected boolean enforcesUniqueItemSlots() {
         return false;
+    }
+
+    @Override
+    protected ItemStack insertIntoInputSlots(ItemStack stack, boolean simulate) {
+        if (!balanceInput || stack.isEmpty()) {
+            return super.insertIntoInputSlots(stack, simulate);
+        }
+        return insertBalancedIntoInputs(stack, stack.getCount(), simulate);
+    }
+
+    @Override
+    protected ItemStack insertItemIntoSlot(int slot, ItemStack stack, boolean simulate) {
+        if (balanceInput && isInputSlot(slot) && !stack.isEmpty()) {
+            return insertBalancedIntoInputs(stack, stack.getCount(), simulate);
+        }
+        return super.insertItemIntoSlot(slot, stack, simulate);
+    }
+
+    /**
+     * 将一组同种物品按各 lane 当前数量水填式均分到输入槽：每次落到当前数量最少且仍有
+     * 容量的可接收 lane，因此空槽会轮流收到物品，已有存量差异时优先补齐低槽；不同物品
+     * 各自独立（含其他物品的 lane 不参与），满槽/不可放置 lane 自动跳过。
+     * 只操作输入槽 0..2，不移动已有物品；simulate 时不写回槽位。
+     */
+    public ItemStack insertBalancedIntoInputs(ItemStack stack, int maxAmount, boolean simulate) {
+        if (stack.isEmpty() || maxAmount <= 0 || itemHandler == null) {
+            return stack;
+        }
+        int requested = Math.min(maxAmount, stack.getCount());
+        int[] counts = new int[LANES];
+        int[] limits = new int[LANES];
+        boolean[] eligible = new boolean[LANES];
+        for (int lane = 0; lane < LANES; lane++) {
+            int slot = inputSlot(lane);
+            if (!slotType(slot).canIn() || !canPlaceItem(slot, stack)) {
+                continue;
+            }
+            ItemStack current = itemHandler.getStackInSlot(slot);
+            if (!current.isEmpty() && !ItemStack.isSameItemSameComponents(current, stack)) {
+                continue;
+            }
+            int limit = itemHandler.getEffectiveSlotLimit(slot, current.isEmpty() ? stack : current);
+            int count = current.getCount();
+            if (count >= limit) {
+                continue;
+            }
+            eligible[lane] = true;
+            counts[lane] = count;
+            limits[lane] = limit;
+        }
+
+        int remaining = requested;
+        int[] added = new int[LANES];
+        while (remaining > 0) {
+            int best = -1;
+            int bestCount = Integer.MAX_VALUE;
+            for (int lane = 0; lane < LANES; lane++) {
+                if (eligible[lane] && counts[lane] < limits[lane] && counts[lane] < bestCount) {
+                    best = lane;
+                    bestCount = counts[lane];
+                }
+            }
+            if (best < 0) {
+                break;
+            }
+            counts[best]++;
+            added[best]++;
+            remaining--;
+        }
+
+        int inserted = requested - remaining;
+        if (!simulate && inserted > 0) {
+            for (int lane = 0; lane < LANES; lane++) {
+                if (added[lane] <= 0) {
+                    continue;
+                }
+                int slot = inputSlot(lane);
+                ItemStack current = itemHandler.getStackInSlot(slot);
+                if (current.isEmpty()) {
+                    itemHandler.setStackInSlot(slot, stack.copyWithCount(added[lane]));
+                } else {
+                    ItemStack grown = current.copy();
+                    grown.grow(added[lane]);
+                    itemHandler.setStackInSlot(slot, grown);
+                }
+            }
+        }
+        return remaining <= 0 ? ItemStack.EMPTY : stack.copyWithCount(remaining);
     }
 
     /** XP 输出罐：可经桶/管道取出（canOut），禁注入（canIn）。 */
@@ -247,6 +363,12 @@ public class FurnaceBlockEntity extends ProcessingMachineBlockEntity {
             }
             // XP 槽仍在最右侧：输出小槽右缘 131，XP 槽左缘 143（间隔 12），与主区垂直对齐 y=17。
             root.addChild(KERMachineBlockUIFactory.createXpFluidSlot(this, 143, 17, 18, 50));
+            // 物品输入均分开关：与其他机器小按钮一致，放在底栏左缘 7px 内缩处。
+            root.addChild(KERMachineBlockUIFactory.balanceInputToggleButton(
+                    () -> balanceInput,
+                    () -> rpcToServer("rpcToggleBalanceInput"),
+                    KERMachineBlockUIFactory.TOGGLE_LEFT_X,
+                    KERMachineBlockUIFactory.TOGGLE_Y));
         });
     }
 

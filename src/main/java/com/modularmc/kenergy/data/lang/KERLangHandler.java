@@ -64,6 +64,10 @@ public final class KERLangHandler {
         add(provider, "locked_slot", "This slot has not been unlocked yet.", "未解锁槽位");
         add(provider, "energy_capacity.charging_on", "Charging enabled", "全身充能已开启");
         add(provider, "energy_capacity.charging_off", "Charging disabled", "全身充能已关闭");
+        add(provider, "energy_capacity.tooltip.storage", "Storage: ", "存储：");
+        add(provider, "energy_capacity.tooltip.charging", "Full-body charging: ", "全身充能：");
+        add(provider, "energy_capacity.tooltip.enabled", "Enabled", "启用");
+        add(provider, "energy_capacity.tooltip.disabled", "Disabled", "禁用");
         // 按键键名由游戏直接查表，不经 MOD_ID 前缀；必须用 addRaw，避免再叠加一层 kenergyengineering.。
         addRaw(provider, KER.KEY_CATEGORY, "Kenergy Engineering Retechnicalized", "科能工程:再技术化");
         addRaw(provider, KER.KEY_TOGGLE_CHARGE, "Toggle Portable Energy Unit Charging", "切换便携式能量单元充能");
@@ -77,6 +81,13 @@ public final class KERLangHandler {
         add(provider, "channel.current", "Current: ", "当前频道: ");
         add(provider, "channel.delete", "Delete", "删除");
         add(provider, "channel.none", "(none)", "(无)");
+        // 公开/私有频道可见性：右侧切换按钮 tooltip 与频道条目状态提示
+        add(provider, "channel.visibility.title", "Channel visibility", "频道可见性");
+        add(provider, "channel.visibility.public", "Public", "公开");
+        add(provider, "channel.visibility.private", "Private", "私有");
+        add(provider, "channel.visibility.only_owner", "Only the channel owner can change this", "仅频道所有者可切换");
+        add(provider, "channel.visibility.create_hint", "Sets the visibility of the next channel you create", "决定下一个新建频道的可见性");
+        add(provider, "channel.visibility.switch_hint", "Click to toggle public/private", "点击切换公开/私有");
         // 操作区「当前频道」紧凑显示
         add(provider, "channel.not_joined", "Not joined", "未接入");
         // Jade 集成：频道接入状态高亮
@@ -95,9 +106,9 @@ public final class KERLangHandler {
         add(provider, "channel_connector.applied_join_failed", "Face config applied, but failed to join channel", "面配置已应用，但频道接入失败");
         add(provider, "channel_connector.cleared", "Cleared channel configuration", "已清空频道面配置");
         add(provider, "channel_connector.invalid_config", "Invalid channel configuration data", "频道面配置数据无效");
-        add(provider, "channel_connector.0", "Sneak + right-click a channel to copy its face config", "潜行+右键频道方块复制其面配置");
-        add(provider, "channel_connector.1", "Sneak + right-click a channel again to apply", "再次潜行+右键频道方块应用配置");
-        add(provider, "channel_connector.2", "Sneak + right-click air or a non-channel block to clear", "潜行+右键空气或非频道方块清空配置");
+        add(provider, "channel_connector.0", "Sneak + right-click a channel: copy config", "潜行 + 右键频道：复制配置");
+        add(provider, "channel_connector.1", "Sneak + right-click again: apply config", "再次潜行 + 右键：应用配置");
+        add(provider, "channel_connector.2", "Sneak + right-click elsewhere: clear config", "潜行 + 右键其他位置：清空配置");
     }
 
     private static void addUpgradeTips(RegistrateLangProvider provider) {
@@ -108,9 +119,9 @@ public final class KERLangHandler {
         // 完成一次配方的耗电是功率与耗时的乘积，作为派生量不设词条。
         // 数值写法：运行速度是自然数增量（+1 / +2 / +3），其余倍率是整数 xN 或百分比（+20% / -25%）。
         add(provider, "upgrade_tip.batch.add", "Parallel runs %s", "并行运行 %s");
-        add(provider, "upgrade_tip.photosyn.fe", "Photosynthetic power %s FE/t.", "光合供能 %s FE/t");
+        add(provider, "upgrade_tip.photosyn.fe", "Photosynthetic power %s FE/t", "光合供能 %s FE/t");
         add(provider, "upgrade_tip.range.mult", "Working radius x%s", "工作范围半径 x%s");
-        add(provider, "upgrade_tip.potion.amplifier", "Potion effect level %s.", "药水效果等级 %s");
+        add(provider, "upgrade_tip.potion.amplifier", "Potion effect level %s", "药水效果等级 %s");
         add(provider, "upgrade_tip.unknown.0", "Unknown upgrade", "未知升级组件");
         add(provider, "upgrade_tip.global.multiply", "Global multiplier x%s", "全局倍率 x%s");
         add(provider, "upgrade_tip.run.speed", "Run speed %s", "运行速度 %s");
@@ -126,22 +137,23 @@ public final class KERLangHandler {
         add(provider, "powered_levelup.0", "In machines:", "在机器中：");
         add(provider, "relic_levelup.0", "In machines:", "在机器中：");
         add(provider, "photosyn_levelup.0", "In machines:", "在机器中：");
-        add(provider, "photosyn_levelup.4", "Only generates in open sky, no rain, daytime", "仅在露天、无雨且昼间时供能");
+        add(provider, "photosyn_levelup.4", "Only works under open sky", "仅在露天时生效");
+        add(provider, "photosyn_levelup.5", "Requires daytime and clear weather", "需要白天且无雨");
         add(provider, "range_levelup.0", "In effect machines:", "在功能性机器中：");
         add(provider, "blast_levelup.0", "In smelter:", "在熔炼机中：");
-        add(provider, "blast_levelup.1", "Enables Blast Furnace smelting", "启用高炉冶炼");
+        add(provider, "blast_levelup.1", "Enables Blast Furnace smelting", "启用高炉配方");
         add(provider, "smoke_levelup.0", "In smelter:", "在熔炼机中：");
-        add(provider, "smoke_levelup.1", "Enables Smoker smelting", "启用烟熏冶炼");
+        add(provider, "smoke_levelup.1", "Enables Smoker smelting", "启用烟熏配方");
         add(provider, "potion_levelup.0", "In beacon simulator:", "在信标模拟机中：");
         add(provider, "ice_levelup.0", "In quarry:", "在采矿场中：");
-        add(provider, "ice_levelup.1", "Output mode: Ice", "产出模式修改为冰块");
+        add(provider, "ice_levelup.1", "Quarry mode: Ice", "采矿场模式：冰块");
         add(provider, "magma_levelup.0", "In quarry:", "在采矿场中：");
-        add(provider, "magma_levelup.1", "Output mode: Magma", "产出模式修改为岩浆");
+        add(provider, "magma_levelup.1", "Quarry mode: Magma", "采矿场模式：岩浆");
         add(provider, "mineral_levelup.0", "In quarry:", "在采矿场中：");
-        add(provider, "mineral_levelup.1", "Mining mode: Mineral", "开采模式修改为矿物");
+        add(provider, "mineral_levelup.1", "Quarry mode: Mineral", "采矿场模式：矿物");
         add(provider, "knowledge_levelup.0", "In smelter:", "在熔炼机中：");
-        add(provider, "knowledge_levelup.1", "Each recipe produces XP fluid based on cooking time", "每次处理配方按熔炼时间产出经验流体");
-        add(provider, "knowledge_levelup.2", "XP rate 1 mB per 10 ticks (per unit)", "经验产率 1 mB/10 tick（每单位）");
+        add(provider, "knowledge_levelup.1", "Produces liquid XP while smelting", "熔炼时产出液态经验");
+        add(provider, "knowledge_levelup.2", "XP rate: 1 mB per 10 ticks", "经验产率：每 10 tick 1 mB");
         add(provider, "efficiency_levelup.0", "In machines:", "在机器中：");
         add(provider, "efficiency_levelup_2.0", "In machines:", "在机器中：");
         add(provider, "efficiency_levelup_3.0", "In machines:", "在机器中：");
@@ -161,19 +173,19 @@ public final class KERLangHandler {
         add(provider, "fluid_expand_levelup_2.0", "In machines:", "在机器中：");
         add(provider, "fluid_expand_levelup_3.0", "In machines:", "在机器中：");
         add(provider, "stream_levelup.0", "In machines:", "在机器中：");
-        add(provider, "stream_levelup.1", "Energy transfer upgrade, pending redesign", "能量传输升级，待重新定义");
+        add(provider, "stream_levelup.1", "Currently has no effect", "目前无实际效果");
         add(provider, "press_levelup.0", "In pulverizer:", "在粉碎机中：");
-        add(provider, "press_levelup.1", "Byproduct chance x50%", "副产概率 ×50%");
-        add(provider, "press_levelup.2", "Byproduct output x3", "副产物产出量 ×3");
+        add(provider, "press_levelup.1", "Byproduct chance ×50%", "副产概率 ×50%");
+        add(provider, "press_levelup.2", "Byproduct output ×3", "副产物产出量 ×3");
         add(provider, "filter_levelup.0", "In pulverizer:", "在粉碎机中：");
-        add(provider, "filter_levelup.1", "Byproduct chance x200% (capped at 100%)", "副产概率 ×200%（上限 100%）");
-        add(provider, "oddgrowth_levelup.0", "In farm manager:", "在农场管理器中：");
-        add(provider, "oddgrowth_levelup.1", "Growth targets 1 random crop in 8 neighbours", "催生目标 周围8格随机1株作物");
-        add(provider, "oddgrowth_levelup.2", "Growth ticks +1", "生长刻度 +1");
-        add(provider, "resprout_levelup.0", "In farm manager:", "在农场管理器中：");
-        add(provider, "resprout_levelup.1", "Reseed chance +25%", "蔓延概率 +25%");
-        add(provider, "resprout_levelup.2", "Reseed targets 4 adjacent empty farmland", "蔓延目标 周围4格空耕地");
-        add(provider, "resprout_levelup.3", "Seed consumption none", "种子消耗 无");
+        add(provider, "filter_levelup.1", "Byproduct chance ×200% (max 100%)", "副产概率 ×200%（最高 100%）");
+        add(provider, "oddgrowth_levelup.0", "In farm manager:", "在农场管理机中：");
+        add(provider, "oddgrowth_levelup.1", "Grows 1 random crop within 8 blocks", "催生周围 8 格内随机 1 株作物");
+        add(provider, "oddgrowth_levelup.2", "Growth +1 stage", "生长 +1 阶段");
+        add(provider, "resprout_levelup.0", "In farm manager:", "在农场管理机中：");
+        add(provider, "resprout_levelup.1", "Reseed chance +25%", "复种概率 +25%");
+        add(provider, "resprout_levelup.2", "Plants into 4 nearby empty farmland", "种植到周围 4 格空耕地");
+        add(provider, "resprout_levelup.3", "No seed cost", "不消耗种子");
     }
 
     private static void addSpannerInfo(RegistrateLangProvider provider) {
@@ -192,16 +204,18 @@ public final class KERLangHandler {
         // 燃料条给「已消耗 tick / 持续时间 tick」。
         add(provider, "info.progress_ticks", "%s / %s tick", "%s / %s tick");
         add(provider, "info.fuel_ticks", "%s / %s tick", "%s / %s tick");
-        add(provider, "spanner.0", "Right-click a machine to rotate it", "右键机器旋转");
-        add(provider, "spanner.1", "Sneak + right-click a machine to dismantle it", "潜行+右键机器拆卸");
+        add(provider, "spanner.0", "Right-click a machine to rotate", "右键机器旋转");
+        add(provider, "spanner.1", "Sneak + right-click a machine to dismantle", "潜行 + 右键拆卸机器");
+        add(provider, "spanner.2", "Keeps contents and upgrades when dismantled", "拆下后保留内部物品与升级");
         add(provider, "connection_mode", "Pipe connection mode", "管道连接模式");
-        add(provider, "connection_mode.none", "None", "断开");
-        // 设备边（容器视角）：pull=输出（主动从容器抽取）、normal=输入（被动向容器投放）
-        add(provider, "connection_mode.pull", "Output", "输出");
-        add(provider, "connection_mode.device_normal", "Input", "输入");
-        // 管道间边（连接视角）：与设备边分开，避免「输入」误导管道间显示
+        add(provider, "connection_mode.none", "Disconnected", "断开");
+        add(provider, "connection_mode.normal", "Connected", "连接");
+        add(provider, "connection_mode.push", "Input", "输入");
+        add(provider, "connection_mode.pull", "Output (active pull)", "输出（主动抽取）");
+        add(provider, "connection_mode.device_none", "Disabled", "禁用");
+        add(provider, "connection_mode.device_normal", "None", "无");
+        add(provider, "connection_mode.pipe_none", "Disconnected", "断开");
         add(provider, "connection_mode.pipe_normal", "Connected", "连接");
-        add(provider, "connection_mode.push", "Push", "仅输出");
     }
 
     private static void addMachineInfo(RegistrateLangProvider provider) {
@@ -237,14 +251,14 @@ public final class KERLangHandler {
         add(provider, "info.bar_energy_use_max", "Peak FE/t: ", "峰值 FE/t: ");
         // 采石场扫描模式切换（小按钮无文字，仅 tooltip）
         add(provider, "info.quarry.scan_mode", "Scan Mode", "扫描模式");
-        add(provider, "info.quarry.scan_normal_tip", "Digs layer by layer; stops automatically when the column is fully mined.", "逐层向下挖掘；整列挖尽后自动停机。");
-        add(provider, "info.quarry.scan_fast_tip", "Checks 5 sample points (center + four corners) to skip air layers; faster progress.", "按中心与四角共 5 个采样点跳过空气层，推进更快。");
+        add(provider, "info.quarry.scan_normal_tip", "Mines layer by layer; stops when the column is mined out", "逐层向下挖掘，挖尽整列后停机");
+        add(provider, "info.quarry.scan_fast_tip", "Skips air layers to the nearest solid layer", "跳过空气层，直达最近的实心层");
         add(provider, "info.quarry.scan_click", "Click to toggle scan mode", "点击切换扫描模式");
         // 范围显示切换按钮（rangeDisplayToggleButton）
         add(provider, "info.range_display", "Range Display", "范围显示");
-        add(provider, "info.range_display_on_tip", "Showing the working range outline.", "正在显示工作范围线框。");
-        add(provider, "info.range_display_off_tip", "Working range outline is hidden.", "工作范围线框已隐藏。");
-        add(provider, "info.range_display_click", "Click to toggle range display", "点击切换范围显示");
+        add(provider, "info.range_display_on_tip", "Shows the working range outline", "正在显示工作范围线框");
+        add(provider, "info.range_display_off_tip", "Hides the working range outline", "工作范围线框已隐藏");
+        add(provider, "info.range_display_click", "Click to toggle the range outline", "点击切换范围显示");
         // 范围调节面板：大按钮 tooltip + 六行标签（12 个小加减钮与关闭钮不带 tooltip）
         add(provider, "info.adjust.tab", "Range Adjustment", "范围调节");
         add(provider, "info.adjust.range_x", "X Radius", "X半径");
@@ -255,74 +269,86 @@ public final class KERLangHandler {
         add(provider, "info.adjust.offset_z", "Z Offset", "Z偏移");
         // 只读行的数值位：Y 由设备自动接管（采矿场到自身下方 / 信标全高）
         add(provider, "info.adjust.auto", "Auto", "自动");
+        add(provider, "info.adjust.locked", "Adjustment is taken over by the machine", "调节功能已被机器接管");
         // 应用工具/武器附魔切换按钮（useEnchantmentsToggleButton）
         add(provider, "info.use_enchantments", "Use Enchantments", "应用附魔");
-        add(provider, "info.use_enchantments_on_tip", "Enchantments are applied.", "应用附魔。");
-        add(provider, "info.use_enchantments_off_tip", "Enchantments are ignored.", "忽略附魔。");
-        add(provider, "info.use_enchantments_click", "Click to toggle enchantment application", "点击切换附魔应用");
+        add(provider, "info.use_enchantments_on_tip", "Applies tool and weapon enchantments", "应用工具与武器的附魔");
+        add(provider, "info.use_enchantments_off_tip", "Ignores tool and weapon enchantments", "忽略工具与武器的附魔");
+        add(provider, "info.use_enchantments_click", "Click to toggle enchantment use", "点击切换附魔应用");
+        // 熔炼机物品输入均分开关
+        add(provider, "info.balance_input", "Balance Item Input", "物品输入均分");
+        add(provider, "info.balance_input_on_tip", "Incoming items split evenly across the 3 input slots", "进入的物品平均分到 3 个输入槽");
+        add(provider, "info.balance_input_off_tip", "Incoming items fill slot 0, then the rest", "物品优先填入第 1 个输入槽，再填其余槽位");
+        add(provider, "info.balance_input_click", "Click to toggle balanced input", "点击切换物品输入均分");
         // Jade 配置界面（Jade 约定 config.jade.plugin_<modid>.<uid>，不加 modid 前缀）
         addRaw(provider, "config.jade.plugin_kenergyengineering.channel_status", "Channel Status", "频道状态");
         addRaw(provider, "config.jade.plugin_kenergyengineering.pipe_status", "Pipe Status", "管道状态");
         addRaw(provider, "config.jade.plugin_kenergyengineering.pipe_pull", "Pipe Output Faces", "管道输出面");
-        add(provider, "info.smelter.0", "Turns energy into heat.", "使用能量加热，");
-        add(provider, "info.smelter.1", "Provides higher speed than a Furnace.", "提供比熔炉更快的速度。");
-        add(provider, "info.smelter.2", "The more energy it stores, the faster it works.", "储存的能量越多，熔炼速度越快。");
-        add(provider, "info.pulverizer.0", "Crush ores into powder.", "将矿物打成粉末来增产。");
-        add(provider, "info.pulverizer.1", "Classic tech-mod gameplay.", "科技模组经典的玩法 ~");
-        add(provider, "info.pulverizer.2", "It also has other uses, such as pulverizing blaze rods and bones.", "兼具一些其它功能，例如研磨烈焰棒和骨粉。");
-        add(provider, "info.pulverizer.4", "Stone can be pulverized into gravel, then into sand and dirt.", "还可以把石头打成砂砾，进而打成沙子和泥土，等等。");
-        add(provider, "info.compressor.0", "Compresses items into necessary materials.", "压缩物品，制作必需材料。");
-        add(provider, "info.compressor.1", "Put metal ingots in, then get plates out.", "放进金属锭，收获金属板。");
-        add(provider, "info.energy_cell.0", "Stores plenty of energy.", "可以存储大量能量。");
-        add(provider, "info.energy_cell.1", "It can also charge items.", "另外，它还有能力充能物品。");
-        add(provider, "info.mob_ripper.0", "Attacks mobs in a range.", "对一定范围内的生物造成伤害。");
-        add(provider, "info.mob_ripper.1", "Consider offering it a Netherite Sword?", "考虑给它一把下界合金剑吗？");
-        add(provider, "info.beacon_simulator.0", "Applies potion effects to players in an area.", "在一定区域内扩散药水效果。");
-        add(provider, "info.beacon_simulator.1", "It needs a potion item template.", "需要一个药水物品模板。");
-        add(provider, "info.beacon_simulator.2", "Its range increases along with the level.", "范围随等级提升而增大。");
-        add(provider, "info.beacon_simulator.3", "Keep an eye on your energy!", "不过，当心你的能量！");
-        add(provider, "info.farm_manager.0", "Throw your farm work to it!", "把你的农活都交给它吧！");
-        add(provider, "info.farm_manager.1", "Give it some seeds and they will be planted automatically.", "放点种子，它们就会自动被种下。");
-        add(provider, "info.farm_manager.2", "Ripe crops will also be harvested.", "成熟的作物也会被采收。");
-        add(provider, "info.engine_extraction.0", "A common engine.", "一台普通的引擎，");
-        add(provider, "info.engine_extraction.1", "Extracts energy from fuel.", "可以从燃料当中提取能量。");
-        add(provider, "info.engine_metal.0", "Generates energy from metal.", "使用金属发电。");
-        add(provider, "info.engine_metal.1", "Throw all useless ingots into it now!", "现在把所有没用的锭扔进去吧！");
-        add(provider, "info.engine_metal.2", "Besides, Netherite generates the most energy.", "还有，下界合金发电是最多的，");
-        add(provider, "info.engine_metal.3", "But who would do that?", "（但是谁会这么干呢？）");
-        add(provider, "info.engine_biomass.0", "Reuses biomass energy.", "把生物能重利用。");
-        add(provider, "info.engine_biomass.1", "Leaves, logs, plants, and more all work!", "无论树叶，树干，还是其它植物都可以！");
-        add(provider, "info.engine_solar.0", "Stores solar energy with photosynthesis.", "用光合作用存储太阳能。");
-        add(provider, "info.engine_solar.1", "It must be placed under the sun on clear days.", "必须放在太阳下，而且是晴天。");
-        add(provider, "info.quarry.0", "Automatically digs all blocks below it.", "自动挖掘它下方的所有方块。");
-        add(provider, "info.quarry.1", "It needs a pickaxe!", "需要一把镐子！");
-        add(provider, "info.quarry.2", "Pay attention to your underground builds.", "注意你的地下工事。");
-        add(provider, "info.psionicant.0", "Explore...", "探索...");
-        add(provider, "info.induction_furnace.0", "The Induction Furnace can be used to make alloys.", "感应炉可以用来制作合金。");
-        add(provider, "info.induction_furnace.1", "It produces more ingots than hand crafting.", "比你手工做的产量高！");
-        add(provider, "info.enchantment_flusher.0", "Want to recycle enchantments from items?", "想回收物品上的附魔吗？");
-        add(provider, "info.enchantment_flusher.1", "There is an easy way: the Enchantment Flusher.", "这有个简单的方法！用祛魔机。");
-        add(provider, "info.enchantment_flusher.2", "Put in a book or a tool, then just wait.", "放本书，或者工具，然后只要等着就行了。");
-        add(provider, "info.refiner.0", "Refines fluids into advanced materials.", "精炼流体以产出更高级的材料。");
-        add(provider, "info.refiner.1", "If you want to progress further, this is essential.", "想在科技上走得更远，这是必不可少的。");
-        add(provider, "info.matter_condenser.0", "The Matter Condenser condenses liquid Bizarrerie from energy and a catalyst.", "物质结晶器用能量和催化剂凝聚出液态奇异物质。");
-        add(provider, "info.matter_condenser.1", "The catalyst slot must stay filled - catalysts are consumed while it runs.", "输入槽必须一直有催化剂，运行时会持续消耗。");
-        add(provider, "info.matter_condenser.2", "Catalysts: iron/copper/gold/nickel dust, Nether Wart, Chorus Fruit, Blaze Powder, Redstone, Glowstone Dust, Mushrooms.", "催化剂：铁/铜/金/镍粉、下界疣、紫颂果、烈焰粉、红石、荧石粉、蘑菇。");
-        add(provider, "info.matter_condenser.3", "Solidify the liquid in a Refiner to get Bizarrerie.", "把液态产物送进精炼机，即可固化成奇异物质。");
-        add(provider, "info.matter_condenser.4", "Where do those even come from?", "这些玩意从哪来的？");
+        add(provider, "info.smelter.0", "Uses energy for smelting", "使用能量熔炼");
+        add(provider, "info.smelter.1", "Faster than a vanilla Furnace", "速度快于原版熔炉");
+        add(provider, "info.smelter.2", "More stored energy speeds it up", "储能越多，运行越快");
+        add(provider, "info.pulverizer.0", "Crushes ores into dust for higher yield", "粉碎矿石成粉，提高产量");
+        add(provider, "info.pulverizer.1", "Also processes Blaze Rods and Bones", "也可处理烈焰棒与骨头");
+        add(provider, "info.pulverizer.2", "Stone → Gravel → Sand → Dirt", "石头 → 砂砾 → 沙子 → 泥土");
+        add(provider, "info.compressor.0", "Turns ingots into plates", "将金属锭压成金属板");
+        add(provider, "info.compressor.1", "Handles compression recipes", "处理压缩类配方");
+        add(provider, "info.energy_cell.0", "Stores a large amount of FE", "可存储大量 FE");
+        add(provider, "info.energy_cell.1", "Can charge items", "可为物品充能");
+        add(provider, "info.mob_ripper.0", "Damages mobs in range", "攻击范围内的生物");
+        add(provider, "info.mob_ripper.1", "Collects their drops", "自动收集掉落物");
+        add(provider, "info.mob_ripper.2", "Accepts a weapon; enchantments apply", "可放武器，附魔会生效");
+        add(provider, "info.beacon_simulator.0", "Gives nearby players the potion effect", "为附近玩家施加药水效果");
+        add(provider, "info.beacon_simulator.1", "Uses a potion item as the template", "放入药水作为效果模板");
+        add(provider, "info.beacon_simulator.2", "Range scales with tier", "范围随等级提升");
+        add(provider, "info.beacon_simulator.3", "Consumes energy while running", "运行消耗能量");
+        add(provider, "info.farm_manager.0", "Plants seeds and harvests mature crops", "自动播种并收获成熟作物");
+        add(provider, "info.farm_manager.1", "Default area: 9×9", "默认区域：9×9");
+        add(provider, "info.farm_manager.2", "Range can be adjusted in the GUI", "范围可在界面中调节");
+        add(provider, "info.engine_extraction.0", "Burns fuel to generate FE", "燃烧燃料发电");
+        add(provider, "info.engine_extraction.1", "Accepts common furnace fuels", "接受常见熔炉燃料");
+        add(provider, "info.engine_metal.0", "Burns metal ingots to generate FE", "燃烧金属锭发电");
+        add(provider, "info.engine_metal.1", "Netherite yields the most energy", "下界合金产能最高");
+        add(provider, "info.engine_biomass.0", "Burns plant items to generate FE", "燃烧植物发电");
+        add(provider, "info.engine_biomass.1", "Accepts leaves, logs and more", "接受树叶、原木等植物");
+        add(provider, "info.engine_solar.0", "Generates FE from sunlight", "利用阳光发电");
+        add(provider, "info.engine_solar.1", "Requires open sky", "需要露天");
+        add(provider, "info.engine_solar.2", "Only works in daytime, clear weather", "仅白天且无雨时运行");
+        add(provider, "info.quarry.0", "Mines blocks in its working range", "开采工作范围内的方块");
+        add(provider, "info.quarry.1", "Has 3 tool slots", "共有 3 个工具槽");
+        add(provider, "info.quarry.2", "Normal tools consume durability", "普通工具会消耗耐久");
+        add(provider, "info.quarry.3", "FE/AE tools are charged by the machine", "FE/AE 工具由机器充能");
+        add(provider, "info.quarry.4", "Tool enchantments apply", "工具附魔会生效");
+        add(provider, "info.quarry.5", "Adjust range and offsets in the GUI", "范围与偏移可在界面中调节");
+        add(provider, "info.psionicant.0", "Runs Psionicant recipes", "执行灵能配方");
+        add(provider, "info.psionicant.1", "Each recipe needs its material pair", "每种配方需要对应材料组合");
+        add(provider, "info.induction_furnace.0", "Makes alloys", "用于制作合金");
+        add(provider, "info.induction_furnace.1", "Higher ingot yield than crafting", "锭产量高于手动合成");
+        add(provider, "info.enchantment_flusher.0", "Removes enchantments from items", "解除物品上的附魔");
+        add(provider, "info.enchantment_flusher.1", "Produces liquid XP", "产出液态经验");
+        add(provider, "info.enchantment_flusher.2", "Accepts enchanted books and tools", "接受附魔书与附魔工具");
+        add(provider, "info.refiner.0", "Refines fluids into advanced materials", "精炼流体，产出高级材料");
+        add(provider, "info.refiner.1", "Solidifies liquid Bizarrerie", "可将液态奇异物质固化");
+        add(provider, "info.matter_condenser.0", "Condenses liquid Bizarrerie", "凝聚液态奇异物质");
+        add(provider, "info.matter_condenser.1", "Consumes FE and a catalyst", "消耗能量与催化剂");
+        add(provider, "info.matter_condenser.2", "Catalyst is consumed while running", "运行时持续消耗催化剂");
+        add(provider, "info.matter_condenser.3", "Catalysts:", "可用催化剂：");
+        add(provider, "info.matter_condenser.4", "Iron, copper, gold, nickel dust", "铁粉、铜粉、金粉、镍粉");
+        add(provider, "info.matter_condenser.5", "Nether Wart, Chorus Fruit, Blaze Powder", "下界疣、紫颂果、烈焰粉");
+        add(provider, "info.matter_condenser.6", "Redstone, Glowstone Dust, Mushrooms", "红石、荧石粉、蘑菇");
+        add(provider, "info.matter_condenser.7", "Refine the liquid to obtain Bizarrerie", "送入精炼机可固化为奇异物质");
         // 能量单元旧语言键，保留用于第三方兼容。
-        add(provider, "info.cell.0", "Stores plenty of energy.", "可以存储大量能量。");
-        add(provider, "info.cell.1", "It can also charge items.", "另外，它还有能力充能物品。");
+        add(provider, "info.cell.0", "Stores a large amount of FE", "可存储大量 FE");
+        add(provider, "info.cell.1", "Can charge items", "可为物品充能");
         // 新机器信息文案
-        add(provider, "info.block_breaker.0", "Breaks the block in front of it.", "破坏机器正面一格的方块。");
-        add(provider, "info.block_breaker.1", "Place a tool in the left slot; it consumes durability.", "将工具放入左侧槽位，破坏会消耗耐久。");
-        add(provider, "info.block_former.0", "Places the block in front of it.", "放置机器正面一格的方块。");
-        add(provider, "info.block_former.1", "Candidates auto-refill the input slot until depleted.", "候选栏会自动补充输入槽，直到候选耗尽。");
-        add(provider, "info.cooler.0", "Reduces the work time of the machine in front.", "减少正面机器的工作耗时。");
-        add(provider, "info.cooler.1", "Uses coolant (Ice/Packed Ice/Blue Ice).", "消耗冷却剂（冰/浮冰/蓝冰）。");
+        add(provider, "info.block_breaker.0", "Breaks the block in front", "破坏正面一格的方块");
+        add(provider, "info.block_breaker.1", "Uses the tool in the left slot", "使用左侧工具槽中的工具");
+        add(provider, "info.block_breaker.2", "Damages the tool on each block", "每次破坏消耗工具耐久");
+        add(provider, "info.block_breaker.3", "FE/AE tools are charged by the machine", "FE/AE 工具由机器充能");
+        add(provider, "info.block_former.0", "Places a block in front", "在正面一格放置方块");
+        add(provider, "info.block_former.1", "Candidates auto-refill the input slot", "候选栏会自动补充输入槽");
+        add(provider, "info.cooler.0", "Speeds up the machine in front", "加速正前方的机器");
+        add(provider, "info.cooler.1", "Consumes Ice, Packed Ice or Blue Ice", "消耗冰、浮冰或蓝冰");
         add(provider, "info.coolant_progress", "Coolant left", "剩余冷却剂");
-        add(provider, "info.psionicant.1", "Each recipe requires its own material pairing.", "每种配方都需要特定的材料配对。");
-        add(provider, "info.pulverizer.3", "Stone can be pulverized into gravel, then into sand and dirt.", "还可以把石头打成砂砾，进而打成沙子和泥土，等等。");
     }
 
     private static void addAdvancements(RegistrateLangProvider provider) {

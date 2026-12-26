@@ -6,13 +6,13 @@
 			"item": "kenergyengineering:duration_levelup"
 		},
 		"B": {
-			"item": "minecraft:gold_ingot"
+			"tag": "c:plates/chlorium"
 		},
 		"D": {
 			"item": "minecraft:clock"
 		},
 		"E": {
-			"item": "minecraft:copper_ingot"
+			"tag": "c:ingots/chlorium"
 		}
 	},
 	"result": {
