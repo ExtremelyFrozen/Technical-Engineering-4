@@ -56,16 +56,16 @@ class P9LanguageAndJeiParityContractTest {
     }
 
     @Test
-    void matterCondenserHasAllFiveInfoLines() {
-        for (int i = 0; i < 5; i++) {
+    void matterCondenserHasAllInfoLines() {
+        for (int i = 0; i < 8; i++) {
             String key = "kenergyengineering.info.matter_condenser." + i;
             assertTrue(KERLangHandler.EN_ENTRIES.containsKey(key), "EN missing " + key);
             assertTrue(KERLangHandler.ZH_ENTRIES.containsKey(key), "ZH missing " + key);
         }
         assertTrue(KERLangHandler.ZH_ENTRIES.get("kenergyengineering.info.matter_condenser.1").contains("消耗"),
                 "condenser line 1 must describe catalyst consumption");
-        assertTrue(KERLangHandler.ZH_ENTRIES.get("kenergyengineering.info.matter_condenser.3").contains("精炼机"),
-                "condenser line 3 must describe refining the fluid");
+        assertTrue(KERLangHandler.ZH_ENTRIES.get("kenergyengineering.info.matter_condenser.7").contains("精炼机"),
+                "condenser line 7 must describe refining the fluid");
     }
 
     @Test
@@ -81,10 +81,8 @@ class P9LanguageAndJeiParityContractTest {
                     locale + " must not contain prefixed keybind keys");
             assertFalse(json.contains("\"kenergyengineering.emi.category."),
                     locale + " must not contain prefixed EMI category keys");
-            assertTrue(json.contains("\"kenergyengineering.info.matter_condenser.3\""),
-                    locale + " missing condenser info line 3");
-            assertTrue(json.contains("\"kenergyengineering.info.matter_condenser.4\""),
-                    locale + " missing condenser info line 4");
+            assertTrue(json.contains("\"kenergyengineering.info.matter_condenser.7\""),
+                    locale + " missing condenser info line 7");
             assertTrue(json.contains("\"kenergyengineering.jei.engine_rate\""),
                     locale + " missing JEI engine rating key");
             assertTrue(json.contains("\"kenergyengineering.jei.rate_multiplier\""),
