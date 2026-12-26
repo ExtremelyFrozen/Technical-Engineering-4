@@ -5,6 +5,7 @@ import com.modularmc.kenergy.api.blockentity.CmMachineBlockEntity;
 import com.modularmc.kenergy.api.option.FaceOption;
 import com.modularmc.kenergy.api.option.MachineType;
 import com.modularmc.kenergy.api.option.RedstoneMode;
+import com.modularmc.kenergy.common.blockentity.machine.FurnaceBlockEntity;
 import com.modularmc.kenergy.config.KERConfig;
 import com.modularmc.kenergy.utils.ComponentHelper;
 import com.modularmc.kenergy.utils.DisplayHelper;
@@ -58,6 +59,9 @@ public final class KERMachineBlockUIFactory {
     private static final ResourceLocation LDLIB_EDIT_OFF = ResourceLocation.fromNamespaceAndPath("ldlib2", "textures/gui/icon/edit_off.png");
     private static final ResourceLocation LDLIB_PLAY_FILL = ResourceLocation.fromNamespaceAndPath("ldlib2", "textures/gui/icon/play_fill.png");
     private static final ResourceLocation LDLIB_PLAY_EMPTY = ResourceLocation.fromNamespaceAndPath("ldlib2", "textures/gui/icon/play_empty.png");
+    /** 物品输入均分按钮：开启（均分中）用上下展开图标，关闭（按槽序填充）用上下收拢图标。 */
+    private static final ResourceLocation LDLIB_EXPAND_VERTICAL = ResourceLocation.fromNamespaceAndPath("ldlib2", "textures/gui/icon/expand_vertical.png");
+    private static final ResourceLocation LDLIB_COLLAPSE_VERTICAL = ResourceLocation.fromNamespaceAndPath("ldlib2", "textures/gui/icon/collapse_vertical.png");
 
     private static final int TOGGLE_ON_COLOR = 0xFF62E36A;
     private static final int TOGGLE_ON_HOVER = 0xFFA3FFA8;
@@ -88,6 +92,11 @@ public final class KERMachineBlockUIFactory {
     public static final int TOGGLE_LEFT_X = UI_SIDE_MARGIN;
     /** 右侧按钮 x：右缘内缩 7px，占 157..168。 */
     public static final int TOGGLE_RIGHT_X = UI_WIDTH - UI_SIDE_MARGIN - TOGGLE_SIZE;
+
+    /** 侧栏层级：tab 头在面板之下，面板底图盖过 tab，内容钮/槽位再盖过面板底图，避免展开动画被下方 tab 遮挡。 */
+    private static final int Z_SIDEBAR_TAB = 10;
+    private static final int Z_SIDEBAR_PANEL = 20;
+    private static final int Z_SIDEBAR_CONTENT = 30;
 
     private KERMachineBlockUIFactory() {}
 
@@ -216,6 +225,8 @@ public final class KERMachineBlockUIFactory {
             "kenergyengineering.info.adjust.offset_x", "kenergyengineering.info.adjust.offset_y", "kenergyengineering.info.adjust.offset_z" };
 
     public static void addCommonSidebar(UIElement root, BlockUIMenuType.BlockUIHolder holder, CmMachineBlockEntity machine, UIState uiState) {
+        // 无物品资源页的机器回落到能量/流体页；物品页是新的默认页。
+        uiState.normalizeTransferMode(machine);
         // 侧栏 tab 使用独立 26×26 图标（icons/*.png）。
         root.addChild(textureElement(-27, 0, 26, 26, fullTexture(KERConstants.ICON_INFO, 26, 26), () -> ideaTooltips(holder), null, null, null));
         root.addChild(textureElement(-27, 27, 26, 26, fullTexture(KERConstants.ICON_ENERGY_INFO, 26, 26), () -> energyInfoTooltips(machine), null, null, null));
@@ -246,9 +257,10 @@ public final class KERMachineBlockUIFactory {
                     uiState.setUpgradeOpen(false);
                     uiState.setControlOpen(!uiState.isControlOpen());
                 },
-                null, null);
+                null, null).style(style -> style.zIndex(Z_SIDEBAR_TAB));
 
-        var configPanel = absolute(new UIElement(), CONFIG_PANEL_LEFT_X, configTabY, CONFIG_PANEL_WIDTH, CONFIG_PANEL_HEIGHT);
+        var configPanel = absolute(new UIElement(), CONFIG_PANEL_LEFT_X, configTabY, CONFIG_PANEL_WIDTH, CONFIG_PANEL_HEIGHT)
+                .style(style -> style.zIndex(Z_SIDEBAR_PANEL));
         configPanel.setDisplay(false);
         // 拉伸底图（panel_sliced.png 九宫格）：先加入 → 下层
         List<PanelSlice> configPanelSlices = List.of(
@@ -287,32 +299,32 @@ public final class KERMachineBlockUIFactory {
         // 每组四张：normal / hover / selected / selected_hover；syncTexture（TICK）实时刷新，hover 由 element.isHover() 取
         var energyModeButton = textureElement(overlayOriginX + 2, overlayOriginY + 59, 14, 14,
                 IGuiTexture.EMPTY, () -> energyModeTooltip(), () -> uiState.setSelectedTransferMode(0), null, null)
-                .style(style -> style.zIndex(1));
+                .style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
         syncTexture(energyModeButton, () -> modeIconTexture(
                 KERConstants.CONFIG_MODE_ENERGY_NORMAL, KERConstants.CONFIG_MODE_ENERGY_HOVER,
                 KERConstants.CONFIG_MODE_ENERGY_SELECTED, KERConstants.CONFIG_MODE_ENERGY_SELECTED_HOVER,
                 uiState.getSelectedTransferMode() == 0, energyModeButton.isHover()));
         var itemModeButton = textureElement(overlayOriginX + 18, overlayOriginY + 59, 14, 14,
                 IGuiTexture.EMPTY, () -> itemModeTooltip(), () -> uiState.setSelectedTransferMode(1), null, null)
-                .style(style -> style.zIndex(1));
+                .style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
         syncTexture(itemModeButton, () -> modeIconTexture(
                 KERConstants.CONFIG_MODE_ITEM_NORMAL, KERConstants.CONFIG_MODE_ITEM_HOVER,
                 KERConstants.CONFIG_MODE_ITEM_SELECTED, KERConstants.CONFIG_MODE_ITEM_SELECTED_HOVER,
                 uiState.getSelectedTransferMode() == 1, itemModeButton.isHover()));
         var fluidModeButton = textureElement(overlayOriginX + 34, overlayOriginY + 59, 14, 14,
                 IGuiTexture.EMPTY, () -> fluidModeTooltip(), () -> uiState.setSelectedTransferMode(2), null, null)
-                .style(style -> style.zIndex(1));
+                .style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
         syncTexture(fluidModeButton, () -> modeIconTexture(
                 KERConstants.CONFIG_MODE_FLUID_NORMAL, KERConstants.CONFIG_MODE_FLUID_HOVER,
                 KERConstants.CONFIG_MODE_FLUID_SELECTED, KERConstants.CONFIG_MODE_FLUID_SELECTED_HOVER,
                 uiState.getSelectedTransferMode() == 2, fluidModeButton.isHover()));
 
-        var frontButton = faceModeElement(machine, uiState, overlayOriginX + 19, overlayOriginY + 17, 0, "kenergyengineering.info.front").style(style -> style.zIndex(1));
-        var backButton = faceModeElement(machine, uiState, overlayOriginX + 33, overlayOriginY + 31, 1, "kenergyengineering.info.back").style(style -> style.zIndex(1));
-        var leftButton = faceModeElement(machine, uiState, overlayOriginX + 5, overlayOriginY + 17, 2, "kenergyengineering.info.left").style(style -> style.zIndex(1));
-        var rightButton = faceModeElement(machine, uiState, overlayOriginX + 33, overlayOriginY + 17, 3, "kenergyengineering.info.right").style(style -> style.zIndex(1));
-        var upButton = faceModeElement(machine, uiState, overlayOriginX + 19, overlayOriginY + 3, 4, "kenergyengineering.info.up").style(style -> style.zIndex(1));
-        var downButton = faceModeElement(machine, uiState, overlayOriginX + 19, overlayOriginY + 31, 5, "kenergyengineering.info.down").style(style -> style.zIndex(1));
+        var frontButton = faceModeElement(machine, uiState, overlayOriginX + 19, overlayOriginY + 17, 0, "kenergyengineering.info.front").style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
+        var backButton = faceModeElement(machine, uiState, overlayOriginX + 33, overlayOriginY + 31, 1, "kenergyengineering.info.back").style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
+        var leftButton = faceModeElement(machine, uiState, overlayOriginX + 5, overlayOriginY + 17, 2, "kenergyengineering.info.left").style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
+        var rightButton = faceModeElement(machine, uiState, overlayOriginX + 33, overlayOriginY + 17, 3, "kenergyengineering.info.right").style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
+        var upButton = faceModeElement(machine, uiState, overlayOriginX + 19, overlayOriginY + 3, 4, "kenergyengineering.info.up").style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
+        var downButton = faceModeElement(machine, uiState, overlayOriginX + 19, overlayOriginY + 31, 5, "kenergyengineering.info.down").style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
         // 主动输入/输出切换按钮：附加底图第 4 行左右两格（panel_config_legacy 的 5,45 与 33,45，12×12）。
         // 关闭共用 ICON_FACE_ACTIVE_OFF；输入开显示 in 侧图标，输出开显示 out 侧图标；按当前资源页独立切换。
         var activeInputButton = dynamicTextureElement(
@@ -322,7 +334,7 @@ public final class KERMachineBlockUIFactory {
                 () -> machine.rpcToServer("rpcToggleFaceActive", uiState.getSelectedTransferMode(), 0),
                 null,
                 uiState::isPanelFullyOpen)
-                .style(style -> style.zIndex(1));
+                .style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
         var activeOutputButton = dynamicTextureElement(
                 overlayOriginX + 33, overlayOriginY + 45, 12, 12,
                 () -> fullTexture(machine.isFaceActiveOutput(uiState.getSelectedTransferMode()) ? KERConstants.ICON_FACE_ACTIVE_OUT : KERConstants.ICON_FACE_ACTIVE_OFF, 12, 12),
@@ -330,7 +342,7 @@ public final class KERMachineBlockUIFactory {
                 () -> machine.rpcToServer("rpcToggleFaceActive", uiState.getSelectedTransferMode(), 1),
                 null,
                 uiState::isPanelFullyOpen)
-                .style(style -> style.zIndex(1));
+                .style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
         // 清空按钮：附加底图第 4 行中间格（panel_config_legacy 的 19,45，12×12），
         // 将当前资源页六个面全部改为禁用，并关闭该页主动输入/输出开关。
         var clearFacesButton = dynamicTextureElement(
@@ -340,12 +352,12 @@ public final class KERMachineBlockUIFactory {
                 () -> machine.rpcToServer("rpcClearFaceModes", uiState.getSelectedTransferMode()),
                 null,
                 uiState::isPanelFullyOpen)
-                .style(style -> style.zIndex(1));
+                .style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
         // close 热区（IGuiTexture.EMPTY，无图元可对齐）：钉面板右上角 10×10，同升级面板 close 锚法，
         // 不越出面板上缘；legacy 纹理右上区仅棋盘格空位，无 X 图元，故不进入纹理像素坐标系。
         var closeButton = textureElement(CONFIG_PANEL_LEFT_X + CONFIG_PANEL_WIDTH - 14, configTabY, 10, 10, IGuiTexture.EMPTY,
                 () -> controlTooltip(), () -> uiState.setControlOpen(false), null, null)
-                .style(style -> style.zIndex(1));
+                .style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
 
         root.addChild(configPanel);
         // 点击面板空白处收起面板：CLICK target 为面板子树内背景元素（切片/underlay），
@@ -499,13 +511,11 @@ public final class KERMachineBlockUIFactory {
                     uiState.setControlOpen(false);
                     uiState.setUpgradeOpen(!uiState.isUpgradeOpen());
                 },
-                null, null).style(style -> style.zIndex(1));
+                null, null).style(style -> style.zIndex(Z_SIDEBAR_TAB));
 
-        // 面板 zIndex=1，盖过配置面板（zIndex=0）的互斥动画残影。
-        // 槽内物品渲染 z = 面板 zIndex + 32，故面板 1 对应物品 z=33；
-        // 提高面板 zIndex 会使物品渲染更远，可能被深度缓冲剔除，必须保持当前值。
+        // 面板 zIndex=20：盖过 tab 头（10），内容/物品层再用 30。
         var upgradePanel = absolute(new UIElement(), CONFIG_PANEL_LEFT_X, UPGRADE_PANEL_Y, UPGRADE_PANEL_WIDTH, UPGRADE_PANEL_HEIGHT)
-                .style(style -> style.zIndex(1));
+                .style(style -> style.zIndex(Z_SIDEBAR_PANEL));
         upgradePanel.setDisplay(false);
         List<PanelSlice> upgradePanelSlices = panelSlices(UPGRADE_PANEL_WIDTH, UPGRADE_PANEL_HEIGHT);
         for (PanelSlice s : upgradePanelSlices) {
@@ -552,7 +562,7 @@ public final class KERMachineBlockUIFactory {
         // zIndex 2 > 面板 1：保证不被面板底图遮挡且事件命中优先于面板的空白收起拦截
         var upgradeCloseButton = textureElement(CONFIG_PANEL_LEFT_X + UPGRADE_PANEL_WIDTH - 14, UPGRADE_PANEL_Y, 10, 10,
                 IGuiTexture.EMPTY, () -> List.of(ComponentHelper.translated("kenergyengineering.info.bar_upgrade")),
-                () -> uiState.setUpgradeOpen(false), null, null).style(style -> style.zIndex(2));
+                () -> uiState.setUpgradeOpen(false), null, null).style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
         root.addChild(upgradeCloseButton);
         upgradeContents.add(upgradeCloseButton);
         // 叠加层与内容层统一显隐，仅在面板完全展开后显示。
@@ -635,10 +645,11 @@ public final class KERMachineBlockUIFactory {
                 fullTexture(KERConstants.ICON_ADJUST, CONFIG_TAB_SIZE, CONFIG_TAB_SIZE),
                 () -> List.of(ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.adjust.tab")),
                 () -> uiState.setAdjustOpen(!uiState.isAdjustOpen()),
-                null, null).style(style -> style.zIndex(1));
+                null, null).style(style -> style.zIndex(Z_SIDEBAR_TAB));
 
         var adjustPanel = absolute(new UIElement(), CONFIG_PANEL_LEFT_X, ADJUST_TAB_Y,
-                ADJUST_PANEL_WIDTH, ADJUST_PANEL_HEIGHT);
+                ADJUST_PANEL_WIDTH, ADJUST_PANEL_HEIGHT)
+                .style(style -> style.zIndex(Z_SIDEBAR_PANEL));
         adjustPanel.setDisplay(false);
         List<PanelSlice> adjustSlices = panelSlices(ADJUST_PANEL_WIDTH, ADJUST_PANEL_HEIGHT);
         for (PanelSlice s : adjustSlices) {
@@ -685,7 +696,7 @@ public final class KERMachineBlockUIFactory {
                     .textAlignVertical(Vertical.CENTER).textAlignHorizontal(Horizontal.LEFT));
             name.setText(ComponentHelper.translated(ADJUST_LANG_KEYS[index]));
             absolute(name, originX + ADJUST_LABEL_X, y, ADJUST_NAME_W, ADJUST_BUTTON_SIZE)
-                    .style(style -> style.zIndex(1));
+                    .style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
 
             var value = new Label();
             value.textStyle(style -> style.textColor(0xFFB5B5B5).textShadow(false).fontSize(7)
@@ -696,7 +707,7 @@ public final class KERMachineBlockUIFactory {
             // 只读行没有加减钮，数值位左移并加宽，容得下「自动」两个字
             absolute(value, originX + ADJUST_LABEL_X + (locked ? ADJUST_NAME_W - 6 : ADJUST_NAME_W), y,
                     ADJUST_LABEL_W - ADJUST_NAME_W + (locked ? 6 : 0), ADJUST_BUTTON_SIZE)
-                    .style(style -> style.zIndex(1));
+                    .style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
 
             root.addChild(name);
             root.addChild(value);
@@ -706,7 +717,7 @@ public final class KERMachineBlockUIFactory {
 
         var adjustClose = textureElement(CONFIG_PANEL_LEFT_X + ADJUST_PANEL_WIDTH - 14, ADJUST_TAB_Y, 10, 10,
                 IGuiTexture.EMPTY, null,
-                () -> uiState.setAdjustOpen(false), null, null).style(style -> style.zIndex(2));
+                () -> uiState.setAdjustOpen(false), null, null).style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
         root.addChild(adjustClose);
         adjustContents.add(adjustClose);
 
@@ -756,7 +767,7 @@ public final class KERMachineBlockUIFactory {
     /** 一行里的加/减按钮：12×12 独立素材，常态/悬停两张；无 tooltip。 */
     private static UIElement adjustValueButton(CmMachineBlockEntity machine, int row, int delta, int x, int y) {
         var button = textureElement(x, y, ADJUST_BUTTON_SIZE, ADJUST_BUTTON_SIZE, IGuiTexture.EMPTY,
-                null, null, null, null).style(style -> style.zIndex(1));
+                null, null, null, null).style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
         button.addEventListener(UIEvents.MOUSE_DOWN, event -> {
             if (event.button != 0) return;
             // 只读行（Y 轴自动）的按钮留在原位但点了没反应；服务端 rpcAdjustRange 另有同一条拒绝
@@ -764,6 +775,12 @@ public final class KERMachineBlockUIFactory {
             // Shift 沿按钮方向直接打到端点：加号 → 最大、减号 → 最小；普通点击步进 ±1（半径 ±0.5）。
             int mode = event.isShiftDown() ? delta : 0;
             machine.rpcToServer("rpcAdjustRange", row, delta, mode);
+        });
+        button.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> {
+            if (machine.isAdjustRowLocked(row)) {
+                event.hoverTooltips = new HoverTooltips(
+                        List.of(ComponentHelper.translated("kenergyengineering.info.adjust.locked")), null, null, null);
+            }
         });
         syncTexture(button, () -> fullTexture(
                 delta > 0 ? (button.isHover() ? KERConstants.ADJUST_PLUS_HOVER : KERConstants.ADJUST_PLUS_NORMAL) : (button.isHover() ? KERConstants.ADJUST_MINUS_HOVER : KERConstants.ADJUST_MINUS_NORMAL),
@@ -940,6 +957,14 @@ public final class KERMachineBlockUIFactory {
             public int getMaxStackSize(net.minecraft.world.item.ItemStack stack) {
                 // 上限=底层 itemHandler 槽位上限（动态容量），不按物品原版 64 封顶
                 return getMaxStackSize();
+            }
+
+            @Override
+            public net.minecraft.world.item.ItemStack safeInsert(net.minecraft.world.item.ItemStack stack, int amount) {
+                if (machine instanceof FurnaceBlockEntity furnace && furnace.canBalanceInsert(getSlotIndex(), stack)) {
+                    return furnace.insertBalancedIntoInputs(stack, amount, false);
+                }
+                return super.safeInsert(stack, amount);
             }
         };
         return itemSlot(slot, x, y, false, size, background);
@@ -1163,6 +1188,18 @@ public final class KERMachineBlockUIFactory {
                         ComponentHelper.translated("kenergyengineering.info.quarry.scan_click")),
                 LDLIB_PLAY_FILL, LDLIB_PLAY_EMPTY, 64,
                 fast, x, y);
+    }
+
+    /** 熔炼机物品输入均分小按钮：开启时输入在 3 条 lane 间水填式均分。 */
+    public static Button balanceInputToggleButton(BooleanSupplier active, Runnable onClick, int x, int y) {
+        return smallIconToggleButton(
+                onClick,
+                () -> List.of(
+                        ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.balance_input"),
+                        active.getAsBoolean() ? ComponentHelper.translated("kenergyengineering.info.balance_input_on_tip") : ComponentHelper.translated("kenergyengineering.info.balance_input_off_tip"),
+                        ComponentHelper.translated("kenergyengineering.info.balance_input_click")),
+                LDLIB_EXPAND_VERTICAL, LDLIB_COLLAPSE_VERTICAL, 32,
+                active, x, y);
     }
 
     private static ProgressBar verticalGaugeModular(CmMachineBlockEntity machine,
@@ -1492,7 +1529,7 @@ public final class KERMachineBlockUIFactory {
         private static final Map<String, Snapshot> CACHE = new ConcurrentHashMap<>();
 
         private final String key;
-        private int selectedTransferMode;
+        private int selectedTransferMode = FaceOption.TYPE_ITEM;
         private boolean controlOpen;
         private boolean upgradeOpen;
         private boolean adjustOpen;
@@ -1524,6 +1561,18 @@ public final class KERMachineBlockUIFactory {
         public void setSelectedTransferMode(int selectedTransferMode) {
             this.selectedTransferMode = selectedTransferMode;
             snapshot().selectedTransferMode = selectedTransferMode;
+        }
+
+        /** 当前方块没有所选资源页时回落到可用页（优先物品页，其次能量、流体）。 */
+        public void normalizeTransferMode(CmMachineBlockEntity machine) {
+            if (machine.hasFaceResource(selectedTransferMode)) {
+                return;
+            }
+            int fallback = FaceOption.TYPE_ITEM;
+            if (!machine.hasFaceResource(fallback)) {
+                fallback = machine.hasFaceResource(FaceOption.TYPE_ENERGY) ? FaceOption.TYPE_ENERGY : machine.hasFaceResource(FaceOption.TYPE_FLUID) ? FaceOption.TYPE_FLUID : FaceOption.TYPE_ITEM;
+            }
+            setSelectedTransferMode(fallback);
         }
 
         public boolean isControlOpen() {
@@ -1603,7 +1652,7 @@ public final class KERMachineBlockUIFactory {
 
     private static final class Snapshot {
 
-        private int selectedTransferMode;
+        private int selectedTransferMode = FaceOption.TYPE_ITEM;
         private boolean controlOpen;
         private boolean upgradeOpen;
         private boolean adjustOpen;

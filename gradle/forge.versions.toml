@@ -45,6 +45,7 @@ rhino = "2101.2.8-build.91" # Rhino（KubeJS 的 JS 引擎，硬前置 ≥2101.2
 sodium = "mc1.21.1-0.6.13-neoforge"
 iris = "1.8.8+1.21.1-neoforge"
 modernfix = "4SPHwiDB" # 5.24.3+mc1.21.1
+fancytabsections = "7.0-NEOFORGE-1.21.1" # Fancy Tab Sections 7.0（1.21.1）
 
 ## libs ##
 
@@ -64,6 +65,7 @@ sodium              = { module = "maven.modrinth:sodium", version.ref = "sodium"
 iris                = { module = "maven.modrinth:iris", version.ref = "iris" }
 modernui            = { module = "curse.maven:modern-ui-352491", version.ref = "modernui" }
 modernfix           = { module = "maven.modrinth:modernfix", version.ref = "modernfix" }
+fancytabsections    = { module = "maven.modrinth:fancytabsections", version.ref = "fancytabsections" }
 ae2                 = { module = "curse.maven:applied-energistics-2-223794", version.ref = "ae2" }
 guideme             = { module = "curse.maven:guideme-1173950", version.ref = "guideme" }
 curios              = { module = "curse.maven:curios-309927", version.ref = "curios" }

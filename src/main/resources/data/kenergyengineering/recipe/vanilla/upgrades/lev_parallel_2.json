@@ -6,13 +6,13 @@
 			"item": "kenergyengineering:parallel_levelup"
 		},
 		"B": {
-			"item": "minecraft:gold_ingot"
+			"tag": "c:plates/chlorium"
 		},
 		"D": {
-			"item": "minecraft:slime_ball"
+			"item": "minecraft:shulker_shell"
 		},
 		"E": {
-			"item": "minecraft:shulker_shell"
+			"tag": "c:ingots/chlorium"
 		}
 	},
 	"result": {

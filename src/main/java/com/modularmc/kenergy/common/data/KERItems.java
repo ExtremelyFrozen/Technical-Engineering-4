@@ -16,9 +16,11 @@ public class KERItems {
 
     public static final java.util.LinkedHashMap<String, String> ZH_NAMES = new java.util.LinkedHashMap<>();
     public static final java.util.LinkedHashMap<String, String> EN_NAMES = new java.util.LinkedHashMap<>();
+    /** 批量注册的材料变体，供创造标签页按形态分组。 */
+    public static final java.util.List<ItemEntry<? extends Item>> MATERIAL_VARIANTS = new java.util.ArrayList<>();
 
     static {
-        REGISTRATE.creativeModeTab(() -> KERCreativeModeTabs.ITEM_TAB);
+        REGISTRATE.creativeModeTab(() -> KERCreativeModeTabs.MAIN_TAB);
     }
 
     // === Bulk material variant registration ===
@@ -85,7 +87,7 @@ public class KERItems {
 
     // === Moulds ===
     static {
-        REGISTRATE.creativeModeTab(() -> KERCreativeModeTabs.TOOL_TAB);
+        REGISTRATE.creativeModeTab(() -> KERCreativeModeTabs.MAIN_TAB);
     }
 
     private static ItemEntry<Item> mould(String name, String englishName, String cn, String texturePath) {
@@ -198,10 +200,10 @@ public class KERItems {
 
             ZH_NAMES.put(name, chineseName);
             EN_NAMES.put(name, englishName);
-            REGISTRATE.item(name, factory)
+            MATERIAL_VARIANTS.add(REGISTRATE.item(name, factory)
                     .lang(englishName)
                     .model((ctx, prov) -> prov.generated(ctx::getEntry, prov.modLoc(texturePath)))
-                    .register();
+                    .register());
         }
     }
 

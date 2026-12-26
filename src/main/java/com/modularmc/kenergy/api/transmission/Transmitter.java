@@ -233,6 +233,10 @@ public abstract class Transmitter<AC, NET extends Network<AC, NET, T>, T extends
         if (level == null) {
             return false;
         }
+        // NONE 表示禁用该面：断开连接、不渲染连接臂，也不参与任何搬运。
+        if (getConnectionTypeRaw(side) == ConnectionType.NONE) {
+            return false;
+        }
         BlockPos target = getBlockPos().relative(side);
         if (level.getBlockEntity(target) instanceof ITransmitterProvider) {
             return false;

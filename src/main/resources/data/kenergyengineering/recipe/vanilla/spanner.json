@@ -1,0 +1,15 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"pattern": ["A A", " B ", " B "],
+	"key": {
+		"A": {
+			"tag": "c:ingots/iron"
+		},
+		"B": {
+			"tag": "c:rods/copper"
+		}
+	},
+	"result": {
+		"id": "kenergyengineering:spanner"
+	}
+}

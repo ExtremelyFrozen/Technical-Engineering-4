@@ -14,6 +14,10 @@ dependencies {
     // Registrate
     jarJar(api(forge.registrate.get()))
 
+    // Fancy Tab Sections —— 创造模式标签页分节/横幅前置库（随 jar 打包）
+    implementation(forge.fancytabsections.get())
+    jarJar(api(forge.fancytabsections.get()))
+
     // 配置界面使用 NeoForge 内置 ConfigurationScreen，支持 ModConfigSpec 与 ValueSpec.langKey。
 
     // 配方查看器

@@ -84,6 +84,7 @@ public final class UpgradeTooltipFormatter {
         if (item instanceof LevelupSyn) {
             addPhotosynFe(lines, UpgradeConstants.SYN_PHOTOSYN_FE);
             addPureText(lines, path, 4);
+            addPureText(lines, path, 5);
 
         } else if (item instanceof LevelupRg) {
             addRangeMultiplier(lines, UpgradeConstants.RG_CAP_MULTIPLIER);

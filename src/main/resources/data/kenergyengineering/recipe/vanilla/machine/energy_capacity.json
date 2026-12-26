@@ -1,0 +1,21 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"pattern": ["ABA", "BCB", "ADA"],
+	"key": {
+		"A": {
+			"tag": "c:plates/iron"
+		},
+		"B": {
+			"tag": "c:wires/copper"
+		},
+		"C": {
+			"item": "kenergyengineering:energy_cell"
+		},
+		"D": {
+			"item": "kenergyengineering:redstone_storer"
+		}
+	},
+	"result": {
+		"id": "kenergyengineering:energy_capacity"
+	}
+}

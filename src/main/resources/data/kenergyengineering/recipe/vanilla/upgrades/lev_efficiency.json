@@ -6,13 +6,13 @@
 			"item": "kenergyengineering:redstone_conductor"
 		},
 		"B": {
-			"tag": "c:gears/tin"
+			"tag": "c:plates/iron"
 		},
 		"C": {
-			"item": "minecraft:lapis_lazuli"
+			"tag": "c:plates/powered_tin"
 		},
 		"D": {
-			"item": "minecraft:copper_ingot"
+			"tag": "c:gears/powered_tin"
 		}
 	},
 	"result": {
