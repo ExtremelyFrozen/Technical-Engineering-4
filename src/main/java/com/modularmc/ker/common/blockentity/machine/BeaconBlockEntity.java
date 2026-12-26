@@ -49,7 +49,7 @@ public class BeaconBlockEntity extends RadiusMachineBlockEntity {
         return BASE_XZ_RANGE;
     }
 
-    /** Y 两行的加减钮保留原样（点了无效），不像采矿场那样摘掉。 */
+    /** Y 半径行只读时保留按钮原样（悬停提示已被机器接管，点击无效）。 */
     @Override
     public boolean hidesAdjustRowButton(int row) {
         return false;

@@ -349,6 +349,7 @@ public final class KERLangHandler {
         add("info.adjust.offset_x", "X Offset", "X偏移");
         add("info.adjust.offset_y", "Y Offset", "Y偏移");
         add("info.adjust.offset_z", "Z Offset", "Z偏移");
+        add("info.adjust.locked", "Adjustment is taken over by the machine", "调节功能已被机器接管");
         // GuideME 指南书（动态物品，键不在注册表前缀下）
         EN_ENTRIES.put("item.kenergyengineering.guide", "Kenergy Engineering Guide");
         ZH_ENTRIES.put("item.kenergyengineering.guide", "科能工程指南");

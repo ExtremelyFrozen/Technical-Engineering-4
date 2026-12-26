@@ -445,6 +445,7 @@
   "kenergyengineering.info.active_off": "已关闭",
   "kenergyengineering.info.active_on": "已开启",
   "kenergyengineering.info.adjust.auto": "自动",
+  "kenergyengineering.info.adjust.locked": "调节功能已被机器接管",
   "kenergyengineering.info.adjust.offset_x": "X偏移",
   "kenergyengineering.info.adjust.offset_y": "Y偏移",
   "kenergyengineering.info.adjust.offset_z": "Z偏移",

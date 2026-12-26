@@ -1022,12 +1022,16 @@ class QuarryMiningRangeContract {
         // （1.21.1 自动 Y 语义：minScanY = autoRangeMinY() 探测到的世界内容底）——垂直范围 minScanY..machineY-1。
         assertTrue(methodBody.contains("scanY < minScanY()"),
                 "GREEN: scanMine 必须含垂直下限守卫（scanY < minScanY() 挖尽早退）");
-        // 垂直起点：machineY-1（机器正下方一层）
+        // 垂直起点：自动 Y 上界（默认 machineY-1，叠加 Y 偏移后整体平移）。
         int resetStart = content.indexOf("private void resetScanCursor()");
         assertTrue(resetStart >= 0, "resetScanCursor must exist");
         String resetBody = content.substring(resetStart, Math.min(resetStart + 300, content.length()));
-        assertTrue(resetBody.contains("worldPosition.getY() - 1"),
-                "GREEN: resetScanCursor 垂直起点必须为 machineY-1");
+        assertTrue(resetBody.contains("scanY = maxScanY()"),
+                "GREEN: resetScanCursor 垂直起点必须取 maxScanY()（自动上界 + Y 偏移）");
+        assertTrue(content.contains("private int maxScanY()") && content.contains("return adjustMaxY()"),
+                "GREEN: maxScanY 必须委托 adjustMaxY()");
+        assertTrue(content.contains("return worldPosition.getY() - 1;"),
+                "GREEN: 自动 Y 上界默认值仍为 machineY-1（offsetY=0 时）");
         // 旧全列到底（getMinY）语义不再存在
         assertFalse(content.contains("getMinY()"),
                 "单元 A/B: 垂直范围不再挖到 getMinY()（世界底部）—— 旧 mineRandomBlock 语义移除");

@@ -445,6 +445,7 @@
   "kenergyengineering.info.active_off": "Disabled",
   "kenergyengineering.info.active_on": "Enabled",
   "kenergyengineering.info.adjust.auto": "Auto",
+  "kenergyengineering.info.adjust.locked": "Adjustment is taken over by the machine",
   "kenergyengineering.info.adjust.offset_x": "X Offset",
   "kenergyengineering.info.adjust.offset_y": "Y Offset",
   "kenergyengineering.info.adjust.offset_z": "Z Offset",

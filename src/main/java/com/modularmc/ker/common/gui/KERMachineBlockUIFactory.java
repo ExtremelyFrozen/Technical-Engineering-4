@@ -726,7 +726,7 @@ public final class KERMachineBlockUIFactory {
         root.addEventListener(UIEvents.TICK, event -> syncAdjust.run());
     }
 
-    /** 一行里的加/减按钮：12×12 独立素材，常态/悬停两张；无 tooltip。 */
+    /** 一行里的加/减按钮：12×12 独立素材，常态/悬停两张；只读行保留原样外观，悬停提示已被机器接管。 */
     private static UIElement adjustValueButton(CmMachineBlockEntity machine, int row, int delta, int x, int y) {
         var button = textureElement(x, y, ADJUST_BUTTON_SIZE, ADJUST_BUTTON_SIZE, IGuiTexture.EMPTY,
                 null, null, null, null).style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
@@ -735,6 +735,12 @@ public final class KERMachineBlockUIFactory {
             if (machine.isAdjustRowLocked(row)) return;
             int mode = event.isShiftDown() ? delta : 0;
             machine.rpcToServer("rpcAdjustRange", row, delta, mode);
+        });
+        button.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> {
+            if (machine.isAdjustRowLocked(row)) {
+                event.hoverTooltips = HoverTooltips.create(
+                        ComponentHelper.translated("kenergyengineering.info.adjust.locked"));
+            }
         });
         syncTexture(button, () -> fullTexture(
                 delta > 0

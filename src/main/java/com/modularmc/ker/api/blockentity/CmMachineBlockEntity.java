@@ -1428,14 +1428,14 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         return ADJUST_BASE_CAP;
     }
 
-    /** 指定行是否只读：Y 轴自动的设备锁住 Y 半径与 Y 偏移两行。 */
+    /** 指定行是否只读：Y 轴自动的设备仅锁住 Y 半径；偏移三行保持可调。 */
     public boolean isAdjustRowLocked(int row) {
-        return autoYRange() && (row == ADJUST_ROW_RANGE_Y || row == ADJUST_ROW_OFFSET_Y);
+        return autoYRange() && row == ADJUST_ROW_RANGE_Y;
     }
 
-    /** 指定行是否把加减按钮从面板上摘掉。默认跟随 {@link #isAdjustRowLocked(int)}。 */
+    /** 只读行仍保留按钮（不隐藏、不改色），仅悬停提示并由服务端拒绝；默认一律显示。 */
     public boolean hidesAdjustRowButton(int row) {
-        return isAdjustRowLocked(row);
+        return false;
     }
 
     /** 工作盒中心 X：机器自身 + X 偏移。 */
@@ -1479,7 +1479,10 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
 
     public int adjustMinY() {
         if (autoYRange()) {
-            return autoRangeMinY();
+            int lo = level == null ? Integer.MIN_VALUE : level.getMinY();
+            int hi = level == null ? Integer.MAX_VALUE : level.getMaxY();
+            int minY = Math.min(autoRangeMinY(), autoRangeMaxY()) + offsetY;
+            return Math.max(lo, Math.min(hi, minY));
         }
         int cy = worldPosition.getY() + offsetY;
         return cy - (adjustSpanY() - 1) / 2;
@@ -1487,7 +1490,11 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
 
     public int adjustMaxY() {
         if (autoYRange()) {
-            return Math.max(autoRangeMinY(), autoRangeMaxY());
+            int lo = level == null ? Integer.MIN_VALUE : level.getMinY();
+            int hi = level == null ? Integer.MAX_VALUE : level.getMaxY();
+            int maxY = Math.max(autoRangeMinY(), autoRangeMaxY()) + offsetY;
+            int clampedMin = adjustMinY();
+            return Math.max(clampedMin, Math.max(lo, Math.min(hi, maxY)));
         }
         return adjustMinY() + adjustSpanY() - 1;
     }
@@ -1496,14 +1503,14 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     public int adjustOffsetCap(int row) {
         int range = switch (row) {
             case 3 -> adjustSpanX();
-            case 4 -> adjustSpanY();
+            case 4 -> autoYRange() ? Math.max(1, autoRangeMaxY() - autoRangeMinY() + 1) : adjustSpanY();
             case 5 -> adjustSpanZ();
             default -> ADJUST_RANGE_MAX;
         };
         return Math.min(ADJUST_RANGE_MAX, Math.max(1, range));
     }
 
-    /** 范围调节面板驱动的工作盒；Y 自动接管的机型忽略 rangeY 与 offsetY。 */
+    /** 范围调节面板驱动的工作盒；Y 自动接管的机型忽略 rangeY，但 offsetY 仍平移自动 Y 边界。 */
     public AdjustBounds adjustedBounds() {
         return new AdjustBounds(
                 new BlockPos(adjustMinX(), adjustMinY(), adjustMinZ()),
@@ -1520,7 +1527,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
 
     /**
      * 收尾钳位：范围钳 1..adjustRangeCap，偏移按同轴上上限收回。
-     * 只在越界时写字段；Y 自动接管的机型不动 rangeY / offsetY。
+     * 只在越界时写字段；Y 自动接管的机型不动 rangeY 但仍钳位 offsetY。
      */
     protected void clampAdjustFields() {
         int cap = Math.max(1, Math.min(ADJUST_RANGE_MAX, adjustRangeCap));
@@ -1529,10 +1536,8 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         if (!autoYRange() && (rangeY < 1 || rangeY > cap)) rangeY = Math.max(1, Math.min(rangeY, cap));
         int capX = adjustOffsetCap(3);
         if (offsetX < -capX || offsetX > capX) offsetX = Math.max(-capX, Math.min(offsetX, capX));
-        if (!autoYRange()) {
-            int capY = adjustOffsetCap(4);
-            if (offsetY < -capY || offsetY > capY) offsetY = Math.max(-capY, Math.min(offsetY, capY));
-        }
+        int capY = adjustOffsetCap(4);
+        if (offsetY < -capY || offsetY > capY) offsetY = Math.max(-capY, Math.min(offsetY, capY));
         int capZ = adjustOffsetCap(5);
         if (offsetZ < -capZ || offsetZ > capZ) offsetZ = Math.max(-capZ, Math.min(offsetZ, capZ));
     }
