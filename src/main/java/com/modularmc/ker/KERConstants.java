@@ -79,8 +79,10 @@ public class KERConstants {
     public static final Identifier CHANNEL_CREATE_HOVER = KER.id("textures/gui/buttons/channel_create_hover.png");
     public static final Identifier CHANNEL_DELETE_NORMAL = KER.id("textures/gui/buttons/channel_delete_normal.png");
     public static final Identifier CHANNEL_DELETE_HOVER = KER.id("textures/gui/buttons/channel_delete_hover.png");
-    public static final Identifier CHANNEL_DISCONNECT_NORMAL = KER.id("textures/gui/buttons/channel_disconnect_normal.png");
-    public static final Identifier CHANNEL_DISCONNECT_HOVER = KER.id("textures/gui/buttons/channel_disconnect_hover.png");
+    public static final Identifier CHANNEL_VISIBILITY_PUBLIC_NORMAL = KER.id("textures/gui/buttons/channel_visibility_public_normal.png");
+    public static final Identifier CHANNEL_VISIBILITY_PUBLIC_HOVER = KER.id("textures/gui/buttons/channel_visibility_public_hover.png");
+    public static final Identifier CHANNEL_VISIBILITY_PRIVATE_NORMAL = KER.id("textures/gui/buttons/channel_visibility_private_normal.png");
+    public static final Identifier CHANNEL_VISIBILITY_PRIVATE_HOVER = KER.id("textures/gui/buttons/channel_visibility_private_hover.png");
 
     // 机器 / JEI / XEI 共用素材族
     public static final Identifier JEI_HANDLER_MODULAR = KER.id("textures/gui/panels/recipe_bg.png"); // 底图：上层 150x50，精炼机下层 170x50

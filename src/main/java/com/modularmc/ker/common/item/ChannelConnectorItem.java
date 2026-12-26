@@ -92,7 +92,7 @@ public class ChannelConnectorItem extends KERBaseItem {
             boolean joined = true;
             if (config.channelId() != null && !config.channelId().isEmpty()) {
                 try {
-                    joined = channel.join(config.channelId());
+                    joined = channel.join(config.channelId(), player.getUUID());
                 } catch (RuntimeException ex) {
                     joined = false;
                 }

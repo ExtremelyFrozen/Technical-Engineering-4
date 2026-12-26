@@ -11,6 +11,7 @@ import com.modularmc.ker.common.blockentity.TransferNetworks;
 import com.modularmc.ker.common.channel.ChannelKey;
 import com.modularmc.ker.common.channel.ChannelRegistry;
 import com.modularmc.ker.common.channel.ChannelType;
+import com.modularmc.ker.common.channel.ChannelVisibility;
 import com.modularmc.ker.common.channel.SharedStorage;
 import com.modularmc.ker.utils.ComponentHelper;
 
@@ -42,9 +43,11 @@ import com.lowdragmc.lowdraglib2.syncdata.annotation.Persisted;
 import com.lowdragmc.lowdraglib2.syncdata.annotation.RPCMethod;
 import com.lowdragmc.lowdraglib2.syncdata.rpc.RPCSender;
 import dev.vfyjxf.taffy.style.TaffyPosition;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
@@ -174,6 +177,14 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
      * @return true 表示接入成功
      */
     public boolean join(String name) {
+        return join(name, null);
+    }
+
+    /**
+     * 带操作者校验的接入入口（UI / 连接器使用）：私有频道仅所有者可接入；
+     * playerId 为 null 时保持内部/测试直连语义（不校验可见性）。
+     */
+    public boolean join(String name, @Nullable UUID playerId) {
         if (level == null || level.isClientSide()) {
             return false;
         }
@@ -187,10 +198,17 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
         if (reg == null) {
             return false;
         }
+        ChannelKey key = channelKey(name);
+        // 已存在的私有频道：非所有者直接拒绝，且不得先退出旧频道。
+        if (reg.get(key) != null && playerId != null && !reg.isVisibleTo(key, playerId.toString())) {
+            return false;
+        }
         if (isJoined()) {
             leave();
         }
-        ChannelKey key = channelKey(name);
+        if (reg.get(key) == null) {
+            reg.getOrCreate(key, ChannelVisibility.PUBLIC, null);
+        }
         reg.join(key, memberId());
         channelId = name;
         joinedMemberCount = reg.memberCount(key);
@@ -657,7 +675,7 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
         // LDLib2 中 C→S RPC 在服务端执行时 sender 为 ofClient(player)：isRemote()=true、asPlayer()=玩家
         // （isServer() 仅对 S→C 方向为 true，此处用于 C→S 会永远不执行）。
         if (sender.isRemote() && sender.asPlayer() != null) {
-            rpcToPlayer(sender.asPlayer(), "rpcSyncChannelDirectory", encodeDirectory());
+            rpcToPlayer(sender.asPlayer(), "rpcSyncChannelDirectory", encodeDirectory(sender.asPlayer()));
         }
     }
 
@@ -669,28 +687,31 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
         }
     }
 
-    /** C→S：创建频道（命名）。 */
+    /** C→S：创建频道（命名 + 可见性，visibility: 1=公开 0=私有）。 */
     @RPCMethod
-    public void rpcCreateChannel(RPCSender sender, String name) {
+    public void rpcCreateChannel(RPCSender sender, String name, int visibility) {
         // 同 rpcRequestChannelDirectory：C→S 方向服务端执行时 isRemote()=true。
-        if (!sender.isRemote() || !isValidChannelName(name)) {
+        if (!sender.isRemote() || !isValidChannelName(name) || sender.asPlayer() == null) {
             return;
         }
         ChannelRegistry reg = registry();
         if (reg == null) {
             return;
         }
-        reg.getOrCreate(channelKey(name));
+        ChannelKey key = channelKey(name);
+        if (reg.get(key) == null) {
+            reg.getOrCreate(key, ChannelVisibility.fromWire(visibility), sender.asPlayer().getUUID().toString());
+        }
         pushDirectory(sender.asPlayer());
     }
 
     /** C→S：接入频道。 */
     @RPCMethod
     public void rpcJoinChannel(RPCSender sender, String name) {
-        if (!sender.isRemote() || !isValidChannelName(name)) {
+        if (!sender.isRemote() || !isValidChannelName(name) || sender.asPlayer() == null) {
             return;
         }
-        if (join(name)) {
+        if (join(name, sender.asPlayer().getUUID())) {
             pushDirectory(sender.asPlayer());
         }
     }
@@ -706,18 +727,34 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
         }
     }
 
+    /** C→S：切换当前频道可见性（1=公开 0=私有），仅所有者可操作。 */
+    @RPCMethod
+    public void rpcSetChannelVisibility(RPCSender sender, int visibility) {
+        if (!sender.isRemote() || sender.asPlayer() == null) {
+            return;
+        }
+        ChannelRegistry reg = registry();
+        ChannelKey key = joinedKey();
+        if (reg == null || key == null) {
+            return;
+        }
+        if (reg.setVisibility(key, sender.asPlayer().getUUID().toString(), ChannelVisibility.fromWire(visibility))) {
+            pushDirectory(sender.asPlayer());
+        }
+    }
+
     /**
      * C→S：删除当前接入频道。仅空频道可删（共享内容全空且无其他成员，操作者自身除外）；
      * 非空频道不执行、频道保留。操作者自身也是成员——先退出清空成员集再删；成功后推送目录同步。
      */
     @RPCMethod
     public void rpcDeleteChannel(RPCSender sender) {
-        if (!sender.isRemote()) {
+        if (!sender.isRemote() || sender.asPlayer() == null) {
             return;
         }
         ChannelRegistry reg = registry();
         ChannelKey key = joinedKey();
-        if (reg == null || key == null) {
+        if (reg == null || key == null || !reg.canManage(key, sender.asPlayer().getUUID().toString())) {
             return;
         }
         SharedStorage storage = reg.get(key);
@@ -738,21 +775,31 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
 
     private void pushDirectory(ServerPlayer player) {
         if (player != null) {
-            rpcToPlayer(player, "rpcSyncChannelDirectory", encodeDirectory());
+            rpcToPlayer(player, "rpcSyncChannelDirectory", encodeDirectory(player));
         }
     }
 
-    private String encodeDirectory() {
+    /**
+     * 仅输出查看者可见的频道：name:members:public:owned;
+     * public/owned 均为 1/0，其中 owned 表示该查看者是否可管理此频道。
+     */
+    private String encodeDirectory(@Nullable ServerPlayer viewer) {
         ChannelRegistry reg = registry();
         if (reg == null) {
             return "";
         }
+        String viewerId = viewer == null ? null : viewer.getUUID().toString();
         StringBuilder sb = new StringBuilder();
         for (ChannelKey key : reg.listChannels(channelType())) {
+            if (!reg.isVisibleTo(key, viewerId)) {
+                continue;
+            }
             if (sb.length() > 0) {
                 sb.append(';');
             }
-            sb.append(key.name()).append(':').append(reg.memberCount(key));
+            sb.append(key.name()).append(':').append(reg.memberCount(key))
+                    .append(':').append(reg.visibility(key).wireValue())
+                    .append(':').append(reg.canManage(key, viewerId) ? 1 : 0);
         }
         return sb.toString();
     }
@@ -766,12 +813,15 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
             if (part.isEmpty()) {
                 continue;
             }
-            int idx = part.lastIndexOf(':');
-            if (idx <= 0 || idx >= part.length() - 1) {
+            String[] fields = part.split(":", -1);
+            if (fields.length < 2 || fields[0].isEmpty()) {
                 continue;
             }
             try {
-                entries.add(new ChannelEntry(part.substring(0, idx), Integer.parseInt(part.substring(idx + 1))));
+                int members = Integer.parseInt(fields[1]);
+                boolean isPublic = fields.length < 3 || "1".equals(fields[2]);
+                boolean owned = fields.length >= 4 && "1".equals(fields[3]);
+                entries.add(new ChannelEntry(fields[0], members, isPublic, owned));
             } catch (NumberFormatException ignored) {
                 // 防御性解析：跳过损坏片段（服务端编码受频道名正则约束，正常不会出现）
             }
@@ -779,7 +829,17 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
         return entries;
     }
 
-    private record ChannelEntry(String name, int members) {}
+    @Nullable
+    private static ChannelEntry findEntry(List<ChannelEntry> entries, String name) {
+        for (ChannelEntry entry : entries) {
+            if (entry.name().equals(name)) {
+                return entry;
+            }
+        }
+        return null;
+    }
+
+    private record ChannelEntry(String name, int members, boolean isPublic, boolean owned) {}
 
     // ───── UI ─────
 
@@ -904,7 +964,9 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
                     var entry = entries.get(entryIndex);
                     event.hoverTooltips = HoverTooltips.create(
                             Component.literal(entry.name()).withStyle(ChatFormatting.WHITE),
-                            Component.literal("(" + entry.members() + ")").withStyle(ChatFormatting.GRAY));
+                            Component.literal("(" + entry.members() + ")").withStyle(ChatFormatting.GRAY),
+                            ComponentHelper.translated(entry.isPublic() ? ChatFormatting.GREEN : ChatFormatting.GOLD,
+                                    entry.isPublic() ? "channel.visibility.public" : "channel.visibility.private"));
                 }
             });
             var label = new Label();
@@ -984,7 +1046,7 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
         createButton.setOnClick(event -> {
             String name = nameField.getValue() == null ? "" : nameField.getValue().trim();
             if (!name.isEmpty()) {
-                rpcToServer("rpcCreateChannel", name);
+                rpcToServer("rpcCreateChannel", name, state.createPublic ? 1 : 0);
             }
         });
         createButton.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> event.hoverTooltips = HoverTooltips.create(ComponentHelper.translated(ComponentHelper.getKey("channel.create"))));
@@ -1016,10 +1078,29 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
             }
         });
 
-        // 断开 leave（操作区主按钮，col4 断连图标）：退出当前频道 rpcLeaveChannel。仅已接入时显示。
-        var leaveButton = channelSheetButton(130, 53, KERConstants.CHANNEL_DISCONNECT_NORMAL, KERConstants.CHANNEL_DISCONNECT_HOVER);
-        leaveButton.setOnClick(event -> rpcToServer("rpcLeaveChannel"));
-        leaveButton.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> event.hoverTooltips = HoverTooltips.create(ComponentHelper.translated(ComponentHelper.getKey("channel.leave"))));
+        // 公开/私有切换（原断开按钮槽位复用）：未接入时决定新建频道可见性；
+        // 已接入时切换当前频道可见性，仅所有者生效（非所有者保持图案不置灰，tooltip 说明）。
+        var visibilityButton = channelSheetButton(130, 53,
+                KERConstants.CHANNEL_VISIBILITY_PRIVATE_NORMAL, KERConstants.CHANNEL_VISIBILITY_PRIVATE_HOVER);
+        visibilityButton.setOnClick(event -> {
+            var entries = parseDirectory();
+            if (!isJoined()) {
+                state.createPublic = !state.createPublic;
+                return;
+            }
+            var current = findEntry(entries, channelId);
+            if (current != null && current.owned()) {
+                rpcToServer("rpcSetChannelVisibility", current.isPublic() ? 0 : 1);
+            }
+        });
+        visibilityButton.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> {
+            var entries = parseDirectory();
+            boolean joinedNow = isJoined();
+            var current = joinedNow ? findEntry(entries, channelId) : null;
+            boolean isPublic = joinedNow ? (current != null && current.isPublic()) : state.createPublic;
+            boolean canToggle = !joinedNow || (current != null && current.owned());
+            event.hoverTooltips = HoverTooltips.create(visibilityTooltip(joinedNow, isPublic, canToggle).toArray(new Component[0]));
+        });
 
         // ✕删除（col3，操作区中位）：仅空频道（无其他成员）且操作者是频道成员（当前已接入）时显示
         // （update 闭包刷新）。
@@ -1030,10 +1111,11 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
 
         root.addChild(nameField);
         root.addChild(createButton);
-        root.addChild(leaveButton);
+        root.addChild(visibilityButton);
         root.addChild(deleteButton);
         root.addChild(currentLabel);
 
+        boolean[] renderedVisibilityPublic = {false};
         Runnable update = () -> {
             var entries = parseDirectory();
             boolean joined = isJoined();
@@ -1068,10 +1150,23 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
                 currentLabel.setText(ComponentHelper.translated(ComponentHelper.getKey("channel.not_joined"))
                         .withStyle(ChatFormatting.GRAY));
             }
-            leaveButton.setDisplay(joined);
-            // 删除按钮（操作区 ✕ 单入口）显示条件：操作者是频道成员（已接入）且当前频道为空
+            boolean visibilityPublic;
+            boolean visibilityManageable;
+            if (joined) {
+                var currentEntry = findEntry(entries, channelId);
+                visibilityPublic = currentEntry != null && currentEntry.isPublic();
+                visibilityManageable = currentEntry != null && currentEntry.owned();
+            } else {
+                visibilityPublic = state.createPublic;
+                visibilityManageable = true;
+            }
+            if (visibilityPublic != renderedVisibilityPublic[0]) {
+                applyVisibilityButtonStyle(visibilityButton, visibilityPublic);
+                renderedVisibilityPublic[0] = visibilityPublic;
+            }
+            // 删除按钮（操作区 ✕ 单入口）显示条件：操作者是频道成员（已接入）、有管理权且当前频道为空
             // （目录成员数 ≤1，无其他成员）
-            boolean deletable = joined && entries.stream()
+            boolean deletable = joined && visibilityManageable && entries.stream()
                     .anyMatch(e -> e.name().equals(channelId) && e.members() <= 1);
             deleteButton.setDisplay(deletable);
         };
@@ -1145,6 +1240,33 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
         return element;
     }
 
+    /** 频道可见性切换按钮 tooltip：标题 + 当前状态 + 操作说明/无权限说明。 */
+    private static List<Component> visibilityTooltip(boolean joined, boolean isPublic, boolean canToggle) {
+        List<Component> lines = new ArrayList<>(4);
+        lines.add(ComponentHelper.translated(ChatFormatting.GOLD, ComponentHelper.getKey("channel.visibility.title")));
+        lines.add(ComponentHelper.translated(isPublic ? ChatFormatting.GREEN : ChatFormatting.GOLD,
+                ComponentHelper.getKey(isPublic ? "channel.visibility.public" : "channel.visibility.private")));
+        if (!canToggle) {
+            lines.add(ComponentHelper.translated(ChatFormatting.GRAY, ComponentHelper.getKey("channel.visibility.only_owner")));
+        } else if (!joined) {
+            lines.add(ComponentHelper.translated(ChatFormatting.GRAY, ComponentHelper.getKey("channel.visibility.create_hint")));
+        } else {
+            lines.add(ComponentHelper.translated(ChatFormatting.GRAY, ComponentHelper.getKey("channel.visibility.switch_hint")));
+        }
+        return lines;
+    }
+
+    /** 二态切换按钮换图：公开/私有各自 normal+hover 资源对。 */
+    private static void applyVisibilityButtonStyle(Button button, boolean isPublic) {
+        Identifier normal = isPublic ? KERConstants.CHANNEL_VISIBILITY_PUBLIC_NORMAL : KERConstants.CHANNEL_VISIBILITY_PRIVATE_NORMAL;
+        Identifier hover = isPublic ? KERConstants.CHANNEL_VISIBILITY_PUBLIC_HOVER : KERConstants.CHANNEL_VISIBILITY_PRIVATE_HOVER;
+        button.buttonStyle(style -> {
+            style.baseTexture(buttonSprite(normal));
+            style.hoverTexture(buttonSprite(hover));
+            style.pressedTexture(buttonSprite(hover));
+        });
+    }
+
     /** 频道面板图标按钮（12x12）：LDLib2 Button 组件 + buttonStyle 三态（base=normal、hover=hover、pressed 复用 hover）。 */
     private static Button channelSheetButton(int x, int y, Identifier normal, Identifier hover) {
         var button = new Button();
@@ -1192,6 +1314,8 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
     private static final class ChannelUIState {
 
         private int cursorFrom;
+        /** 未接入时新建频道的可见性选择；默认私有。 */
+        private boolean createPublic;
 
         static ChannelUIState of(BlockUIMenuType.BlockUIHolder holder) {
             // UI 实例局部状态：每次打开 GUI 滚动位置从 0 开始，避免跨会话/跨方块残留

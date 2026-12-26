@@ -815,9 +815,9 @@ class P3NetworkContractTest {
             var src = readMainSource(ABSTRACT_SRC);
             assertTrue(src.contains("protected abstract void pushLocalToShared();"),
                     "P3-T8: pushLocalToShared must exist per storage type");
-            int joinIdx = src.indexOf("public boolean join(String name)");
+            int joinIdx = src.indexOf("public boolean join(String name, @Nullable UUID playerId)");
             assertTrue(joinIdx >= 0);
-            String joinBody = src.substring(joinIdx, Math.min(src.length(), joinIdx + 700));
+            String joinBody = src.substring(joinIdx, Math.min(src.length(), joinIdx + 1400));
             assertTrue(joinBody.contains("pushLocalToShared()"),
                     "P3-T8: join must merge local content into shared");
             int leaveIdx = src.indexOf("public boolean leave()");
@@ -974,8 +974,9 @@ class P3NetworkContractTest {
                     "P3-T8: scroll-up must define normal/hover pair");
             assertTrue(src.contains("CHANNEL_SCROLL_DOWN_NORMAL") && src.contains("CHANNEL_SCROLL_DOWN_HOVER"),
                     "P3-T8: scroll-down must define normal/hover pair");
-            assertTrue(src.contains("CHANNEL_DISCONNECT_NORMAL") && src.contains("CHANNEL_DISCONNECT_HOVER"),
-                    "P3-T8: leave/disconnect must define normal/hover pair");
+            assertTrue(src.contains("CHANNEL_VISIBILITY_PRIVATE_NORMAL") && src.contains("CHANNEL_VISIBILITY_PRIVATE_HOVER")
+                            && src.contains("CHANNEL_VISIBILITY_PUBLIC_NORMAL") && src.contains("CHANNEL_VISIBILITY_PUBLIC_HOVER"),
+                    "P3-T8: visibility toggle must define private/public × normal/hover texture pairs");
         }
 
         @Test

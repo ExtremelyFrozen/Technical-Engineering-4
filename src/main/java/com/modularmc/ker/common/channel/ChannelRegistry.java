@@ -8,6 +8,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -15,6 +16,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -36,12 +38,16 @@ public final class ChannelRegistry extends SavedData {
     // 注意：CODEC 必须先于 TYPE 声明。Java 静态字段按声明顺序初始化，
     // 若 TYPE 先引用 CODEC，捕获到的将是 null，导致保存时 encodeUnchecked NPE。
 
-    private record Entry(ChannelKey key, SharedStorage storage, Set<String> memberIds) {
+    private record Entry(ChannelKey key, SharedStorage storage, Set<String> memberIds,
+                         ChannelVisibility visibility, Optional<String> owner) {
 
         private static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 ChannelKey.CODEC.fieldOf("key").forGetter(Entry::key),
                 SharedStorage.codec().fieldOf("storage").forGetter(Entry::storage),
-                Codec.STRING.listOf().xmap(list -> (Set<String>) new HashSet<>(list), list -> new ArrayList<>(list)).fieldOf("members").forGetter(Entry::memberIds)).apply(instance, Entry::new));
+                Codec.STRING.listOf().xmap(list -> (Set<String>) new HashSet<>(list), list -> new ArrayList<>(list)).fieldOf("members").forGetter(Entry::memberIds),
+                ChannelVisibility.CODEC.optionalFieldOf("visibility", ChannelVisibility.PUBLIC).forGetter(Entry::visibility),
+                Codec.STRING.optionalFieldOf("owner").forGetter(Entry::owner)
+        ).apply(instance, Entry::new));
     }
 
     public static final Codec<ChannelRegistry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -54,6 +60,8 @@ public final class ChannelRegistry extends SavedData {
 
     private final Map<ChannelKey, SharedStorage> storages = new LinkedHashMap<>();
     private final Map<ChannelKey, Set<String>> members = new HashMap<>();
+    private final Map<ChannelKey, ChannelVisibility> visibilities = new HashMap<>();
+    private final Map<ChannelKey, String> owners = new HashMap<>();
 
     /**
      * 获取（懒加载）全局频道注册表。任何维度均可调用；数据统一持久化在主世界。
@@ -63,16 +71,84 @@ public final class ChannelRegistry extends SavedData {
     }
 
     public SharedStorage getOrCreate(ChannelKey key) {
-        return storages.computeIfAbsent(key, k -> {
-            SharedStorage storage = switch (k.type()) {
-                case ITEM -> SharedStorage.forItem();
-                case FLUID -> SharedStorage.forFluid();
-                case ENERGY -> SharedStorage.forEnergy();
-            };
-            // 共享存储内容变化 → 存档脏标记（事件驱动保存）
-            storage.setChangeListener(this::setDirty);
-            return storage;
-        });
+        return getOrCreate(key, ChannelVisibility.PUBLIC, null);
+    }
+
+    /**
+     * 获取或创建频道，并仅在新建时写入可见性与所有者（已存在的频道保持原元数据，
+     * 防止同名覆盖或越权改归属）。
+     */
+    public SharedStorage getOrCreate(ChannelKey key, ChannelVisibility visibility, @Nullable String owner) {
+        SharedStorage existing = storages.get(key);
+        if (existing != null) {
+            return existing;
+        }
+        SharedStorage storage = switch (key.type()) {
+            case ITEM -> SharedStorage.forItem();
+            case FLUID -> SharedStorage.forFluid();
+            case ENERGY -> SharedStorage.forEnergy();
+        };
+        // 共享存储内容变化 → 存档脏标记（事件驱动保存）
+        storage.setChangeListener(this::setDirty);
+        storages.put(key, storage);
+        visibilities.put(key, visibility == null ? ChannelVisibility.PUBLIC : visibility);
+        if (owner != null && !owner.isEmpty()) {
+            owners.put(key, owner);
+        }
+        setDirty();
+        return storage;
+    }
+
+    public ChannelVisibility visibility(ChannelKey key) {
+        return visibilities.getOrDefault(key, ChannelVisibility.PUBLIC);
+    }
+
+    /** 频道所有者 UUID 字符串；旧存档无主频道返回 null。 */
+    @Nullable
+    public String owner(ChannelKey key) {
+        return owners.get(key);
+    }
+
+    /** 公开频道人人可见；私有频道仅所有者可见（查看者缺失时按不可见处理）。 */
+    public boolean isVisibleTo(ChannelKey key, @Nullable String viewerId) {
+        if (visibility(key) == ChannelVisibility.PUBLIC) {
+            return true;
+        }
+        return viewerId != null && viewerId.equals(owners.get(key));
+    }
+
+    /**
+     * 是否可管理频道（切换可见性、删除等）：有主频道仅所有者可管理；
+     * 旧存档无主公开频道沿用旧行为，任何接入者都可管理，首次改可见性时认领所有者。
+     */
+    public boolean canManage(ChannelKey key, @Nullable String actorId) {
+        if (actorId == null) {
+            return false;
+        }
+        String owner = owners.get(key);
+        if (owner != null) {
+            return owner.equals(actorId);
+        }
+        return visibility(key) == ChannelVisibility.PUBLIC;
+    }
+
+    /**
+     * 修改频道可见性。仅所有者可改；旧无主公开频道由首次操作者认领所有者。
+     *
+     * @return true 表示权限通过且可见性已写入
+     */
+    public boolean setVisibility(ChannelKey key, String actorId, ChannelVisibility visibility) {
+        if (storages.get(key) == null || visibility == null || !canManage(key, actorId)) {
+            return false;
+        }
+        if (owners.get(key) == null) {
+            owners.put(key, actorId);
+        }
+        if (visibilities.put(key, visibility) == visibility) {
+            return false;
+        }
+        setDirty();
+        return true;
     }
 
     public SharedStorage get(ChannelKey key) {
@@ -147,6 +223,8 @@ public final class ChannelRegistry extends SavedData {
         }
         storages.remove(key);
         members.remove(key);
+        visibilities.remove(key);
+        owners.remove(key);
         setDirty();
         return true;
     }
@@ -154,7 +232,9 @@ public final class ChannelRegistry extends SavedData {
     private List<Entry> encodeEntries() {
         List<Entry> entries = new ArrayList<>(storages.size());
         for (Map.Entry<ChannelKey, SharedStorage> e : storages.entrySet()) {
-            entries.add(new Entry(e.getKey(), e.getValue(), members.getOrDefault(e.getKey(), Set.of())));
+            ChannelKey key = e.getKey();
+            entries.add(new Entry(key, e.getValue(), members.getOrDefault(key, Set.of()),
+                    visibility(key), Optional.ofNullable(owners.get(key))));
         }
         return entries;
     }
@@ -162,8 +242,11 @@ public final class ChannelRegistry extends SavedData {
     private static ChannelRegistry decodeEntries(List<Entry> entries) {
         ChannelRegistry registry = new ChannelRegistry();
         for (Entry entry : entries) {
-            registry.storages.put(entry.key(), entry.storage());
-            registry.members.put(entry.key(), new HashSet<>(entry.memberIds()));
+            ChannelKey key = entry.key();
+            registry.storages.put(key, entry.storage());
+            registry.members.put(key, new HashSet<>(entry.memberIds()));
+            registry.visibilities.put(key, entry.visibility());
+            entry.owner().filter(owner -> !owner.isEmpty()).ifPresent(owner -> registry.owners.put(key, owner));
             entry.storage().refreshMemberCount(entry.memberIds().size());
             entry.storage().setChangeListener(registry::setDirty);
         }

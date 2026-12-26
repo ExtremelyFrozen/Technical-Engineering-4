@@ -133,6 +133,13 @@ public final class KERLangHandler {
         add("channel.current", "Current: ", "当前频道: ");
         add("channel.delete", "Delete", "删除");
         add("channel.none", "(none)", "(无)");
+        // 公开/私有频道可见性：右侧切换按钮 tooltip 与频道条目状态提示
+        add("channel.visibility.title", "Channel visibility", "频道可见性");
+        add("channel.visibility.public", "Public", "公开");
+        add("channel.visibility.private", "Private", "私有");
+        add("channel.visibility.only_owner", "Only the channel owner can change this", "仅频道所有者可切换");
+        add("channel.visibility.create_hint", "Sets the visibility of the next channel you create", "决定下一个新建频道的可见性");
+        add("channel.visibility.switch_hint", "Click to toggle public/private", "点击切换公开/私有");
         // 操作区「当前频道」紧凑显示：未接入状态（可见文本，tooltip 仍用 channel.current+none 全格式）
         add("channel.not_joined", "Not joined", "未接入");
         // Jade 集成：频道接入状态高亮（ChannelJadeProvider tooltip）
