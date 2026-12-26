@@ -205,7 +205,7 @@ public final class KERLangHandler {
         add("stream_levelup.0", "In machines:", "在机器中：");
         add("stream_levelup.1", "Energy transfer upgrade, pending redesign", "能量传输升级，待重新定义");
         add("press_levelup.0", "In pulverizer:", "在粉碎机中：");
-        add("press_levelup.1", "Byproduct chance x50%", "副产概率 ×50%");
+        add("press_levelup.1", "Byproduct chance x50%%", "副产概率 ×50%%");
         add("press_levelup.2", "Byproduct output x3", "副产物产出量 ×3");
         add("filter_levelup.0", "In pulverizer:", "在粉碎机中：");
         add("filter_levelup.1", "Byproduct chance x200% (capped at 100%)", "副产概率 ×200%（上限 100%）");
@@ -213,7 +213,7 @@ public final class KERLangHandler {
         add("oddgrowth_levelup.1", "Growth targets 1 random crop in 8 neighbours", "催生目标 周围8格随机1株作物");
         add("oddgrowth_levelup.2", "Growth ticks +1", "生长刻度 +1");
         add("resprout_levelup.0", "In farm manager:", "在农场管理器中：");
-        add("resprout_levelup.1", "Reseed chance +25%", "蔓延概率 +25%");
+        add("resprout_levelup.1", "Reseed chance +25%%", "蔓延概率 +25%%");
         add("resprout_levelup.2", "Reseed targets 4 adjacent empty farmland", "蔓延目标 周围4格空耕地");
         add("resprout_levelup.3", "Seed consumption none", "种子消耗 无");
     }
