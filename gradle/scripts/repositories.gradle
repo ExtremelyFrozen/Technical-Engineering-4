@@ -102,4 +102,8 @@ repositories {
         forRepository { maven { url = "https://maven.shedaniel.me/" } }
         filter { includeGroup("me.shedaniel.cloth") }
     }
+    exclusiveContent { // MCTest — dev-only agent 自动化测试 mod
+        forRepository { maven { url = "https://maven.coolerpromc.com/releases/" } }
+        filter { includeGroup("com.coolerpromc.mctest") }
+    }
 }
