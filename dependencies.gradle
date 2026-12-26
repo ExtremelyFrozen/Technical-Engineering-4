@@ -68,8 +68,6 @@ dependencies {
     clientLocalRuntime(forge.jei.neoforge.impl)
     clientLocalRuntime(forge.jade)
     clientLocalRuntime(forge.modernui)
-    // Bedrock Creative Tabs —— 可选兼容（创造栏同类型物品折叠，仅 dev 运行验证）
-    clientLocalRuntime("curse.maven:bedrock-creative-tabs-1733490:9329888")
     // clientLocalRuntime(forge.sodium)
     // clientLocalRuntime(forge.iris)
     // clientLocalRuntime("maven.modrinth:itemzoomer:2.0.1-1.21.1")

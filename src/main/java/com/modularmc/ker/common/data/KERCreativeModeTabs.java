@@ -59,11 +59,7 @@ public class KERCreativeModeTabs {
         return section.add(() -> new ItemStack(block.get()));
     }
 
-    /**
-     * Adds one collapsible group (Fancy Tab Sections {@link ExpandableSlot}) to a section.
-     * Bedrock Creative Tabs only folds vanilla display items and cannot see FTS sections,
-     * so the same grouping data is rendered with FTS's native expandable slot instead.
-     */
+    /** Adds one collapsible group using Fancy Tab Sections' native {@link ExpandableSlot}. */
     private static void addGroup(SectionColored section, String groupKey,
                                  List<DeferredHolder<Item, ? extends Item>> members) {
         if (members.isEmpty()) return;
@@ -249,7 +245,7 @@ public class KERCreativeModeTabs {
         FancyTabSections.addSection(MAIN_TAB_ID, tools);
     }
 
-    // ── Title / section / Bedrock group translations ──────────────
+    // ── Title / section / creative group translations ─────────────
     static {
         ZH_NAMES.put("itemGroup." + KER.MOD_ID + ".main", "科能工程:再技术化");
         EN_NAMES.put("itemGroup." + KER.MOD_ID + ".main", "Kenergy Engineering: Retechnicalized");
