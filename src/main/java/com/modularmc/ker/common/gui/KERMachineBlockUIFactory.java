@@ -1657,16 +1657,8 @@ public final class KERMachineBlockUIFactory {
 
     @Nullable
     private static Direction logicalDirection(CmMachineBlockEntity machine, int logicalSide) {
-        Direction facing = Direction.from3DDataValue(machine.facingVal);
-        return switch (logicalSide) {
-            case 0 -> facing;
-            case 1 -> facing.getOpposite();
-            case 2 -> facing.getClockWise();
-            case 3 -> facing.getCounterClockWise();
-            case 4 -> Direction.UP;
-            case 5 -> Direction.DOWN;
-            default -> null;
-        };
+        // 经统一映射处理六向方块（频道方块可朝上/朝下），避免对 UP/DOWN 调用 getClockWise 崩溃。
+        return CmMachineBlockEntity.faceForLogicalSide(machine.getFacing(), logicalSide);
     }
 
     private static Supplier<List<Component>> fuelTooltip(CmMachineBlockEntity machine, boolean displayValue) {
