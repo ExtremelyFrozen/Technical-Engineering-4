@@ -60,9 +60,6 @@ public class KERConstants {
     public static final Identifier ICON_FACE_ACTIVE_IN = KER.id("textures/gui/icons/face_active_in.png");
     public static final Identifier ICON_FACE_ACTIVE_OUT = KER.id("textures/gui/icons/face_active_out.png");
     public static final Identifier ICON_FACE_ALL_OFF = KER.id("textures/gui/icons/face_all_off.png");
-    /** 熔炼机物品输入均分开关：三横等宽条=开启均分，单横条=关闭按序优先填充。 */
-    public static final Identifier ICON_BALANCE_ON = KER.id("textures/gui/icons/balance_on.png"); // 16x16
-    public static final Identifier ICON_BALANCE_OFF = KER.id("textures/gui/icons/balance_off.png"); // 16x16
 
     // 频道面板素材（底图在 panels/，按钮与接入状态在 buttons/）
     public static final Identifier CHANNEL_LIST_BG = KER.id("textures/gui/panels/channel_list_bg.png"); // 69x73

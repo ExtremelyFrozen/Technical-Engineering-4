@@ -10,7 +10,6 @@ import com.modularmc.ker.common.data.KERFluids;
 import com.modularmc.ker.common.gui.KERMachineBlockUIFactory;
 import com.modularmc.ker.common.item.upgrades.IUpgradableMachine;
 import com.modularmc.ker.common.item.upgrades.LevelupKnow;
-import com.modularmc.ker.utils.ComponentHelper;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -355,17 +354,12 @@ public class FurnaceBlockEntity extends ProcessingMachineBlockEntity {
             }
             // XP 槽仍在最右侧：输出小槽右缘 131，XP 槽左缘 143（间隔 12），与主区垂直对齐 y=17。
             root.addChild(KERMachineBlockUIFactory.createXpFluidSlot(this, 143, 17, 18, 50));
-            // 物品输入均分开关：输入槽与进度箭头之间的 16px 空档（x=58..73），12×12 居中。
-            root.addChild(KERMachineBlockUIFactory.smallIconToggleButton(
+            // 物品输入均分开关：与其他机器小按钮一致，放在底栏左缘 7px 内缩处。
+            root.addChild(KERMachineBlockUIFactory.balanceInputToggleButton(
+                    () -> balanceInput,
                     () -> rpcToServer("rpcToggleBalanceInput"),
-                    () -> List.of(
-                            ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.balance_input"),
-                            balanceInput ? ComponentHelper.translated("kenergyengineering.info.balance_input_on_tip")
-                                    : ComponentHelper.translated("kenergyengineering.info.balance_input_off_tip"),
-                            ComponentHelper.translated("kenergyengineering.info.balance_input_click")),
-                    com.modularmc.ker.KERConstants.ICON_BALANCE_ON,
-                    com.modularmc.ker.KERConstants.ICON_BALANCE_OFF, 16,
-                    () -> balanceInput, 60, 35));
+                    KERMachineBlockUIFactory.TOGGLE_LEFT_X,
+                    KERMachineBlockUIFactory.TOGGLE_Y));
         });
     }
 

@@ -62,6 +62,8 @@ public final class KERMachineBlockUIFactory {
     private static final Identifier LDLIB_EDIT_OFF = Identifier.fromNamespaceAndPath("ldlib2", "textures/gui/icon/edit_off.png");
     private static final Identifier LDLIB_PLAY_FILL = Identifier.fromNamespaceAndPath("ldlib2", "textures/gui/icon/play_fill.png");
     private static final Identifier LDLIB_PLAY_EMPTY = Identifier.fromNamespaceAndPath("ldlib2", "textures/gui/icon/play_empty.png");
+    private static final Identifier LDLIB_EXPAND_VERTICAL = Identifier.fromNamespaceAndPath("ldlib2", "textures/gui/icon/expand_vertical.png");
+    private static final Identifier LDLIB_COLLAPSE_VERTICAL = Identifier.fromNamespaceAndPath("ldlib2", "textures/gui/icon/collapse_vertical.png");
 
     private static final int TOGGLE_ON_COLOR = 0xFF62E36A;
     private static final int TOGGLE_ON_HOVER = 0xFFA3FFA8;
@@ -1224,6 +1226,19 @@ public final class KERMachineBlockUIFactory {
                         ComponentHelper.translated("kenergyengineering.info.quarry.scan_click")),
                 LDLIB_PLAY_FILL, LDLIB_PLAY_EMPTY, 64,
                 fast, x, y);
+    }
+
+    /** 熔炼机物品输入均分小按钮：开启向外展开到三条 lane，关闭收拢为按槽序优先。 */
+    public static Button balanceInputToggleButton(BooleanSupplier active, Runnable onClick, int x, int y) {
+        return smallIconToggleButton(
+                onClick,
+                () -> List.of(
+                        ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.balance_input"),
+                        active.getAsBoolean() ? ComponentHelper.translated("kenergyengineering.info.balance_input_on_tip")
+                                : ComponentHelper.translated("kenergyengineering.info.balance_input_off_tip"),
+                        ComponentHelper.translated("kenergyengineering.info.balance_input_click")),
+                LDLIB_EXPAND_VERTICAL, LDLIB_COLLAPSE_VERTICAL, 32,
+                active, x, y);
     }
 
     /**
