@@ -100,8 +100,7 @@ public class KERBlocks {
     }
 
     /**
-     * All blocks that should appear in the {@code kenergyengineering:machines} and
-     * {@code kenergyengineering:wrench_dismantleable} tags.
+     * All blocks that should appear in the {@code kenergyengineering:machines} tag.
      */
     public static List<DeferredHolder<Block, ?>> getAllFunctional() {
         return Collections.unmodifiableList(ALL_FUNCTIONAL);
@@ -259,9 +258,11 @@ public class KERBlocks {
         EN_NAMES.put(name, en);
         ZH_NAMES.put(name, cn);
         var holder = BLOCKS.registerBlock(name, HorizontalMachineBlock::new, props -> props
+                .mapColor(MapColor.METAL)
                 .strength(5.0f, 6.0f)
                 .requiresCorrectToolForDrops()
-                .sound(SoundType.METAL));
+                .sound(SoundType.STONE)
+                .lightLevel(state -> state.getValue(BaseMachineBlock.ACTIVE) ? 6 : 0));
         registerTENBaseBlockItem(name, holder);
         MACHINES.add(holder);
         ALL_FUNCTIONAL.add(holder);
@@ -275,8 +276,7 @@ public class KERBlocks {
                 .mapColor(MapColor.METAL)
                 .strength(5.0f, 6.0f)
                 .requiresCorrectToolForDrops()
-                .noOcclusion()
-                .sound(SoundType.METAL)
+                .sound(SoundType.STONE)
                 .lightLevel(state -> state.getValue(BaseMachineBlock.ACTIVE) ? 6 : 0));
         registerTENBaseBlockItem(name, holder);
         ENGINES.add(holder);
@@ -288,9 +288,11 @@ public class KERBlocks {
         EN_NAMES.put(name, en);
         ZH_NAMES.put(name, cn);
         var holder = BLOCKS.registerBlock(name, CableBased::new, props -> props
+                .mapColor(MapColor.NONE)
                 .strength(1.0f, 3.0f)
                 .noOcclusion()
-                .sound(SoundType.GLASS));
+                .sound(SoundType.GLASS)
+                .isViewBlocking((s, l, p) -> false));
         var key = ResourceKey.create(Registries.ITEM,
                 Identifier.fromNamespaceAndPath(KER.MOD_ID, name));
         ITEMS.register(name, () -> new com.modularmc.ker.common.item.CableBlockItem(holder.get(),
@@ -304,9 +306,11 @@ public class KERBlocks {
         EN_NAMES.put(name, en);
         ZH_NAMES.put(name, cn);
         var holder = BLOCKS.registerBlock(name, CableBased::new, props -> props
+                .mapColor(MapColor.NONE)
                 .strength(1.0f, 3.0f)
                 .noOcclusion()
-                .sound(SoundType.GLASS));
+                .sound(SoundType.GLASS)
+                .isViewBlocking((s, l, p) -> false));
         ITEMS.registerSimpleBlockItem(name, holder);
         PIPES.add(holder);
         ALL_FUNCTIONAL.add(holder);
@@ -317,10 +321,12 @@ public class KERBlocks {
         EN_NAMES.put(name, en);
         ZH_NAMES.put(name, cn);
         var holder = BLOCKS.registerBlock(name, HorizontalMachineBlock::new, props -> props
-                .strength(5.0f, 10.0f)
+                .mapColor(MapColor.METAL)
+                .strength(5.0f, 6.0f)
                 .requiresCorrectToolForDrops()
                 .noOcclusion()
-                .sound(SoundType.METAL));
+                .sound(SoundType.STONE)
+                .lightLevel(state -> state.getValue(BaseMachineBlock.ACTIVE) ? 6 : 0));
         registerTENBaseBlockItem(name, holder);
         CELLS.add(holder);
         ALL_FUNCTIONAL.add(holder);
@@ -331,10 +337,12 @@ public class KERBlocks {
         EN_NAMES.put(name, en);
         ZH_NAMES.put(name, cn);
         var holder = BLOCKS.registerBlock(name, HorizontalMachineBlock::new, props -> props
-                .strength(5.0f, 10.0f)
+                .mapColor(MapColor.METAL)
+                .strength(5.0f, 6.0f)
                 .requiresCorrectToolForDrops()
                 .noOcclusion()
-                .sound(SoundType.METAL));
+                .sound(SoundType.STONE)
+                .lightLevel(state -> state.getValue(BaseMachineBlock.ACTIVE) ? 6 : 0));
         ITEMS.registerSimpleBlockItem(name, holder);
         CELLS.add(holder);
         ALL_FUNCTIONAL.add(holder);
@@ -345,10 +353,12 @@ public class KERBlocks {
         EN_NAMES.put(name, en);
         ZH_NAMES.put(name, cn);
         var holder = BLOCKS.registerBlock(name, ChannelBlock::new, props -> props
+                .mapColor(MapColor.METAL)
                 .strength(5.0f, 6.0f)
                 .requiresCorrectToolForDrops()
                 .noOcclusion()
-                .sound(SoundType.METAL));
+                .sound(SoundType.STONE)
+                .lightLevel(state -> state.getValue(BaseMachineBlock.ACTIVE) ? 6 : 0));
         ITEMS.registerSimpleBlockItem(name, holder);
         CHANNELS.add(holder);
         ALL_FUNCTIONAL.add(holder);

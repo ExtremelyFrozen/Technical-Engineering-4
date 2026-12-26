@@ -21,6 +21,11 @@ public class KERCreativeModeTabs {
             .icon(() -> new ItemStack(KERBlocks.TIN_BLOCK.get()))
             .title(Component.translatable("itemGroup." + KER.MOD_ID + ".block"))
             .displayItems((params, output) -> {
+                // Ores
+                output.accept(KERBlocks.TIN_ORE.get());
+                output.accept(KERBlocks.NICKEL_ORE.get());
+                output.accept(KERBlocks.DEEP_TIN_ORE.get());
+                output.accept(KERBlocks.DEEP_NICKEL_ORE.get());
                 // Storage blocks
                 output.accept(KERBlocks.TIN_BLOCK.get());
                 output.accept(KERBlocks.NICKEL_BLOCK.get());
@@ -28,11 +33,6 @@ public class KERCreativeModeTabs {
                 output.accept(KERBlocks.CHLORIUM_BLOCK.get());
                 output.accept(KERBlocks.RAW_TIN_BLOCK.get());
                 output.accept(KERBlocks.RAW_NICKEL_BLOCK.get());
-                // Ores
-                output.accept(KERBlocks.TIN_ORE.get());
-                output.accept(KERBlocks.NICKEL_ORE.get());
-                output.accept(KERBlocks.DEEP_TIN_ORE.get());
-                output.accept(KERBlocks.DEEP_NICKEL_ORE.get());
             })
             .build());
 
@@ -84,6 +84,10 @@ public class KERCreativeModeTabs {
             .icon(() -> new ItemStack(KERItems.REDSTONE_AI_ADVANCED.get()))
             .title(Component.translatable("itemGroup." + KER.MOD_ID + ".item"))
             .displayItems((params, output) -> {
+                // Material variants (dusts/ingots/nuggets/plates/gears/rods/wires)
+                for (var holder : KERItems.getMaterialVariantHolders()) {
+                    output.accept(holder.get());
+                }
                 // Raw materials
                 output.accept(KERItems.RAW_TIN.get());
                 output.accept(KERItems.RAW_NICKEL.get());
@@ -106,10 +110,6 @@ public class KERCreativeModeTabs {
                 output.accept(KERFluids.LIQUID_HONEY_BUCKET.get());
                 output.accept(KERFluids.LIQUID_XP_BUCKET.get());
                 output.accept(KERFluids.LIQUID_BIZARRERIE_BUCKET.get());
-                // Material variants (dusts/ingots/nuggets/plates/gears/rods/wires)
-                for (var holder : KERItems.getMaterialVariantHolders()) {
-                    output.accept(holder.get());
-                }
             })
             .build());
 
@@ -118,6 +118,7 @@ public class KERCreativeModeTabs {
             .title(Component.translatable("itemGroup." + KER.MOD_ID + ".tool"))
             .displayItems((params, output) -> {
                 // Moulds
+                output.accept(KERItems.MOULD_BLANK.get());
                 output.accept(KERItems.MOULD_GEAR.get());
                 output.accept(KERItems.MOULD_PLATE.get());
                 output.accept(KERItems.MOULD_ROD.get());
@@ -145,6 +146,28 @@ public class KERCreativeModeTabs {
                 output.accept(KERItems.ICE_LEVELUP.get());
                 output.accept(KERItems.MAGMA_LEVELUP.get());
                 output.accept(KERItems.MINERAL_LEVELUP.get());
+                output.accept(KERItems.PRESS_LEVELUP.get());
+                output.accept(KERItems.FILTER_LEVELUP.get());
+                output.accept(KERItems.ODDGROWTH_LEVELUP.get());
+                output.accept(KERItems.RESPROUT_LEVELUP.get());
+                output.accept(KERItems.EFFICIENCY_LEVELUP.get());
+                output.accept(KERItems.EFFICIENCY_LEVELUP_2.get());
+                output.accept(KERItems.EFFICIENCY_LEVELUP_3.get());
+                output.accept(KERItems.PARALLEL_LEVELUP.get());
+                output.accept(KERItems.PARALLEL_LEVELUP_2.get());
+                output.accept(KERItems.PARALLEL_LEVELUP_3.get());
+                output.accept(KERItems.DURATION_LEVELUP.get());
+                output.accept(KERItems.DURATION_LEVELUP_2.get());
+                output.accept(KERItems.DURATION_LEVELUP_3.get());
+                output.accept(KERItems.SPEED_LEVELUP.get());
+                output.accept(KERItems.SPEED_LEVELUP_2.get());
+                output.accept(KERItems.SPEED_LEVELUP_3.get());
+                output.accept(KERItems.ENERGY_EXPAND_LEVELUP.get());
+                output.accept(KERItems.ENERGY_EXPAND_LEVELUP_2.get());
+                output.accept(KERItems.ENERGY_EXPAND_LEVELUP_3.get());
+                output.accept(KERItems.FLUID_EXPAND_LEVELUP.get());
+                output.accept(KERItems.FLUID_EXPAND_LEVELUP_2.get());
+                output.accept(KERItems.FLUID_EXPAND_LEVELUP_3.get());
             })
             .build());
 

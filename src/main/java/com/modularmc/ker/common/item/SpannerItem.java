@@ -33,7 +33,7 @@ public class SpannerItem extends KERBaseItem {
 
         if (player.isShiftKeyDown()) {
             // ── Sneak + right-click: dismantle ─────────────────────────
-            if (!state.is(KERTags.WRENCH_DISMANTLEABLE)) {
+            if (!state.is(KERTags.MACHINES)) {
                 return InteractionResult.PASS;
             }
             if (level.isClientSide()) {

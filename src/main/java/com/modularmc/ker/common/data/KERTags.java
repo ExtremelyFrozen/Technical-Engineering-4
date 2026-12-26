@@ -12,7 +12,6 @@ import net.minecraft.world.level.block.Block;
 public class KERTags {
 
     public static final TagKey<Block> MACHINES = blockTag("machines");
-    public static final TagKey<Block> WRENCH_DISMANTLEABLE = blockTag("wrench_dismantleable");
 
     /**
      * 主动面开关禁用标签：带对应标签的方块不能开启该类资源的主动输入/输出。
@@ -22,7 +21,8 @@ public class KERTags {
     public static final TagKey<Block> NO_ACTIVE_FACE_ITEM = blockTag("no_active_face_item");
     public static final TagKey<Block> NO_ACTIVE_FACE_FLUID = blockTag("no_active_face_fluid");
 
-    public static final TagKey<Item> MOULDS = itemTag("moulds");
+    /** 通用模具标签（含空白模具与所有成型模具），供压缩机及外部模组扩展。 */
+    public static final TagKey<Item> MOULDS = ItemTags.create(Identifier.fromNamespaceAndPath("c", "moulds"));
 
     private static TagKey<Block> blockTag(String path) {
         return BlockTags.create(Identifier.fromNamespaceAndPath(KER.MOD_ID, path));

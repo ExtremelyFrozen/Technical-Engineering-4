@@ -1154,7 +1154,7 @@ public final class KERMachineBlockUIFactory {
             style.pressedTexture(dynamic);
         });
         button.setOnClick(event -> onClick.run());
-        button.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> event.hoverTooltips = HoverTooltips.create(tooltipSupplier.get()));
+        button.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> event.hoverTooltips = HoverTooltips.create(tooltipSupplier.get().toArray()));
         button.layout(layout -> {
             layout.positionType(TaffyPosition.ABSOLUTE);
             layout.left(x);

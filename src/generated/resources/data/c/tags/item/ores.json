@@ -2,7 +2,7 @@
   "replace": false,
   "values": [
     "#c:ores/tin",
-    "#c:ores/nickel",
-    "#c:ores/copper"
+    "#c:ores/copper",
+    "#c:ores/nickel"
   ]
 }

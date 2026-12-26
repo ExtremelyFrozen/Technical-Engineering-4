@@ -47,11 +47,11 @@ public class KERLootTableProvider implements DataProvider {
                 .resolve("data/" + KER.MOD_ID + "/loot_table/blocks");
         var futures = new ArrayList<CompletableFuture<?>>();
 
-        // ── Ores (4) ──────────────────────────────────────────────────
-        selfDropBlock(cache, lootDir, futures, "tin_ore");
-        selfDropBlock(cache, lootDir, futures, "nickel_ore");
-        selfDropBlock(cache, lootDir, futures, "deep_tin_ore");
-        selfDropBlock(cache, lootDir, futures, "deep_nickel_ore");
+        // ── Ores (4): silk touch keeps the ore block, otherwise drops raw material with fortune ──
+        oreDropBlock(cache, lootDir, futures, "tin_ore", "raw_tin");
+        oreDropBlock(cache, lootDir, futures, "nickel_ore", "raw_nickel");
+        oreDropBlock(cache, lootDir, futures, "deep_tin_ore", "raw_tin");
+        oreDropBlock(cache, lootDir, futures, "deep_nickel_ore", "raw_nickel");
 
         // ── Storage blocks (6) ────────────────────────────────────────
         selfDropBlock(cache, lootDir, futures, "tin_block");
@@ -109,6 +109,74 @@ public class KERLootTableProvider implements DataProvider {
         // loot tables.
 
         return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
+    }
+
+    /**
+     * Generate an ore loot table aligned with 1.21.1 / vanilla ore drops:
+     * silk touch drops the ore block itself; otherwise the raw item drops with
+     * fortune ore_drops bonus and explosion decay.
+     */
+    private void oreDropBlock(CachedOutput cache, Path dir, List<CompletableFuture<?>> futures,
+                              String oreName, String rawName) {
+        var json = new JsonObject();
+        json.addProperty("type", "minecraft:block");
+
+        var silkEntry = new JsonObject();
+        silkEntry.addProperty("type", "minecraft:item");
+        var silkConditions = new JsonArray();
+        var matchTool = new JsonObject();
+        matchTool.addProperty("condition", "minecraft:match_tool");
+        var predicate = new JsonObject();
+        var predicates = new JsonObject();
+        var enchantments = new JsonArray();
+        var enchantment = new JsonObject();
+        enchantment.addProperty("enchantments", "minecraft:silk_touch");
+        var levels = new JsonObject();
+        levels.addProperty("min", 1);
+        enchantment.add("levels", levels);
+        enchantments.add(enchantment);
+        predicates.add("minecraft:enchantments", enchantments);
+        predicate.add("predicates", predicates);
+        matchTool.add("predicate", predicate);
+        silkConditions.add(matchTool);
+        silkEntry.add("conditions", silkConditions);
+        silkEntry.addProperty("name", KER.MOD_ID + ":" + oreName);
+
+        var rawEntry = new JsonObject();
+        rawEntry.addProperty("type", "minecraft:item");
+        var functions = new JsonArray();
+        var bonus = new JsonObject();
+        bonus.addProperty("enchantment", "minecraft:fortune");
+        bonus.addProperty("formula", "minecraft:ore_drops");
+        bonus.addProperty("function", "minecraft:apply_bonus");
+        functions.add(bonus);
+        var explosionDecay = new JsonObject();
+        explosionDecay.addProperty("function", "minecraft:explosion_decay");
+        functions.add(explosionDecay);
+        rawEntry.add("functions", functions);
+        rawEntry.addProperty("name", KER.MOD_ID + ":" + rawName);
+
+        var alternatives = new JsonObject();
+        alternatives.addProperty("type", "minecraft:alternatives");
+        var children = new JsonArray();
+        children.add(silkEntry);
+        children.add(rawEntry);
+        alternatives.add("children", children);
+
+        var entries = new JsonArray();
+        entries.add(alternatives);
+
+        var pool = new JsonObject();
+        pool.addProperty("bonus_rolls", 0.0);
+        pool.add("entries", entries);
+        pool.addProperty("rolls", 1.0);
+
+        var pools = new JsonArray();
+        pools.add(pool);
+        json.add("pools", pools);
+        json.addProperty("random_sequence", KER.MOD_ID + ":blocks/" + oreName);
+
+        writeJson(cache, dir.resolve(oreName + ".json"), json, futures);
     }
 
     /**

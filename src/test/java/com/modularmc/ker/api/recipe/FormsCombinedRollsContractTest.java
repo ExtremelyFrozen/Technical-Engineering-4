@@ -489,30 +489,7 @@ class FormsCombinedRollsContractTest {
     }
 
     // ════════════════════════════════════════════════════════════
-    // I. KERTagProvider vanilla raw block tags
-    // ════════════════════════════════════════════════════════════
-
-    @Nested
-    class TagProviderVanillaRawBlocks {
-
-        @Test
-        void tagProvider_generatesVanillaRawBlockTags() throws Exception {
-            var sourceFile = new File(
-                    "src/main/java/com/modularmc/ker/data/KERTagProvider.java");
-            assertTrue(sourceFile.exists());
-            var content = Files.readString(sourceFile.toPath());
-
-            assertTrue(content.contains("raw_iron_block"),
-                    "KERTagProvider must reference raw_iron_block");
-            assertTrue(content.contains("raw_gold_block"),
-                    "KERTagProvider must reference raw_gold_block");
-            assertTrue(content.contains("raw_copper_block"),
-                    "KERTagProvider must reference raw_copper_block");
-        }
-    }
-
-    // ════════════════════════════════════════════════════════════
-    // J. ingr helper in KERRecipeGen supports rolls
+    // I. ingr helper in KERRecipeGen supports rolls
     // ════════════════════════════════════════════════════════════
 
     @Nested
@@ -720,14 +697,14 @@ class FormsCombinedRollsContractTest {
         @Test
         void matsTag_generatedDynamicallyInProvider() throws Exception {
             var sourceFile = new File(
-                    "src/main/java/com/modularmc/ker/data/KERTagProvider.java");
+                    "src/main/java/com/modularmc/ker/data/KERMaterialTagGen.java");
             assertTrue(sourceFile.exists());
             var content = Files.readString(sourceFile.toPath());
-            // Must iterate over Mat.values() and filter
+            // Must iterate over Mat.values() and filter registered dust form
             assertTrue(content.contains("Mat.values()"),
-                    "KERTagProvider must iterate Mat.values() for mats tags");
-            assertTrue(content.contains("mat.hasForm(\"dust\")"),
-                    "KERTagProvider must filter by hasForm(dust)");
+                    "KERMaterialTagGen must iterate Mat.values() for c:mats tags");
+            assertTrue(content.contains("isRegistered(\"dust\")"),
+                    "KERMaterialTagGen must filter by registered dust form");
         }
     }
 

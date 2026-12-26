@@ -25,7 +25,7 @@ import java.util.concurrent.CompletableFuture;
 /**
  * Generates all block, item, and fluid tags for the mod, including
  * minecraft-namespace tags (needs_iron_tool, mineable/pickaxe, fluid/water),
- * mod-namespace tags (machines, wrench_dismantleable, moulds, etc.), and
+ * mod-namespace tags (machines, etc.), and
  * common (c:) tags.
  * <p>
  * <b>Source of truth:</b> Block and item tags that reflect the mod's own
@@ -36,12 +36,10 @@ import java.util.concurrent.CompletableFuture;
  * <b>Ownership separation:</b>
  * <ul>
  * <li><b>Generated owns:</b> All tags that directly mirror mod registrations:
- * kenergyengineering:machines, kenergyengineering: moulds (item),
- * kenergyengineering:wrench_dismantleable, mineable/pickaxe,
- * needs_iron_tool, c: item form tags (dusts, ingots, nuggets, plates,
+ * kenergyengineering:machines,
+ * mineable/pickaxe, needs_iron_tool, c: item form tags (dusts, ingots, nuggets, plates,
  * gears, rods, wires), c:ores block+item, c:storage_blocks block+item,
- * c:raw_materials item, kenergyengineering:mats/* (business classification),
- * kenergyengineering:catalyst, kenergyengineering:common_ingots,
+ * c:raw_materials item, kenergyengineering:catalyst, kenergyengineering:common_ingots,
  * kenergyengineering:uncommon_ingots, kenergyengineering:valuable_ingots.
  * </li>
  * <li><b>Main owns:</b> Hand-written business tags that are not simple
@@ -103,13 +101,6 @@ public class KERTagProvider implements DataProvider {
         return holder.getId().toString();
     }
 
-    // Vanilla raw storage blocks that need c:storage_blocks/raw_* tags
-    private static final String[][] VANILLA_RAW_BLOCKS = {
-            { "iron", "minecraft:raw_iron_block" },
-            { "gold", "minecraft:raw_gold_block" },
-            { "copper", "minecraft:raw_copper_block" },
-    };
-
     // ═══════════════════════════════════════════════════════════════════
     // Block tags — kenergyengineering namespace
     // ═══════════════════════════════════════════════════════════════════
@@ -120,13 +111,6 @@ public class KERTagProvider implements DataProvider {
 
         // machines tag — all functional blocks from KERBlocks collections
         writeTag(cache, tagDir, futures, "machines.json",
-                KERBlocks.getAllFunctional().stream()
-                        .map(KERTagProvider::blockId)
-                        .toList(),
-                false);
-
-        // wrench_dismantleable tag — same set as machines (independent list for future exclusion)
-        writeTag(cache, tagDir, futures, "wrench_dismantleable.json",
                 KERBlocks.getAllFunctional().stream()
                         .map(KERTagProvider::blockId)
                         .toList(),
@@ -150,13 +134,6 @@ public class KERTagProvider implements DataProvider {
     private void generateItemTags(CachedOutput cache, List<CompletableFuture<?>> futures) {
         var tagDir = output.getOutputFolder()
                 .resolve("data/" + KER.MOD_ID + "/tags/item");
-
-        // moulds tag — generated from KERItems mould collection
-        writeTag(cache, tagDir, futures, "moulds.json",
-                KERItems.getMouldHolders().stream()
-                        .map(h -> h.getId().toString())
-                        .toList(),
-                false);
 
         // catalyst — pulverizer catalysts
         writeTag(cache, tagDir, futures, "catalyst.json", list(
@@ -188,16 +165,7 @@ public class KERTagProvider implements DataProvider {
         writeTag(cache, tagDir, futures, "valuable_ingots.json", list(
                 "minecraft:netherite_ingot"), false);
 
-        // Material sub-tags (mats/) — dynamically generated from Mat with both dust form and ingot.
-        // Covers the 9 materials: Iron, Gold, Copper, Tin, Nickel, Powered Tin, Chlorium, Mushrium, Netherite.
-        Path matsDir = tagDir.resolve("mats");
-        for (Mat mat : Mat.values()) {
-            if (mat.hasForm("dust") && mat.hasIngot) {
-                writeTag(cache, matsDir, futures, mat.id + ".json",
-                        list("#c:ingots/" + mat.id, "#c:dusts/" + mat.id), false);
-            }
         }
-    }
 
     // ═══════════════════════════════════════════════════════════════════
     // Common (c:) item tags — generated from Mat registered-forms matrix
@@ -259,7 +227,6 @@ public class KERTagProvider implements DataProvider {
 
         // ── ores ───────────────────────────────────────────────────────
         Path oresDir = cBlockDir.resolve("ores");
-        var oreAggregate = new ArrayList<String>();
         for (Mat mat : Mat.values()) {
             if (!mat.hasOre) continue;
             String blockId = mat.itemId("ore"); // kenergyengineering:tin_ore
@@ -268,13 +235,11 @@ public class KERTagProvider implements DataProvider {
             values.add(blockId);
             if (deepId != null) values.add(deepId);
             writeTag(cache, oresDir, futures, mat.id + ".json", values, false);
-            oreAggregate.add("#c:ores/" + mat.id);
         }
-        if (!oreAggregate.isEmpty()) {
-            // Add copper ore reference (vanilla) for NeoForge convention
-            oreAggregate.add("#c:ores/copper");
-            writeTag(cache, cBlockDir, futures, "ores.json", oreAggregate, false);
-        }
+        writeTag(cache, cBlockDir, futures, "ores.json", list(
+                "#c:ores/tin",
+                "#c:ores/copper",
+                "#c:ores/nickel"), false);
 
         // ── storage_blocks ─────────────────────────────────────────────
         Path storageDir = cBlockDir.resolve("storage_blocks");
@@ -286,20 +251,12 @@ public class KERTagProvider implements DataProvider {
             writeTag(cache, storageDir, futures, mat.id + ".json", list(blockId), false);
             storageAggregate.add("#c:storage_blocks/" + mat.id);
 
-            // Raw storage blocks (raw_tin_block, raw_nickel_block)
+            // Raw storage blocks (raw_tin_block, raw_nickel_block) are individual tags,
+            // but are not folded into c:storage_blocks to stay aligned with 1.21.1.
             if (mat.hasRaw) {
-                String rawBlockId = mat.itemId("raw_block"); // kenergyengineering:raw_tin_block
+                String rawBlockId = mat.itemId("raw_block");
                 writeTag(cache, storageDir, futures, "raw_" + mat.id + ".json", list(rawBlockId), false);
-                storageAggregate.add("#c:storage_blocks/raw_" + mat.id);
             }
-        }
-
-        // Vanilla raw storage blocks (iron, gold, copper) — block tags
-        for (String[] entry : VANILLA_RAW_BLOCKS) {
-            String matId = entry[0];
-            String blockId = entry[1];
-            writeTag(cache, storageDir, futures, "raw_" + matId + ".json", list(blockId), false);
-            storageAggregate.add("#c:storage_blocks/raw_" + matId);
         }
 
         if (!storageAggregate.isEmpty()) {
@@ -316,20 +273,22 @@ public class KERTagProvider implements DataProvider {
 
         // ── ores (item) ────────────────────────────────────────────────
         Path oresItemDir = cItemDir.resolve("ores");
-        var oreItemAggregate = new ArrayList<String>();
         for (Mat mat : Mat.values()) {
             if (!mat.hasOre) continue;
             // Item form for ore block: same ID as the block item
             String itemId = mat.itemId("ore"); // kenergyengineering:tin_ore
-            writeTag(cache, oresItemDir, futures, mat.id + ".json", list(itemId), false);
-            oreItemAggregate.add("#c:ores/" + mat.id);
+            var values = new ArrayList<String>();
+            values.add(itemId);
+            if (mat.hasDeepOre) values.add(mat.itemId("deep_ore"));
+            writeTag(cache, oresItemDir, futures, mat.id + ".json", values, false);
         }
-        if (!oreItemAggregate.isEmpty()) {
-            // Add copper ore item reference (vanilla block item) for NeoForge convention
-            writeTag(cache, oresItemDir, futures, "copper.json", list("minecraft:copper_ore"), false);
-            oreItemAggregate.add("#c:ores/copper");
-            writeTag(cache, cItemDir, futures, "ores.json", oreItemAggregate, false);
-        }
+        writeTag(cache, oresItemDir, futures, "copper.json", list(
+                "minecraft:copper_ore",
+                "minecraft:deepslate_copper_ore"), false);
+        writeTag(cache, cItemDir, futures, "ores.json", list(
+                "#c:ores/tin",
+                "#c:ores/copper",
+                "#c:ores/nickel"), false);
 
         // ── storage_blocks (item) ──────────────────────────────────────
         Path storageItemDir = cItemDir.resolve("storage_blocks");
@@ -343,16 +302,7 @@ public class KERTagProvider implements DataProvider {
             if (mat.hasRaw) {
                 String rawItemId = mat.itemId("raw_block");
                 writeTag(cache, storageItemDir, futures, "raw_" + mat.id + ".json", list(rawItemId), false);
-                storageItemAggregate.add("#c:storage_blocks/raw_" + mat.id);
             }
-        }
-
-        // Vanilla raw storage blocks (iron, gold, copper) — item tags
-        for (String[] entry : VANILLA_RAW_BLOCKS) {
-            String matId = entry[0];
-            String blockId = entry[1];
-            writeTag(cache, storageItemDir, futures, "raw_" + matId + ".json", list(blockId), false);
-            storageItemAggregate.add("#c:storage_blocks/raw_" + matId);
         }
 
         if (!storageItemAggregate.isEmpty()) {
@@ -376,18 +326,11 @@ public class KERTagProvider implements DataProvider {
             rawAggregate.add("#c:raw_materials/" + mat.id);
         }
         if (!rawAggregate.isEmpty()) {
-            // Add vanilla raw materials (iron, gold, copper) for NeoForge convention
-            String[][] VANILLA_RAW_MATERIALS = {
-                    { "iron", "minecraft:raw_iron" },
-                    { "gold", "minecraft:raw_gold" },
-                    { "copper", "minecraft:raw_copper" },
-            };
-            for (String[] entry : VANILLA_RAW_MATERIALS) {
-                String matId = entry[0];
-                String itemId = entry[1];
-                writeTag(cache, rawDir, futures, matId + ".json", list(itemId), false);
-                rawAggregate.add("#c:raw_materials/" + matId);
-            }
+            // Vanilla raw material sub-tags stay as standalone files but are not
+            // folded into c:raw_materials, matching 1.21.1.
+            writeTag(cache, rawDir, futures, "iron.json", list("minecraft:raw_iron"), false);
+            writeTag(cache, rawDir, futures, "gold.json", list("minecraft:raw_gold"), false);
+            writeTag(cache, rawDir, futures, "copper.json", list("minecraft:raw_copper"), false);
 
             writeTag(cache, cItemDir, futures, "raw_materials.json", rawAggregate, false);
         }
@@ -422,15 +365,6 @@ public class KERTagProvider implements DataProvider {
                 KERBlocks.getAllMineablePickaxe().stream()
                         .map(KERTagProvider::blockId)
                         .toList(),
-                false);
-
-        // ── fluid/water ────────────────────────────────────────────────
-        writeTag(cache, output.getOutputFolder().resolve("data/minecraft/tags/fluid"),
-                futures, "water.json", list(
-                        "kenergyengineering:liquid_xp",
-                        "kenergyengineering:liquid_xp_flowing",
-                        "kenergyengineering:liquid_bizarrerie",
-                        "kenergyengineering:liquid_bizarrerie_flowing"),
                 false);
     }
 

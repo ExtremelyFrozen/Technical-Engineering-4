@@ -30,7 +30,7 @@ public class DirectionalMachineBlock extends BaseMachineBlock {
     public DirectionalMachineBlock() {
         super(Properties.of()
                 .mapColor(MapColor.METAL)
-                .strength(3, 5)
+                .strength(5, 6)
                 .requiresCorrectToolForDrops()
                 .sound(SoundType.STONE)
                 .lightLevel(state -> state.getValue(ACTIVE) ? 6 : 0)

@@ -118,22 +118,22 @@ public class KERItems {
     // ══════════════════════════════════════════════════════════════════
 
     public static final DeferredHolder<Item, Item> MOULD_BLANK = mould("mould_blank", "Blank Mould", "空白模具");
-    public static final DeferredHolder<Item, Item> MOULD_GEAR = mould("mould_gear", "Gear Mould", "模具-齿轮");
-    public static final DeferredHolder<Item, Item> MOULD_PLATE = mould("mould_plate", "Plate Mould", "模具-板");
-    public static final DeferredHolder<Item, Item> MOULD_ROD = mould("mould_rod", "Rod Mould", "模具-杆");
-    public static final DeferredHolder<Item, Item> MOULD_STRING = mould("mould_string", "String Mould", "模具-线");
-    public static final DeferredHolder<Item, Item> MOULD_COMPRESSED_SMALL = mould("mould_compressed_small", "Compressed Small Mould", "模具-2x2压缩");
-    public static final DeferredHolder<Item, Item> MOULD_COMPRESSED_LARGE = mould("mould_compressed_large", "Compressed Large Mould", "模具-3x3压缩");
-    public static final DeferredHolder<Item, Item> MOULD_SPLIT = mould("mould_split", "Split Mould", "模具-解压缩");
-    public static final DeferredHolder<Item, Item> MOULD_COIN = mould("mould_coin", "Coin Mould", "模具-币");
-    public static final DeferredHolder<Item, Item> MOULD_DENSE_PLATE = mould("mould_dense_plate", "Dense Plate Mould", "模具-致密板");
+    public static final DeferredHolder<Item, Item> MOULD_GEAR = mould("mould_gear", "Gear Mould", "齿轮模具");
+    public static final DeferredHolder<Item, Item> MOULD_PLATE = mould("mould_plate", "Plate Mould", "板模具");
+    public static final DeferredHolder<Item, Item> MOULD_ROD = mould("mould_rod", "Rod Mould", "杆模具");
+    public static final DeferredHolder<Item, Item> MOULD_STRING = mould("mould_string", "String Mould", "线模具");
+    public static final DeferredHolder<Item, Item> MOULD_COMPRESSED_SMALL = mould("mould_compressed_small", "Compressed-small Mould", "2x2压缩模具");
+    public static final DeferredHolder<Item, Item> MOULD_COMPRESSED_LARGE = mould("mould_compressed_large", "Compressed-large Mould", "3x3压缩模具");
+    public static final DeferredHolder<Item, Item> MOULD_SPLIT = mould("mould_split", "Split Mould", "解压缩模具");
+    public static final DeferredHolder<Item, Item> MOULD_COIN = mould("mould_coin", "Coin Mould", "币模具");
+    public static final DeferredHolder<Item, Item> MOULD_DENSE_PLATE = mould("mould_dense_plate", "Dense Plate Mould", "致密板模具");
 
     // ══════════════════════════════════════════════════════════════════
     // Tools
     // ══════════════════════════════════════════════════════════════════
 
     public static final DeferredHolder<Item, SpannerItem> SPANNER = tool("spanner", "Spanner", "扳手", () -> new SpannerItem(new Item.Properties().setId(itemKey("spanner"))));
-    public static final DeferredHolder<Item, EnergyUnitItem> ENERGY_CAPACITY = tool("energy_capacity", "Energy Module", "能量模块", () -> new EnergyUnitItem(new Item.Properties().setId(itemKey("energy_capacity"))));
+    public static final DeferredHolder<Item, EnergyUnitItem> ENERGY_CAPACITY = tool("energy_capacity", "Portable Energy Unit", "便携式能量单元", () -> new EnergyUnitItem(new Item.Properties().setId(itemKey("energy_capacity"))));
     public static final DeferredHolder<Item, ChannelConnectorItem> CHANNEL_CONNECTOR = tool("channel_connector", "Channel Connector", "频道连接器", () -> new ChannelConnectorItem(new Item.Properties().setId(itemKey("channel_connector"))));
 
     // ══════════════════════════════════════════════════════════════════
