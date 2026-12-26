@@ -752,6 +752,11 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         };
     }
 
+    /** 公开查询该方块是否存在指定资源页，供 UI 默认页回落判定。 */
+    public boolean hasFaceResource(int changeType) {
+        return supportsFaceResource(changeType);
+    }
+
     /**
      * 主动开关（主动输入/主动输出）是否允许，默认允许；带
      * {@code kenergyengineering:no_active_face_energy} / {@code _item} / {@code _fluid} 的方块被去除。
@@ -2194,7 +2199,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
                 if (!signalAllowRun() || !canReceiveItem(side)) return stack;
                 if (!slotType(slot).canIn() || !valid(slot, stack)) return stack;
-                return itemHandler.insertItem(slot, stack, simulate);
+                return insertItemIntoSlot(slot, stack, simulate);
             }
 
             @Override
@@ -2984,8 +2989,13 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         }
     }
 
+    /** 对外 capability 单槽插入钩子；默认直通，熔炼机可在输入槽上覆盖为多 lane 均分。 */
+    protected ItemStack insertItemIntoSlot(int slot, ItemStack stack, boolean simulate) {
+        return itemHandler.insertItem(slot, stack, simulate);
+    }
+
     /** 尝试将物品插入机器输入槽（slotType canIn），返回剩余。 */
-    private ItemStack insertIntoInputSlots(ItemStack stack, boolean simulate) {
+    protected ItemStack insertIntoInputSlots(ItemStack stack, boolean simulate) {
         ItemStack remaining = stack;
         for (int slot = 0; slot < itemHandler.getSlots() && !remaining.isEmpty(); slot++) {
             if (!slotType(slot).canIn()) {

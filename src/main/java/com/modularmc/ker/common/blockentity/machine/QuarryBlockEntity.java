@@ -7,8 +7,8 @@ import com.modularmc.ker.common.gui.KERMachineBlockUIFactory;
 import com.modularmc.ker.common.item.upgrades.LevelupIce;
 import com.modularmc.ker.common.item.upgrades.LevelupMagma;
 import com.modularmc.ker.common.item.upgrades.LevelupMineral;
-import com.modularmc.ker.utils.ItemNBTHelper;
 import com.modularmc.ker.utils.MachineActionGuard;
+import com.modularmc.ker.utils.MachineToolEnergy;
 import com.modularmc.ker.utils.TagHelper;
 import com.modularmc.ker.utils.WorkingHelper;
 
@@ -148,6 +148,12 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
         return true;
     }
 
+    /** 范围调节就绪：采矿场同样提供 X/Z 范围面板（Y 由 {@link #autoYRange()} 自动接管）。 */
+    @Override
+    protected boolean rangeAdjustReady() {
+        return true;
+    }
+
     @Override
     public int autoRangeMaxY() {
         return worldPosition.getY() - 1;
@@ -259,6 +265,10 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
 
     @Override
     public void tick() {
+        // 待机时用机器自身 FE 给工具槽内 FE/AE 工具充能；运行中不抢基础作业储能
+        if (!isActive()) {
+            MachineToolEnergy.chargeToolSlots(this, 0, 1, 2);
+        }
         super.tick();
         if (getAliveTime() % 10 == 0) {
             updateMode();
@@ -346,6 +356,10 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
     public boolean conditionStart() {
         // 无工具与被工具挡下两种「暂无可用工具」都就地停住：不耗能、游标留在原地
         if (awaitTool || firstAvailableTool().isEmpty()) {
+            return false;
+        }
+        // FE/AE 工具：工具自身有电才可作业；没电时需先由机器自身 FE 充能
+        if (!MachineToolEnergy.canWork(firstAvailableTool())) {
             return false;
         }
         if (!scanCursorInitialized) {
@@ -462,6 +476,11 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
                 advanceCursorInLayer();
                 continue;
             }
+            // 工具作业：普通耐久工具扣 1 耐久；FE/AE 工具不扣耐久，由机器自身 FE 充能（见 MachineToolEnergy），
+// 工具无电且机器供不起充能时不破块、不推进游标。
+            if (!MachineToolEnergy.tryConsumeUse(this, tool, level)) {
+                return false;
+            }
             fitAll(drops);
             if (isAtmOre(state)) {
                 // ATM 矿石的 canEntityDestroy 会拒绝无玩家的机器挖掘；掉落已手动入库，
@@ -471,7 +490,6 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
                 destroyAndCollectDrops(pos);
             }
             scanPassMined = true; // 本轮有实际产出，允许到底后再以自身为起点重扫一轮
-            ItemNBTHelper.damage(tool, level, 1);
             advanceCursorInLayer();
             return true;
         }

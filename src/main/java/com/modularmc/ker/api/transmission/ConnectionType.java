@@ -3,8 +3,9 @@ package com.modularmc.ker.api.transmission;
 import net.minecraft.util.StringRepresentable;
 
 /**
- * 连接模式：NONE 不连接；NORMAL 为默认连接；PUSH 仅输出；PULL 仅输入。
- * 扳手在设备边只切换 PULL/NORMAL，在管道间边只切换 NONE/NORMAL。
+ * 连接模式（容器视角）：NONE 禁用断开；NORMAL 无方向限制/默认连接；PUSH 输入（仅管道→容器投递）；
+ * PULL 输出（仅容器→管道抽取）。
+ * 扳手在设备边按 PUSH→PULL→NONE→NORMAL 循环，在管道间边只切换 NONE/NORMAL。
  */
 public enum ConnectionType implements StringRepresentable {
 

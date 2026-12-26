@@ -4,8 +4,8 @@ import com.modularmc.ker.api.blockentity.RadiusMachineBlockEntity;
 import com.modularmc.ker.api.option.IngredientType;
 import com.modularmc.ker.api.option.MachineType;
 import com.modularmc.ker.common.gui.KERMachineBlockUIFactory;
-import com.modularmc.ker.utils.ItemNBTHelper;
 import com.modularmc.ker.utils.MachineActionGuard;
+import com.modularmc.ker.utils.MachineToolEnergy;
 import com.modularmc.ker.utils.WorkingHelper;
 
 import net.minecraft.core.BlockPos;
@@ -45,6 +45,15 @@ public class BlockBreakerBlockEntity extends RadiusMachineBlockEntity {
     @Override
     protected boolean rangeAdjustReady() {
         return true;
+    }
+
+    @Override
+    public void tick() {
+        // 待机时用机器自身 FE 给槽 0 的 FE/AE 工具充能；运行中不抢基础作业储能
+        if (!isActive()) {
+            MachineToolEnergy.chargeToolSlots(this, 0);
+        }
+        super.tick();
     }
 
     @Override
@@ -152,9 +161,13 @@ public class BlockBreakerBlockEntity extends RadiusMachineBlockEntity {
             if (!MachineActionGuard.canBreak(level, MachineActionGuard.Role.BLOCK_BREAKER, target, state)) {
                 continue;
             }
+            // 工具作业：普通耐久工具扣 1 耐久；FE/AE 工具不扣耐久，由机器自身 FE 充能（见 MachineToolEnergy），
+            // 工具无电且机器供不起充能时停机，保留剩余方块待下一周期。
+            if (!MachineToolEnergy.tryConsumeUse(this, tool, level)) {
+                break;
+            }
             fitAll(drops);
             level.destroyBlock(target, false);
-            ItemNBTHelper.damage(tool, level, 1);
         }
     }
 
@@ -188,6 +201,9 @@ public class BlockBreakerBlockEntity extends RadiusMachineBlockEntity {
         }
         ItemStack tool = itemHandler.getStackInSlot(0);
         if (tool.isEmpty()) {
+            return false;
+        }
+        if (!MachineToolEnergy.canWork(tool)) {
             return false;
         }
         // 范围判定对齐 applyEffect：工作盒内任一格存在可破坏方块即启动

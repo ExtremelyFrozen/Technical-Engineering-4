@@ -8,6 +8,7 @@ import com.modularmc.ker.common.data.KERBlocks;
 import com.modularmc.ker.common.data.KERItems;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.util.ProblemReporter;
@@ -147,6 +148,61 @@ public class FurnaceLaneGameTest {
         helper.assertTrue(furnace.itemHandler.getStackInSlot(FurnaceBlockEntity.inputSlot(1)).isEmpty()
                         && furnace.itemHandler.getStackInSlot(FurnaceBlockEntity.inputSlot(2)).isEmpty(),
                 "other input slots must stay empty after migration");
+        helper.assertTrue(furnace.isBalanceInputEnabled(),
+                "legacy save without balanceInput key must default to balanced input enabled");
+        helper.succeed();
+    }
+
+    /** 物品输入均分默认开启：外部物品能力插入按水位均分到 3 条输入槽，关闭后回到优先填满 slot 0。 */
+    @TestHolder(value = "furnace_balance_input_default_and_toggle", enabledByDefault = true)
+    @GameTest(required = true)
+    @EmptyTemplate(value = "5x5x5", floor = true)
+    public static void balanceInputDefaultAndToggle(ExtendedGameTestHelper helper) {
+        FurnaceBlockEntity furnace = placeMachine(helper, POS, KERBlocks.MACHINE_SMELTER.get(), FurnaceBlockEntity.class);
+        if (furnace == null) return;
+        helper.assertTrue(furnace.isBalanceInputEnabled(), "balanceInput must default to true");
+
+        // 外部 capability 插入 7 个：均分结果应为 3 / 2 / 2
+        ItemStack remainder = furnace.getItemHandler(Direction.UP)
+                .insertItem(0, new ItemStack(Items.RAW_IRON, 7), false);
+        helper.assertTrue(remainder.isEmpty(), "balanced insert must accept all 7 items, remainder=" + remainder);
+        helper.assertTrue(furnace.itemHandler.getStackInSlot(0).getCount() == 3
+                        && furnace.itemHandler.getStackInSlot(1).getCount() == 2
+                        && furnace.itemHandler.getStackInSlot(2).getCount() == 2,
+                "balanced insert must split 7 items as 3/2/2, got "
+                        + furnace.itemHandler.getStackInSlot(0).getCount() + "/"
+                        + furnace.itemHandler.getStackInSlot(1).getCount() + "/"
+                        + furnace.itemHandler.getStackInSlot(2).getCount());
+
+        // 不同物品独立：slot0 已有原木时，铁矿均分到空着的 lane1/lane2
+        for (int slot = 0; slot < 3; slot++) {
+            furnace.itemHandler.setStackInSlot(slot, ItemStack.EMPTY);
+        }
+        furnace.itemHandler.setStackInSlot(0, new ItemStack(Items.OAK_LOG, 5));
+        ItemStack ironRemainder = furnace.insertBalancedIntoInputs(new ItemStack(Items.RAW_IRON, 4), 4, false);
+        helper.assertTrue(ironRemainder.isEmpty(), "different item must still fit empty lanes");
+        helper.assertTrue(furnace.itemHandler.getStackInSlot(0).is(Items.OAK_LOG)
+                        && furnace.itemHandler.getStackInSlot(0).getCount() == 5,
+                "existing oak log lane must stay untouched");
+        helper.assertTrue(furnace.itemHandler.getStackInSlot(1).getCount() == 2
+                        && furnace.itemHandler.getStackInSlot(2).getCount() == 2,
+                "4 raw iron must split across the two empty lanes as 2/2");
+
+        // 关闭开关：回到按槽序优先填满 slot 0
+        for (int slot = 0; slot < 3; slot++) {
+            furnace.itemHandler.setStackInSlot(slot, ItemStack.EMPTY);
+        }
+        furnace.balanceInput = false;
+        ItemStack legacy = furnace.getItemHandler(Direction.UP)
+                .insertItem(0, new ItemStack(Items.RAW_IRON, 7), false);
+        helper.assertTrue(legacy.isEmpty(), "non-balanced insert must accept all 7 items");
+        helper.assertTrue(furnace.itemHandler.getStackInSlot(0).getCount() == 7
+                        && furnace.itemHandler.getStackInSlot(1).isEmpty()
+                        && furnace.itemHandler.getStackInSlot(2).isEmpty(),
+                "disabled balance must fill slot 0 first, got "
+                        + furnace.itemHandler.getStackInSlot(0).getCount() + "/"
+                        + furnace.itemHandler.getStackInSlot(1).getCount() + "/"
+                        + furnace.itemHandler.getStackInSlot(2).getCount());
         helper.succeed();
     }
 

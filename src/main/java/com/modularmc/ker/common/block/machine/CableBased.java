@@ -218,7 +218,8 @@ public class CableBased extends HorizontalMachineBlock implements SimpleWaterlog
     }
 
     /**
-     * 扳手调边：对设备边在 PULL/NORMAL 间切换（抽入/普通），对管道间边在 NONE/NORMAL 间切换（断开/连接）。
+     * 扳手调边：设备边按 输入(PUSH) → 输出(PULL) → 禁用(NONE) → 无(NORMAL) 四态循环，
+     * 以容器视角描述该面；管道间边保持 NONE/NORMAL 二态（断开/连接）。
      * 非扳手交互回落到 BaseMachineBlock 原有流程（过滤管道潜行右键开 GUI 等）。
      */
     @Override
@@ -241,20 +242,31 @@ public class CableBased extends HorizontalMachineBlock implements SimpleWaterlog
         ConnectionType old = transmitter.getConnectionType(clicked);
         boolean neighborIsTransmitter = level.getBlockEntity(pos.relative(clicked)) instanceof ITransmitterProvider;
         ConnectionType next;
+        String modeKey;
         if (neighborIsTransmitter) {
+            // 管道间边不区分方向：保持 断开 ↔ 连接。
             next = old == ConnectionType.NONE ? ConnectionType.NORMAL : ConnectionType.NONE;
+            modeKey = next == ConnectionType.NONE ? "pipe_none" : "pipe_normal";
         } else {
-            next = old == ConnectionType.PULL ? ConnectionType.NORMAL : ConnectionType.PULL;
+            // 容器视角：输入(管道→容器) → 输出(容器→管道) → 禁用(断开) → 无(默认连接) → 输入。
+            next = switch (old) {
+                case PUSH -> ConnectionType.PULL;
+                case PULL -> ConnectionType.NONE;
+                case NONE -> ConnectionType.NORMAL;
+                case NORMAL -> ConnectionType.PUSH;
+            };
+            modeKey = switch (next) {
+                case PUSH -> "push";
+                case PULL -> "pull";
+                case NONE -> "device_none";
+                case NORMAL -> "device_normal";
+            };
         }
         transmitter.setConnectionTypeRaw(clicked, next);
         transmitter.onModeChange(clicked);
         transmitter.refreshConnections();
         transmitter.rebuild();
         provider.refreshRenderState();
-        // 显示键按边类型分流：设备边 pull/device_normal（输出/输入），管道间边 none/pipe_normal（断开/连接）
-        String modeKey = (next == ConnectionType.PULL) ? "pull"
-                : (next == ConnectionType.NORMAL && !neighborIsTransmitter ? "device_normal"
-                : (next == ConnectionType.NORMAL ? "pipe_normal" : next.getSerializedName()));
         Component feedback = Component.translatable(ComponentHelper.getKey("connection_mode"))
                 .append(": ")
                 .append(Component.translatable(ComponentHelper.getKey("connection_mode." + modeKey)));

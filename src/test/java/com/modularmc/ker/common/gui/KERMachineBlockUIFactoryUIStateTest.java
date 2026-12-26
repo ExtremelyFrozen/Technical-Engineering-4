@@ -1,7 +1,10 @@
 package com.modularmc.ker.common.gui;
 
+import com.modularmc.ker.api.option.FaceOption;
+
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -39,5 +42,12 @@ class KERMachineBlockUIFactoryUIStateTest {
         assertFalse(second.isControlOpen());
         assertFalse(second.isAdjustOpen());
         assertTrue(second.getSelectedTransferMode() == 1);
+    }
+
+    @Test
+    void faceConfigDefaultsToItemPage() {
+        var state = new KERMachineBlockUIFactory.UIState("test:face-default/" + System.nanoTime());
+        assertEquals(FaceOption.TYPE_ITEM, state.getSelectedTransferMode(),
+                "面配置首次打开应默认落在物品配置页");
     }
 }

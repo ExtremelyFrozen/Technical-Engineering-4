@@ -137,6 +137,16 @@
 - [ ] 拆下机器/管道掉落的物品与升级不丢失；拆装后重新连接正常。
 - [ ] 与邻居模组共存（装有时）：AllTheOres / EnderIO / Mekanism / Immersive Engineering / AE2 / KubeJS / EMI 的配方条件、材料归属、阻挡模式、脚本加载正常；缺失邻居模组时对应配方整条消失而非留坏配方。
 
+## 16. Issue #24 与纹理目录对齐（2026-12-26）
+
+- [ ] 面配置默认打开物品页；三资源页切换、主动开关与清空按钮正常，无物品页机器回落不报错。
+- [ ] 熔炼机输入均分：默认开启，管道/漏斗/主动拉取/Shift 快捷移动均按三线均分；关闭按钮切换后回退槽 0 优先；按钮图标、tooltip 与状态同步正确。
+- [ ] 管道连接容器面扳手循环为 输入→输出→禁用→无，动作栏/语言文案对应；禁用面断开连接、不显示、不搬运；管道间仍只有断开/连接。
+- [ ] 采矿场范围调节按钮显示并可调 X/Z，Y 自动锁定；方块破坏器范围面板正常。
+- [ ] 采矿场/方块破坏器工具供能：FE 工具与 AE 工具放入后由机器自身 FE 待机充能（1 AE=2 FE），工具不扣耐久；机器 FE 不足停机不破块；普通耐久工具仍扣耐久；指南说明一致。
+- [ ] 侧栏展开面板层级：配置/升级/范围面板展开时不再短暂被下方 tab 遮挡；与 JEI/EMI 排除区无覆盖冲突。
+- [ ] 纹理目录对齐后：机器/线缆/管道/频道/JEI-EMI 配方预览无紫黑缺失纹理；频道列表底图、接入状态、翻页/创建/删除/断开按钮显示与 hover 正常；手动修改的 face_active_off 与 panel_config_legacy 视觉效果符合预期。
+
 ## 待依赖具备后补做
 
 - [ ] **EMI ModularUI 排除区**
@@ -148,6 +158,6 @@
 ## 收尾
 
 - [ ] 全部上述客户端项完成后，补一份实机验证结果汇总（通过/不通过/未覆盖），并关闭本表对应条目。
-- [ ] 服务端回归（每批迁移后均应保持）：`compileJava compileClientJava test` 通过；`runAdapterTestServer` 175 项 required GameTest 全部通过；日志无新增 kenergyengineering 数据包解析错误。
+- [ ] 服务端回归（每批迁移后均应保持）：`compileJava compileClientJava test` 通过；`runAdapterTestServer` 72 项 required GameTest 全部通过；日志无新增 kenergyengineering 数据包解析错误。
 
 > 说明：本表只列人工实机项；自动验证证据见 `docs/closure_verification.md`、`docs/datagen_runtime_verification.md` 与各提交记录。

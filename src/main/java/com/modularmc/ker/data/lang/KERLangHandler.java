@@ -64,13 +64,15 @@ public final class KERLangHandler {
         add("cable.tooltip.rate", "Transfer: %s FE/t", "传输速率：%s FE/t");
         add("cable.tooltip.buffer", "Buffer: %s FE", "能量缓冲：%s FE");
         add("cable.tooltip.infinite", "Infinite", "无限");
-        // 扳手切换连接模式的动作栏反馈（设备边：输出/输入；管道间边：连接/断开）
+        // 扳手切换连接模式的动作栏反馈（容器视角：设备边 输入→输出→禁用→无；管道间边 断开/连接）
         add("connection_mode", "Pipe connection mode", "管道连接模式");
         add("connection_mode.none", "Disconnected", "断开");
         add("connection_mode.normal", "Connected", "连接");
-        add("connection_mode.push", "Output only", "仅输出");
-        add("connection_mode.pull", "Output (pull)", "输出（主动抽取）");
-        add("connection_mode.device_normal", "Input", "输入");
+        add("connection_mode.push", "Input", "输入");
+        add("connection_mode.pull", "Output (active pull)", "输出（主动抽取）");
+        add("connection_mode.device_none", "Disabled", "禁用");
+        add("connection_mode.device_normal", "None", "无");
+        add("connection_mode.pipe_none", "Disconnected", "断开");
         add("connection_mode.pipe_normal", "Connected", "连接");
         add("not_consumed", "Not consumed", "不消耗");
         add("shift", "Press [SHIFT] to see more", "按住 [SHIFT] 查看更多信息");
@@ -359,6 +361,11 @@ public final class KERLangHandler {
         add("info.use_enchantments_on_tip", "Tool/weapon enchantments (fortune, silk touch, sharpness) are applied.", "应用工具/武器附魔（时运、精准、锋利等）。");
         add("info.use_enchantments_off_tip", "Tool/weapon enchantments are ignored.", "忽略工具/武器附魔。");
         add("info.use_enchantments_click", "Click to toggle enchantment application", "点击切换附魔应用");
+        // 熔炼机物品输入均分开关
+        add("info.balance_input", "Balance Item Input", "物品输入均分");
+        add("info.balance_input_on_tip", "On: incoming items are split evenly across the 3 input lanes.", "已开启：进入的物品在 3 条 lane 的输入槽之间均分。");
+        add("info.balance_input_off_tip", "Off: incoming items fill slot 0 first, then the other input lanes.", "已关闭：进入的物品按槽序优先填满槽 0，再依次填入其余输入槽。");
+        add("info.balance_input_click", "Click to toggle balanced item input", "点击切换物品输入均分");
         add("info.psionicant.0", "Transforms specific pairs of materials into new items.",
                 "将特定的两种材料转化为新的物品。");
         add("info.psionicant.1", "Each recipe requires its own material pairing.",

@@ -41,6 +41,8 @@ public class QuarrySlotsGameTest {
         }
         helper.assertTrue(quarry.slotType(3) == IngredientType.OUTPUT, "slot 3 must be first output");
         helper.assertTrue(quarry.valid(3, new ItemStack(Items.DIRT)), "output must accept arbitrary drops");
+        helper.assertTrue(quarry.supportsRangeAdjust(),
+                "quarry must register the range adjust sidebar tab (rangeAdjustReady override)");
 
         helper.succeed();
     }

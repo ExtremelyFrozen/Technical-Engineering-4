@@ -970,33 +970,31 @@ class P3NetworkContractTest {
                     "P3-T8: buttons must use LDLib2 Button.buttonStyle for texture states");
             assertTrue(src.contains("baseTexture") && src.contains("hoverTexture") && src.contains("pressedTexture"),
                     "P3-T8: buttonStyle must define base/hover/pressed textures");
-            assertTrue(src.contains("CHANNEL_BUTTONS"),
-                    "P3-T8: buttons must be sourced from channel_buttons sheet");
-            assertTrue(src.contains("SCROLL_UP_NORMAL") && src.contains("SCROLL_UP_HOVER"),
-                    "P3-T8: scroll-up must define normal/hover UV pair");
-            assertTrue(src.contains("SCROLL_DOWN_NORMAL") && src.contains("SCROLL_DOWN_HOVER"),
-                    "P3-T8: scroll-down must define normal/hover UV pair");
-            assertTrue(src.contains("DISCONNECT_NORMAL") && src.contains("DISCONNECT_HOVER"),
-                    "P3-T8: leave/disconnect (col4) must define normal/hover UV pair");
+            assertTrue(src.contains("CHANNEL_SCROLL_UP_NORMAL") && src.contains("CHANNEL_SCROLL_UP_HOVER"),
+                    "P3-T8: scroll-up must define normal/hover pair");
+            assertTrue(src.contains("CHANNEL_SCROLL_DOWN_NORMAL") && src.contains("CHANNEL_SCROLL_DOWN_HOVER"),
+                    "P3-T8: scroll-down must define normal/hover pair");
+            assertTrue(src.contains("CHANNEL_DISCONNECT_NORMAL") && src.contains("CHANNEL_DISCONNECT_HOVER"),
+                    "P3-T8: leave/disconnect must define normal/hover pair");
         }
 
         @Test
         void entryMiniButtonSpritesAndHoverWired() throws Exception {
-            // mini 接入状态按钮（P3-T8 UI 契约）：channel_entry_state 四格（接入×hover）雪碧图 +
+            // mini 接入状态按钮（P3-T8 UI 契约）：接入状态 × hover 态四张独立纹理 +
             // 条目背景/mini 按钮经 MOUSE_ENTER/LEAVE 切换 hover 态；点击按接入态分流 join/leave RPC。
             var src = readMainSource(ABSTRACT_SRC);
-            assertTrue(src.contains("CHANNEL_ENTRY_STATE"),
-                    "P3-T8: mini button must source from channel_entry_state sheet");
-            assertTrue(src.contains("MINI_OUT_NORMAL") && src.contains("MINI_OUT_HOVER")
-                            && src.contains("MINI_IN_NORMAL") && src.contains("MINI_IN_HOVER"),
-                    "P3-T8: mini button must define joined×hover UV quadruple");
+            assertTrue(src.contains("CHANNEL_ENTRY_STATE_OUT_NORMAL"),
+                    "P3-T8: mini button must source individual entry-state textures");
+            assertTrue(src.contains("CHANNEL_ENTRY_STATE_OUT_HOVER")
+                            && src.contains("CHANNEL_ENTRY_STATE_IN_NORMAL") && src.contains("CHANNEL_ENTRY_STATE_IN_HOVER"),
+                    "P3-T8: mini button must define joined×hover texture quadruple");
             assertTrue(src.contains("MOUSE_ENTER") && src.contains("MOUSE_LEAVE"),
                     "P3-T8: entry background / mini button must switch hover sprites via MOUSE_ENTER/LEAVE");
             assertTrue(src.contains("rpcLeaveChannel") && src.contains("rpcJoinChannel"),
                     "P3-T8: mini click must toggle join/leave via RPC");
             var constants = readMainSource("com/modularmc/ker/KERConstants.java");
-            assertTrue(constants.contains("channel_entry_state.png"),
-                    "P3-T8: KERConstants must declare channel_entry_state texture");
+            assertTrue(constants.contains("channel_entry_state_out_normal.png"),
+                    "P3-T8: KERConstants must declare channel entry state textures");
         }
     }
     // ════════════════════════════════════════════════════════════════════

@@ -7,6 +7,7 @@ import com.modularmc.ker.api.option.FaceOption;
 import com.modularmc.ker.api.option.MachineType;
 import com.modularmc.ker.api.option.RedstoneMode;
 import com.modularmc.ker.common.blockentity.machine.CoolerBlockEntity;
+import com.modularmc.ker.common.blockentity.machine.FurnaceBlockEntity;
 import com.modularmc.ker.config.KERConfig;
 import com.modularmc.ker.utils.ComponentHelper;
 import com.modularmc.ker.utils.DisplayHelper;
@@ -52,7 +53,7 @@ import java.util.function.Supplier;
 
 public final class KERMachineBlockUIFactory {
 
-    private static final Identifier HANDLER = KER.id("textures/gui/handler.png");
+    private static final Identifier HANDLER = KER.id("textures/gui/legacy/handler.png");
 
     // 小图标切换按钮：LDLib2 通用图标 + button.png 九宫格底盘（从 1.21.1 移植）
     private static final Identifier LDLIB_EYE = Identifier.fromNamespaceAndPath("ldlib2", "textures/gui/icon/eye.png");
@@ -219,7 +220,15 @@ public final class KERMachineBlockUIFactory {
             "kenergyengineering.info.adjust.range_x", "kenergyengineering.info.adjust.range_y", "kenergyengineering.info.adjust.range_z",
             "kenergyengineering.info.adjust.offset_x", "kenergyengineering.info.adjust.offset_y", "kenergyengineering.info.adjust.offset_z" };
 
+    // 右缘侧栏层级：tab 按钮 < 展开面板 < 面板内 root 级内容/关闭按钮。
+    // 面板向 x=177 右侧展开时正覆盖 y=27/54 的 tab；分层后首帧/动画期面板与内容都压在 tab 之上。
+    private static final int Z_SIDEBAR_TAB = 10;
+    private static final int Z_SIDEBAR_PANEL = 20;
+    private static final int Z_SIDEBAR_CONTENT = 30;
+
     public static void addCommonSidebar(UIElement root, BlockUIMenuType.BlockUIHolder holder, CmMachineBlockEntity machine, UIState uiState) {
+        // 无物品资源页的机器回落到能量/流体页；物品页是新的默认页。
+        uiState.normalizeTransferMode(machine);
         // 侧栏 tab 使用独立 26×26 图标（icons/*.png）。
         root.addChild(textureElement(-27, 0, 26, 26, fullTexture(KERConstants.ICON_INFO, 26, 26), () -> ideaTooltips(holder), null, null, null));
         root.addChild(textureElement(-27, 27, 26, 26, fullTexture(KERConstants.ICON_ENERGY_INFO, 26, 26), () -> energyInfoTooltips(machine), null, null, null));
@@ -246,9 +255,10 @@ public final class KERMachineBlockUIFactory {
                     uiState.setUpgradeOpen(false);
                     uiState.setControlOpen(!uiState.isControlOpen());
                 },
-                null, null);
+                null, null).style(style -> style.zIndex(Z_SIDEBAR_TAB));
 
-        var configPanel = absolute(new UIElement(), CONFIG_PANEL_LEFT_X, configTabY, CONFIG_PANEL_WIDTH, CONFIG_PANEL_HEIGHT);
+        var configPanel = absolute(new UIElement(), CONFIG_PANEL_LEFT_X, configTabY, CONFIG_PANEL_WIDTH, CONFIG_PANEL_HEIGHT)
+                .style(style -> style.zIndex(Z_SIDEBAR_PANEL));
         configPanel.setDisplay(false);
         List<PanelSlice> configPanelSlices = panelSlices();
         for (PanelSlice s : configPanelSlices) {
@@ -268,33 +278,33 @@ public final class KERMachineBlockUIFactory {
         int overlayOriginY = configTabY + CONFIG_UNDERLAY_XY;
 
         var energyModeButton = textureElement(overlayOriginX + 2, overlayOriginY + 59, 14, 14,
-                IGuiTexture.EMPTY, () -> transferModeTooltip(0), () -> uiState.setSelectedTransferMode(0), null, null)
-                .style(style -> style.zIndex(1));
+                IGuiTexture.EMPTY, () -> transferModeTooltip(FaceOption.TYPE_ENERGY), () -> uiState.setSelectedTransferMode(FaceOption.TYPE_ENERGY), null, null)
+                .style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
         syncTexture(energyModeButton, () -> modeIconTexture(
                 KERConstants.CONFIG_MODE_ENERGY_NORMAL, KERConstants.CONFIG_MODE_ENERGY_HOVER,
                 KERConstants.CONFIG_MODE_ENERGY_SELECTED, KERConstants.CONFIG_MODE_ENERGY_SELECTED_HOVER,
-                uiState.getSelectedTransferMode() == 0, energyModeButton.isHover()));
+                uiState.getSelectedTransferMode() == FaceOption.TYPE_ENERGY, energyModeButton.isHover()));
         var itemModeButton = textureElement(overlayOriginX + 18, overlayOriginY + 59, 14, 14,
-                IGuiTexture.EMPTY, () -> transferModeTooltip(1), () -> uiState.setSelectedTransferMode(1), null, null)
-                .style(style -> style.zIndex(1));
+                IGuiTexture.EMPTY, () -> transferModeTooltip(FaceOption.TYPE_ITEM), () -> uiState.setSelectedTransferMode(FaceOption.TYPE_ITEM), null, null)
+                .style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
         syncTexture(itemModeButton, () -> modeIconTexture(
                 KERConstants.CONFIG_MODE_ITEM_NORMAL, KERConstants.CONFIG_MODE_ITEM_HOVER,
                 KERConstants.CONFIG_MODE_ITEM_SELECTED, KERConstants.CONFIG_MODE_ITEM_SELECTED_HOVER,
-                uiState.getSelectedTransferMode() == 1, itemModeButton.isHover()));
+                uiState.getSelectedTransferMode() == FaceOption.TYPE_ITEM, itemModeButton.isHover()));
         var fluidModeButton = textureElement(overlayOriginX + 34, overlayOriginY + 59, 14, 14,
-                IGuiTexture.EMPTY, () -> transferModeTooltip(2), () -> uiState.setSelectedTransferMode(2), null, null)
-                .style(style -> style.zIndex(1));
+                IGuiTexture.EMPTY, () -> transferModeTooltip(FaceOption.TYPE_FLUID), () -> uiState.setSelectedTransferMode(FaceOption.TYPE_FLUID), null, null)
+                .style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
         syncTexture(fluidModeButton, () -> modeIconTexture(
                 KERConstants.CONFIG_MODE_FLUID_NORMAL, KERConstants.CONFIG_MODE_FLUID_HOVER,
                 KERConstants.CONFIG_MODE_FLUID_SELECTED, KERConstants.CONFIG_MODE_FLUID_SELECTED_HOVER,
-                uiState.getSelectedTransferMode() == 2, fluidModeButton.isHover()));
+                uiState.getSelectedTransferMode() == FaceOption.TYPE_FLUID, fluidModeButton.isHover()));
 
-        var frontButton = faceModeElement(machine, uiState, overlayOriginX + 19, overlayOriginY + 17, 0, "kenergyengineering.info.front").style(style -> style.zIndex(1));
-        var backButton = faceModeElement(machine, uiState, overlayOriginX + 33, overlayOriginY + 31, 1, "kenergyengineering.info.back").style(style -> style.zIndex(1));
-        var leftButton = faceModeElement(machine, uiState, overlayOriginX + 5, overlayOriginY + 17, 2, "kenergyengineering.info.left").style(style -> style.zIndex(1));
-        var rightButton = faceModeElement(machine, uiState, overlayOriginX + 33, overlayOriginY + 17, 3, "kenergyengineering.info.right").style(style -> style.zIndex(1));
-        var upButton = faceModeElement(machine, uiState, overlayOriginX + 19, overlayOriginY + 3, 4, "kenergyengineering.info.up").style(style -> style.zIndex(1));
-        var downButton = faceModeElement(machine, uiState, overlayOriginX + 19, overlayOriginY + 31, 5, "kenergyengineering.info.down").style(style -> style.zIndex(1));
+        var frontButton = faceModeElement(machine, uiState, overlayOriginX + 19, overlayOriginY + 17, 0, "kenergyengineering.info.front").style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
+        var backButton = faceModeElement(machine, uiState, overlayOriginX + 33, overlayOriginY + 31, 1, "kenergyengineering.info.back").style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
+        var leftButton = faceModeElement(machine, uiState, overlayOriginX + 5, overlayOriginY + 17, 2, "kenergyengineering.info.left").style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
+        var rightButton = faceModeElement(machine, uiState, overlayOriginX + 33, overlayOriginY + 17, 3, "kenergyengineering.info.right").style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
+        var upButton = faceModeElement(machine, uiState, overlayOriginX + 19, overlayOriginY + 3, 4, "kenergyengineering.info.up").style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
+        var downButton = faceModeElement(machine, uiState, overlayOriginX + 19, overlayOriginY + 31, 5, "kenergyengineering.info.down").style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
         var activeInputButton = dynamicTextureElement(
                 overlayOriginX + 5, overlayOriginY + 45, 12, 12,
                 () -> fullTexture(machine.isFaceActiveInput(uiState.getSelectedTransferMode()) ? KERConstants.ICON_FACE_ACTIVE_IN : KERConstants.ICON_FACE_ACTIVE_OFF, 12, 12),
@@ -302,7 +312,7 @@ public final class KERMachineBlockUIFactory {
                 () -> machine.rpcToServer("rpcToggleFaceActive", uiState.getSelectedTransferMode(), 0),
                 null,
                 uiState::isPanelFullyOpen)
-                .style(style -> style.zIndex(1));
+                .style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
         var activeOutputButton = dynamicTextureElement(
                 overlayOriginX + 33, overlayOriginY + 45, 12, 12,
                 () -> fullTexture(machine.isFaceActiveOutput(uiState.getSelectedTransferMode()) ? KERConstants.ICON_FACE_ACTIVE_OUT : KERConstants.ICON_FACE_ACTIVE_OFF, 12, 12),
@@ -310,7 +320,7 @@ public final class KERMachineBlockUIFactory {
                 () -> machine.rpcToServer("rpcToggleFaceActive", uiState.getSelectedTransferMode(), 1),
                 null,
                 uiState::isPanelFullyOpen)
-                .style(style -> style.zIndex(1));
+                .style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
         var clearFacesButton = dynamicTextureElement(
                 overlayOriginX + 19, overlayOriginY + 45, 12, 12,
                 () -> fullTexture(KERConstants.ICON_FACE_ALL_OFF, 12, 12),
@@ -318,10 +328,10 @@ public final class KERMachineBlockUIFactory {
                 () -> machine.rpcToServer("rpcClearFaceModes", uiState.getSelectedTransferMode()),
                 null,
                 uiState::isPanelFullyOpen)
-                .style(style -> style.zIndex(1));
+                .style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
         var closeButton = textureElement(CONFIG_PANEL_LEFT_X + CONFIG_PANEL_WIDTH - 14, configTabY, 10, 10, IGuiTexture.EMPTY,
                 () -> controlTooltip(), () -> uiState.setControlOpen(false), null, null)
-                .style(style -> style.zIndex(1));
+                .style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
 
         root.addChild(configPanel);
         configPanel.addEventListener(UIEvents.CLICK, event -> {
@@ -471,10 +481,10 @@ public final class KERMachineBlockUIFactory {
                     uiState.setControlOpen(false);
                     uiState.setUpgradeOpen(!uiState.isUpgradeOpen());
                 },
-                null, null).style(style -> style.zIndex(1));
+                null, null).style(style -> style.zIndex(Z_SIDEBAR_TAB));
 
         var upgradePanel = absolute(new UIElement(), CONFIG_PANEL_LEFT_X, UPGRADE_PANEL_Y, UPGRADE_PANEL_WIDTH, UPGRADE_PANEL_HEIGHT)
-                .style(style -> style.zIndex(1));
+                .style(style -> style.zIndex(Z_SIDEBAR_PANEL));
         upgradePanel.setDisplay(false);
         List<PanelSlice> upgradePanelSlices = panelSlices();
         for (PanelSlice s : upgradePanelSlices) {
@@ -515,7 +525,7 @@ public final class KERMachineBlockUIFactory {
         root.addChild(upgradeButton);
         var upgradeCloseButton = textureElement(CONFIG_PANEL_LEFT_X + UPGRADE_PANEL_WIDTH - 14, UPGRADE_PANEL_Y, 10, 10,
                 IGuiTexture.EMPTY, () -> List.of(ComponentHelper.translated("kenergyengineering.info.bar_upgrade")),
-                () -> uiState.setUpgradeOpen(false), null, null).style(style -> style.zIndex(2));
+                () -> uiState.setUpgradeOpen(false), null, null).style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
         root.addChild(upgradeCloseButton);
         upgradeContents.add(upgradeCloseButton);
         upgradeContents.add(upgradeUnderlay);
@@ -595,10 +605,10 @@ public final class KERMachineBlockUIFactory {
                 fullTexture(KERConstants.ICON_ADJUST, CONFIG_TAB_SIZE, CONFIG_TAB_SIZE),
                 () -> List.of(ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.adjust.tab")),
                 () -> uiState.setAdjustOpen(!uiState.isAdjustOpen()),
-                null, null).style(style -> style.zIndex(1));
+                null, null).style(style -> style.zIndex(Z_SIDEBAR_TAB));
 
         var adjustPanel = absolute(new UIElement(), CONFIG_PANEL_LEFT_X, ADJUST_TAB_Y,
-                ADJUST_PANEL_WIDTH, ADJUST_PANEL_HEIGHT);
+                ADJUST_PANEL_WIDTH, ADJUST_PANEL_HEIGHT).style(style -> style.zIndex(Z_SIDEBAR_PANEL));
         adjustPanel.setDisplay(false);
         List<PanelSlice> adjustSlices = panelSlices();
         for (PanelSlice s : adjustSlices) {
@@ -642,7 +652,7 @@ public final class KERMachineBlockUIFactory {
                     .textAlignVertical(Vertical.CENTER).textAlignHorizontal(Horizontal.LEFT));
             name.setText(ComponentHelper.translated(ADJUST_LANG_KEYS[index]));
             absolute(name, originX + ADJUST_LABEL_X, y, ADJUST_NAME_W, ADJUST_BUTTON_SIZE)
-                    .style(style -> style.zIndex(1));
+                    .style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
 
             var value = new Label();
             value.textStyle(style -> style.textColor(0xFFB5B5B5).textShadow(false).fontSize(7)
@@ -652,7 +662,7 @@ public final class KERMachineBlockUIFactory {
             value.addEventListener(UIEvents.TICK, event -> refresh.run());
             absolute(value, originX + ADJUST_LABEL_X + (locked ? ADJUST_NAME_W - 6 : ADJUST_NAME_W), y,
                     ADJUST_LABEL_W - ADJUST_NAME_W + (locked ? 6 : 0), ADJUST_BUTTON_SIZE)
-                    .style(style -> style.zIndex(1));
+                    .style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
 
             root.addChild(name);
             root.addChild(value);
@@ -662,7 +672,7 @@ public final class KERMachineBlockUIFactory {
 
         var adjustClose = textureElement(CONFIG_PANEL_LEFT_X + ADJUST_PANEL_WIDTH - 14, ADJUST_TAB_Y, 10, 10,
                 IGuiTexture.EMPTY, null,
-                () -> uiState.setAdjustOpen(false), null, null).style(style -> style.zIndex(2));
+                () -> uiState.setAdjustOpen(false), null, null).style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
         root.addChild(adjustClose);
         adjustContents.add(adjustClose);
 
@@ -717,7 +727,7 @@ public final class KERMachineBlockUIFactory {
     /** 一行里的加/减按钮：12×12 独立素材，常态/悬停两张；无 tooltip。 */
     private static UIElement adjustValueButton(CmMachineBlockEntity machine, int row, int delta, int x, int y) {
         var button = textureElement(x, y, ADJUST_BUTTON_SIZE, ADJUST_BUTTON_SIZE, IGuiTexture.EMPTY,
-                null, null, null, null).style(style -> style.zIndex(1));
+                null, null, null, null).style(style -> style.zIndex(Z_SIDEBAR_CONTENT));
         button.addEventListener(UIEvents.MOUSE_DOWN, event -> {
             if (event.button != 0) return;
             if (machine.isAdjustRowLocked(row)) return;
@@ -899,6 +909,14 @@ public final class KERMachineBlockUIFactory {
                 // 会把 GUI 堆叠/快速移动/取出钳制在原版上限，导致批量堆叠不生效。
                 // 对齐 channelItemSlot 的末影箱动态堆叠实现（P3-T8）。
                 return getMaxStackSize();
+            }
+
+            @Override
+            public net.minecraft.world.item.ItemStack safeInsert(net.minecraft.world.item.ItemStack stack, int amount) {
+                if (machine instanceof FurnaceBlockEntity furnace && furnace.canBalanceInsert(getSlotIndex(), stack)) {
+                    return furnace.insertBalancedIntoInputs(stack, amount, false);
+                }
+                return super.safeInsert(stack, amount);
             }
         };
         return itemSlot(slot, x, y, false, size, background);
@@ -1542,9 +1560,9 @@ public final class KERMachineBlockUIFactory {
 
     private static List<Component> transferModeTooltip(int modeIndex) {
         return switch (modeIndex) {
-            case 0 -> List.of(ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.bar_mode", "kenergyengineering.info.energy"));
-            case 1 -> List.of(ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.bar_mode", "kenergyengineering.info.item"));
-            case 2 -> List.of(ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.bar_mode", "kenergyengineering.info.fluid"));
+            case FaceOption.TYPE_ENERGY -> List.of(ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.bar_mode", "kenergyengineering.info.energy"));
+            case FaceOption.TYPE_ITEM -> List.of(ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.bar_mode", "kenergyengineering.info.item"));
+            case FaceOption.TYPE_FLUID -> List.of(ComponentHelper.translated(ComponentHelper.GOLD, "kenergyengineering.info.bar_mode", "kenergyengineering.info.fluid"));
             default -> List.of();
         };
     }
@@ -1692,7 +1710,7 @@ public static final class UIState {
         private static final Map<String, Snapshot> CACHE = new ConcurrentHashMap<>();
 
         private final String key;
-        private int selectedTransferMode;
+        private int selectedTransferMode = FaceOption.TYPE_ITEM;
         private boolean controlOpen;
         private boolean upgradeOpen;
         private boolean adjustOpen;
@@ -1724,6 +1742,20 @@ public static final class UIState {
         public void setSelectedTransferMode(int selectedTransferMode) {
             this.selectedTransferMode = selectedTransferMode;
             snapshot().selectedTransferMode = selectedTransferMode;
+        }
+
+        /** 当前方块没有所选资源页时回落到可用页（优先物品页，其次能量、流体）。 */
+        public void normalizeTransferMode(CmMachineBlockEntity machine) {
+            if (machine.hasFaceResource(selectedTransferMode)) {
+                return;
+            }
+            int fallback = FaceOption.TYPE_ITEM;
+            if (!machine.hasFaceResource(fallback)) {
+                fallback = machine.hasFaceResource(FaceOption.TYPE_ENERGY) ? FaceOption.TYPE_ENERGY
+                        : machine.hasFaceResource(FaceOption.TYPE_FLUID) ? FaceOption.TYPE_FLUID
+                        : FaceOption.TYPE_ITEM;
+            }
+            setSelectedTransferMode(fallback);
         }
 
         public boolean isControlOpen() {
@@ -1803,7 +1835,7 @@ public static final class UIState {
 
     private static final class Snapshot {
 
-        private int selectedTransferMode;
+        private int selectedTransferMode = FaceOption.TYPE_ITEM;
         private boolean controlOpen;
         private boolean upgradeOpen;
         private boolean adjustOpen;

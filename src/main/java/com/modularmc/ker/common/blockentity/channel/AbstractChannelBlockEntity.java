@@ -917,7 +917,7 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
             // mini 状态按钮：10x15，显示该条目频道接入状态（未接入=左列图标、已接入=右列图标，
             // hover 切下排）；点击 = 接入/退出切换（已接入条目点击 = 退出当前频道）。
             var miniButton = absolute(new UIElement(), entryX + entryWidth, miniY, 10, 15)
-                    .style(style -> style.backgroundTexture(miniSprite(KERConstants.MINI_OUT_NORMAL)));
+                    .style(style -> style.backgroundTexture(miniSprite(KERConstants.CHANNEL_ENTRY_STATE_OUT_NORMAL)));
             miniButton.addEventListener(UIEvents.MOUSE_ENTER, event -> {
                 miniHovered[row] = true;
                 applyMiniIcon(miniButton, currentFlags[row], true);
@@ -956,11 +956,11 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
         // 定义 channel_buttons sheet 三态（base=normal 行0、hover=hover 行1、pressed=hover），
         // 悬停/按下切换由 Button 内部状态机管理。
         int scrollButtonX = listX + 56;
-        var scrollUpButton = channelSheetButton(scrollButtonX, 6, KERConstants.SCROLL_UP_NORMAL, KERConstants.SCROLL_UP_HOVER);
+        var scrollUpButton = channelSheetButton(scrollButtonX, 6, KERConstants.CHANNEL_SCROLL_UP_NORMAL, KERConstants.CHANNEL_SCROLL_UP_HOVER);
         scrollUpButton.setOnClick(event -> state.scrollUp());
         root.addChild(scrollUpButton);
 
-        var scrollDownButton = channelSheetButton(scrollButtonX, 65, KERConstants.SCROLL_DOWN_NORMAL, KERConstants.SCROLL_DOWN_HOVER);
+        var scrollDownButton = channelSheetButton(scrollButtonX, 65, KERConstants.CHANNEL_SCROLL_DOWN_NORMAL, KERConstants.CHANNEL_SCROLL_DOWN_HOVER);
         scrollDownButton.setOnClick(event -> state.scrollDown(parseDirectory().size()));
         root.addChild(scrollDownButton);
 
@@ -980,7 +980,7 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
 
         // 创建按钮：channel_buttons 列2＋创建图标（normal/hover）。点击读输入框名 → rpcCreateChannel。
         // 功能说明改为悬停 tooltip（原旁侧文字 label 移除，节省操作区横向空间）。
-        var createButton = channelSheetButton(130, 21, KERConstants.CREATE_NORMAL, KERConstants.CREATE_HOVER);
+        var createButton = channelSheetButton(130, 21, KERConstants.CHANNEL_CREATE_NORMAL, KERConstants.CHANNEL_CREATE_HOVER);
         createButton.setOnClick(event -> {
             String name = nameField.getValue() == null ? "" : nameField.getValue().trim();
             if (!name.isEmpty()) {
@@ -1017,13 +1017,13 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
         });
 
         // 断开 leave（操作区主按钮，col4 断连图标）：退出当前频道 rpcLeaveChannel。仅已接入时显示。
-        var leaveButton = channelSheetButton(130, 53, KERConstants.DISCONNECT_NORMAL, KERConstants.DISCONNECT_HOVER);
+        var leaveButton = channelSheetButton(130, 53, KERConstants.CHANNEL_DISCONNECT_NORMAL, KERConstants.CHANNEL_DISCONNECT_HOVER);
         leaveButton.setOnClick(event -> rpcToServer("rpcLeaveChannel"));
         leaveButton.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> event.hoverTooltips = HoverTooltips.create(ComponentHelper.translated(ComponentHelper.getKey("channel.leave"))));
 
         // ✕删除（col3，操作区中位）：仅空频道（无其他成员）且操作者是频道成员（当前已接入）时显示
         // （update 闭包刷新）。
-        var deleteButton = channelSheetButton(130, 37, KERConstants.DELETE_NORMAL, KERConstants.DELETE_HOVER);
+        var deleteButton = channelSheetButton(130, 37, KERConstants.CHANNEL_DELETE_NORMAL, KERConstants.CHANNEL_DELETE_HOVER);
         deleteButton.setOnClick(event -> rpcToServer("rpcDeleteChannel"));
         deleteButton.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> event.hoverTooltips = HoverTooltips.create(ComponentHelper.translated(ComponentHelper.getKey("channel.delete"))));
         deleteButton.setDisplay(false);
@@ -1145,17 +1145,14 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
         return element;
     }
 
-    /**
-     * channel_buttons sheet 图标按钮：LDLib2 Button 组件 + buttonStyle 三态（base=normal 行0、
-     * hover=hover 行1、pressed 复用 hover 行），悬停/按下状态由 Button 内部状态机切换。
-     */
-    private static Button channelSheetButton(int x, int y, KERConstants.SheetUV normal, KERConstants.SheetUV hover) {
+    /** 频道面板图标按钮（12x12）：LDLib2 Button 组件 + buttonStyle 三态（base=normal、hover=hover、pressed 复用 hover）。 */
+    private static Button channelSheetButton(int x, int y, Identifier normal, Identifier hover) {
         var button = new Button();
         button.noText();
         button.buttonStyle(style -> {
-            style.baseTexture(scrollSprite(normal));
-            style.hoverTexture(scrollSprite(hover));
-            style.pressedTexture(scrollSprite(hover));
+            style.baseTexture(buttonSprite(normal));
+            style.hoverTexture(buttonSprite(hover));
+            style.pressedTexture(buttonSprite(hover));
         });
         button.layout(layout -> {
             layout.positionType(TaffyPosition.ABSOLUTE);
@@ -1167,14 +1164,14 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
         return button;
     }
 
-    /** channel_buttons sheet 精灵（按 {@link KERConstants.SheetUV} 像素裁剪）。 */
-    private static SpriteTexture scrollSprite(KERConstants.SheetUV uv) {
-        return SpriteTexture.of(KERConstants.CHANNEL_BUTTONS).setSprite(uv.u(), uv.v(), uv.width(), uv.height());
+    /** 频道面板按钮图标（12x12 整图）。 */
+    private static SpriteTexture buttonSprite(Identifier texture) {
+        return SpriteTexture.of(texture).setSprite(0, 0, 12, 12);
     }
 
-    /** channel_entry_state sheet 精灵（按 {@link KERConstants.SheetUV} 像素裁剪）。 */
-    private static SpriteTexture miniSprite(KERConstants.SheetUV uv) {
-        return SpriteTexture.of(KERConstants.CHANNEL_ENTRY_STATE).setSprite(uv.u(), uv.v(), uv.width(), uv.height());
+    /** 条目行接入状态按钮图标（10x15 整图）。 */
+    private static SpriteTexture miniSprite(Identifier texture) {
+        return SpriteTexture.of(texture).setSprite(0, 0, 10, 15);
     }
 
     /** 条目行背景按 hover 态切 in/out（update 闭包与 MOUSE_ENTER/LEAVE 共用，保证 hover 态不被 update 覆盖）。 */
@@ -1184,10 +1181,12 @@ public abstract class AbstractChannelBlockEntity extends CmMachineBlockEntity {
                         .setSprite(0, 0, entryWidth, 13)));
     }
 
-    /** mini 状态按钮按接入态 × hover 态选四格之一（channel_entry_state sheet）。 */
+    /** mini 状态按钮按接入态 × hover 态选图。 */
     private static void applyMiniIcon(UIElement mini, boolean current, boolean hovered) {
-        KERConstants.SheetUV uv = hovered ? (current ? KERConstants.MINI_IN_HOVER : KERConstants.MINI_OUT_HOVER) : (current ? KERConstants.MINI_IN_NORMAL : KERConstants.MINI_OUT_NORMAL);
-        mini.style(style -> style.backgroundTexture(miniSprite(uv)));
+        Identifier texture = hovered
+                ? (current ? KERConstants.CHANNEL_ENTRY_STATE_IN_HOVER : KERConstants.CHANNEL_ENTRY_STATE_OUT_HOVER)
+                : (current ? KERConstants.CHANNEL_ENTRY_STATE_IN_NORMAL : KERConstants.CHANNEL_ENTRY_STATE_OUT_NORMAL);
+        mini.style(style -> style.backgroundTexture(miniSprite(texture)));
     }
 
     private static final class ChannelUIState {

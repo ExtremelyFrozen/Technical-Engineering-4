@@ -85,6 +85,8 @@ dependencies {
     // ── 存储/自动化：AE2 + GuideME 依赖 ──
     localRuntime("maven.modrinth:ae2:26.1.10-beta")
     localRuntime("maven.modrinth:guideme:26.1.12-beta")
+    // AE2 工具能量接口 IAEItemPowerStorage 仅编译期可见；隔离类 + ModList 判定保证 AE2 缺席不崩
+    compileOnly("maven.modrinth:ae2:26.1.10-beta")
     // 指南集成编译期可见 GuideME API；运行时是否在场由 ModList 自判，前端不硬依赖
     compileOnly("maven.modrinth:guideme:26.1.12-beta")
 
