@@ -220,6 +220,15 @@
 - 4.1.0 尚未打 tag；`CHANGELOG_UNRELEASED.md` 的「新增」条目要对照 v4.0.0 实际玩法再确认一次，
   避免把 4.0.0 已有的功能写成新增。
 
+## 客户端实机验证（工具充能 / 虚拟采掘 / 催化剂 / KubeJS 升级）
+
+- [ ] 采矿场安装 FE/AE 工具并进入运行态，工具电量持续充至自身上限（不再停在约 100 FE）；方块破坏器同样符合。
+- [ ] 采矿场冰川/熔岩模式安装对应升级卡，按数据包 `virtual_mining` 配方概率抽取物品；无匹配升级卡时停机不产出。
+- [ ] 虚拟采掘 JEI 页布局：左侧 1 个升级槽上下居中，右侧间隔 1 槽 + 4px 后为 3×3 共 9 物品槽与并排 2 流体槽；概率文字与富 tooltip 正常。
+- [ ] 物质结晶器缺少催化剂时暂停且进度不清零，补入后从原进度继续；催化剂 JEI 页 9×3 槽显示标签内全部催化剂，超过 27 项可翻页。
+- [ ] KubeJS 开发脚本 `ker_custom_upgrades.js` 加载 0 错误，`kubejs:global_batch_9` 可在创造栏获取并装入机器升级槽，tooltip 标题为「Global x9 + Batch +9」，全局倍率与批处理数值生效。
+- [ ] 确认 `KERUpgrades` 参数函数（global / speed / duration / efficiency / batch / energyCapacity / fluidCapacity / combine 与内置表查询）在运行期脚本中可直接调用。
+
 ## 三、暂缓
 
 ### 能量/物品传输系统重构 — ⏸
