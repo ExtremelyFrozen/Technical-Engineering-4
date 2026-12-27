@@ -1,7 +1,10 @@
 package com.modularmc.ker.integration.emi;
 
 import com.modularmc.ker.KER;
+import com.modularmc.ker.api.option.CoolantRecipe;
+import com.modularmc.ker.api.option.Coolants;
 import com.modularmc.ker.api.recipe.FormsCombinedRecipe;
+import com.modularmc.ker.api.recipe.VirtualMiningRecipe;
 import com.modularmc.ker.client.KERClientRecipeCache;
 import com.modularmc.ker.common.blockentity.machine.CondenserBlockEntity;
 import com.modularmc.ker.common.data.KERBlocks;
@@ -11,10 +14,16 @@ import com.modularmc.ker.common.data.KERRecipeTypes;
 import com.modularmc.ker.common.gui.GhostItemDropTarget;
 import com.modularmc.ker.common.gui.MachineProgressShortcut;
 import com.modularmc.ker.integration.xei.KERRecipeWidget;
+import com.modularmc.ker.utils.TagHelper;
 
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.neoforged.neoforge.registries.DeferredHolder;
 
@@ -27,7 +36,13 @@ import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.Bounds;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -114,7 +129,138 @@ public class KEREmiPlugin implements EmiPlugin {
         registerMachineCategories(registry);
         registerSmelterCategories(registry, registry.getRecipeMap());
         registerEngineFuelCategories(registry);
+        registerCoolantCategories(registry);
+        registerVirtualMiningCategories(registry);
+        registerMatterCondenserCatalystCategories(registry);
         registerCondenserInfo(registry);
+    }
+
+    /** 冷却器冷却剂页：与 JEI 相同，扫描所有物品的 c:coolants 标签。 */
+    private void registerCoolantCategories(EmiRegistry registry) {
+        var iconStack = new ItemStack(KERBlocks.MACHINE_COOLER.get());
+        var icon = icon(iconStack);
+        var category = new KEREmiCategory(KER.id("cooler_coolant"), icon,
+                KERBlocks.MACHINE_COOLER.get().getName());
+        registry.addCategory(category);
+        registry.addWorkstation(category, icon);
+
+        List<CoolantRecipe> recipes = new ArrayList<>();
+        for (var holder : BuiltInRegistries.ITEM) {
+            var stack = new ItemStack(holder);
+            if (stack.isEmpty()) continue;
+            var coolant = Coolants.get(stack);
+            if (coolant != null) {
+                recipes.add(new CoolantRecipe(stack, coolant));
+            }
+        }
+        recipes.sort(Comparator.comparing(r -> r.ingredients().get(0).getItem().toString()));
+        int index = 0;
+        for (var recipe : recipes) {
+            registry.addRecipe(new CoolantEmiRecipe(category, recipeId(KER.id("cooler_coolant"), index++), recipe));
+        }
+        KER.LOGGER.info("[EMI] Coolant category registered with {} recipes", index);
+    }
+
+    /** 虚拟采掘页：读取数据包 virtual_mining 配方，供 EMI 继承 JEI 同源页面。 */
+    private void registerVirtualMiningCategories(EmiRegistry registry) {
+        var iconStack = new ItemStack(KERBlocks.MACHINE_QUARRY.get());
+        var icon = icon(iconStack);
+        var category = new KEREmiCategory(KER.id("virtual_mining"), icon,
+                Component.translatable("kenergyengineering.jei.virtual_mining"));
+        registry.addCategory(category);
+        registry.addWorkstation(category, icon);
+
+        int index = 0;
+        for (var entry : registry.getRecipeMap().byType(KERRecipeTypes.VIRTUAL_MINING_T.get())) {
+            VirtualMiningRecipe recipe = entry.value();
+            if (recipe == null) continue;
+            registry.addRecipe(new VirtualMiningEmiRecipe(category, recipeId(KER.id("virtual_mining"), index++), recipe));
+        }
+        KER.LOGGER.info("[EMI] Virtual mining category registered with {} recipes", index);
+    }
+
+    /**
+     * 物质结晶器催化剂页：按物品自身标签分组（如 c:dusts/iron），每页 27 槽，
+     * 超过 27 组自动拆分多页，与 JEI 页面保持一致。
+     */
+    private void registerMatterCondenserCatalystCategories(EmiRegistry registry) {
+        var iconStack = new ItemStack(KERBlocks.MACHINE_CONDENSER.get());
+        var icon = icon(iconStack);
+        var category = new KEREmiCategory(KER.id("matter_condenser_catalysts"), icon,
+                Component.translatable("kenergyengineering.jei.matter_condenser_catalysts"));
+        registry.addCategory(category);
+        registry.addWorkstation(category, icon);
+
+        List<ItemStack> catalysts = new ArrayList<>();
+        for (var holder : BuiltInRegistries.ITEM) {
+            var stack = new ItemStack(holder);
+            if (!stack.isEmpty() && CondenserBlockEntity.isValidCatalyst(stack)) {
+                catalysts.add(stack);
+            }
+        }
+        catalysts.sort(Comparator.comparing(stack -> BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()));
+        List<CatalystSlot> entries = buildCatalystSlots(catalysts);
+        int capacity = MatterCondenserCatalystEmiRecipe.CAPACITY;
+        int page = 0;
+        for (int start = 0; start < entries.size(); start += capacity) {
+            int end = Math.min(entries.size(), start + capacity);
+            List<Ingredient> pageSlots = entries.subList(start, end).stream().map(CatalystSlot::ingredient).toList();
+            registry.addRecipe(new MatterCondenserCatalystEmiRecipe(
+                    category, recipeId(KER.id("matter_condenser_catalysts"), page++), pageSlots));
+        }
+        KER.LOGGER.info("[EMI] Matter condenser catalyst category registered with {} pages", page);
+    }
+
+    private record CatalystSlot(String sortKey, Ingredient ingredient) {}
+
+    /** 与 JEI 的 buildCatalystSlots 保持同一分组与排序规则。 */
+    private static List<CatalystSlot> buildCatalystSlots(List<ItemStack> catalysts) {
+        TagKey<Item> catalystTag = TagHelper.keyItem("kenergyengineering:catalyst");
+        Map<Item, ItemStack> unique = new LinkedHashMap<>();
+        for (ItemStack stack : catalysts) {
+            unique.putIfAbsent(stack.getItem(), stack);
+        }
+        Map<TagKey<Item>, List<Item>> tagMembers = new LinkedHashMap<>();
+        for (Item item : unique.keySet()) {
+            BuiltInRegistries.ITEM.wrapAsHolder(item).tags()
+                    .filter(tag -> !tag.equals(catalystTag))
+                    .forEach(tag -> tagMembers.computeIfAbsent(tag, key -> new ArrayList<>()).add(item));
+        }
+        List<TagKey<Item>> groupedTags = tagMembers.entrySet().stream()
+                .filter(entry -> entry.getValue().size() >= 2)
+                .map(Map.Entry::getKey)
+                .sorted(Comparator.<TagKey<Item>>comparingInt(KEREmiPlugin::tagDepth).reversed()
+                        .thenComparing(Comparator.<TagKey<Item>>comparingInt(
+                                tag -> tag.location().getPath().length()).reversed())
+                        .thenComparing(tag -> tag.location().toString()))
+                .toList();
+
+        Set<Item> assigned = new HashSet<>();
+        List<CatalystSlot> slots = new ArrayList<>();
+        for (TagKey<Item> tag : groupedTags) {
+            List<Item> members = tagMembers.get(tag);
+            if (members.stream().anyMatch(assigned::contains)) continue;
+            var contents = BuiltInRegistries.ITEM.getTagOrEmpty(tag);
+            if (!contents.iterator().hasNext()) continue;
+            slots.add(new CatalystSlot(tag.location().toString(),
+                    Ingredient.of((HolderSet<Item>) contents)));
+            assigned.addAll(members);
+        }
+        for (Item item : unique.keySet()) {
+            if (assigned.contains(item)) continue;
+            slots.add(new CatalystSlot(BuiltInRegistries.ITEM.getKey(item).toString(), Ingredient.of(item)));
+        }
+        slots.sort(Comparator.comparing(CatalystSlot::sortKey));
+        return slots;
+    }
+
+    private static int tagDepth(TagKey<Item> tag) {
+        String path = tag.location().getPath();
+        int depth = 1;
+        for (int i = 0; i < path.length(); i++) {
+            if (path.charAt(i) == '/') depth++;
+        }
+        return depth;
     }
 
     /**
