@@ -25,4 +25,4 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "${mod_id}-26.1.2"
+rootProject.name = "${mod_id}"

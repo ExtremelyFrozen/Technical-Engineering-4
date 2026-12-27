@@ -118,7 +118,7 @@ jobs:
       - name: Publish Mod
         env:
           MC_VERSION: '26.1.2'
-          JAR_NAME: 'kenergyengineering-26.1.2-26.1.2'
+          JAR_NAME: 'kenergyengineering-26.1.2'
           LOADER: 'neoforge'
           JAVA: '25'
           VERSION_TYPE: 'release'
@@ -152,7 +152,7 @@ jobs:
       - name: Publish Mod
         env:
           MC_VERSION: '26.1.2'
-          JAR_NAME: 'kenergyengineering-26.1.2-26.1.2'
+          JAR_NAME: 'kenergyengineering-26.1.2'
           LOADER: 'neoforge'
           JAVA: '25'
           VERSION_TYPE: 'release'
