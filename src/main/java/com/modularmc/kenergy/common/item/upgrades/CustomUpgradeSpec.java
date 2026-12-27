@@ -8,18 +8,18 @@ import java.util.Set;
  * 机型白/黑名单、光合注能、无限传输、熔炉模式与范围上限倍率）集中传给物品实例。
  */
 public record CustomUpgradeSpec(
-        UpgradeCategory category,
-        String family,
-        int tier,
-        int maxPerMachine,
-        UpgradeEffect effect,
-        Set<String> onlyMachines,
-        Set<String> excludeMachines,
-        boolean photosyn,
-        boolean unlimitedEnergyTransfer,
-        int recipeMode,
-        int rangeCapMultiplier
-) {
+                                UpgradeCategory category,
+                                String family,
+                                int tier,
+                                int maxPerMachine,
+                                UpgradeEffect effect,
+                                Set<String> onlyMachines,
+                                Set<String> excludeMachines,
+                                boolean photosyn,
+                                boolean unlimitedEnergyTransfer,
+                                int recipeMode,
+                                int rangeCapMultiplier) {
+
     public CustomUpgradeSpec {
         category = category == null ? UpgradeCategory.MODIFIER : category;
         family = family == null ? "kubejs" : family;

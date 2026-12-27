@@ -2,12 +2,12 @@ package com.modularmc.kenergy.data;
 
 import com.modularmc.kenergy.KER;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
-
 import net.minecraft.data.CachedOutput;
 import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -18,7 +18,8 @@ import java.util.concurrent.CompletableFuture;
  * 虚拟采掘数据生成：把冰川开采 / 熔岩开采的产物与概率写成
  * {@code data/kenergyengineering/recipe/virtual_mining/*.json}。
  *
- * <p>生成的 JSON 是运行期事实源；数据包或 KubeJS 覆盖同名文件即可调整产出表、
+ * <p>
+ * 生成的 JSON 是运行期事实源；数据包或 KubeJS 覆盖同名文件即可调整产出表、
  * 追加最多 9 条物品产出与 2 条流体产出。
  */
 public class KERVirtualMiningGen implements DataProvider {
@@ -79,13 +80,10 @@ public class KERVirtualMiningGen implements DataProvider {
                 new RecipeSpec("ice_levelup", "ice_levelup", List.of(
                         new ItemEntry("minecraft:ice", 1, 0.75),
                         new ItemEntry("minecraft:packed_ice", 1, 0.1875),
-                        new ItemEntry("minecraft:blue_ice", 1, 0.0625)
-                ), List.of()),
+                        new ItemEntry("minecraft:blue_ice", 1, 0.0625)), List.of()),
                 new RecipeSpec("magma_levelup", "magma_levelup", List.of(
                         new ItemEntry("minecraft:magma_block", 1, 0.75),
-                        new ItemEntry("minecraft:magma_cream", 1, 0.25)
-                ), List.of())
-        );
+                        new ItemEntry("minecraft:magma_cream", 1, 0.25)), List.of()));
     }
 
     @Override

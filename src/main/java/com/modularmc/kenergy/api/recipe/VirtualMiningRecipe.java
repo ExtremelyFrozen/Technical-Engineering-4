@@ -1,6 +1,5 @@
 package com.modularmc.kenergy.api.recipe;
 
-import com.modularmc.kenergy.common.blockentity.VirtualMiningRecipes;
 import com.modularmc.kenergy.common.data.KERRecipeTypes;
 
 import net.minecraft.core.HolderLookup;
@@ -34,6 +33,7 @@ public class VirtualMiningRecipe implements Recipe<SingleRecipeInput> {
     private static final double CHANCE_EPSILON = 1e-6;
 
     public record ItemOutput(Ingredient ingredient, int count, double chance) {
+
         public ItemOutput {
             if (ingredient == null) {
                 throw new IllegalArgumentException("virtual mining item output ingredient must not be null");
@@ -46,6 +46,7 @@ public class VirtualMiningRecipe implements Recipe<SingleRecipeInput> {
     }
 
     public record FluidOutput(ResourceLocation fluid, int amount, double chance) {
+
         public FluidOutput {
             if (fluid == null) {
                 throw new IllegalArgumentException("virtual mining fluid output id must not be null");
@@ -59,6 +60,7 @@ public class VirtualMiningRecipe implements Recipe<SingleRecipeInput> {
 
     /** 一次抽中的结果：物品或流体二选一，或为空（落入未命中余量）。 */
     public record RolledOutput(ItemStack item, FluidStack fluid) {
+
         public static final RolledOutput EMPTY = new RolledOutput(ItemStack.EMPTY, FluidStack.EMPTY);
 
         public boolean isEmpty() {

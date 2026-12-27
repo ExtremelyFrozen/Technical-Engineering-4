@@ -5,9 +5,10 @@ import com.modularmc.kenergy.common.item.upgrades.CustomUpgradeSpec;
 import com.modularmc.kenergy.common.item.upgrades.UpgradeCategory;
 import com.modularmc.kenergy.common.item.upgrades.UpgradeEffect;
 
-import dev.latvian.mods.kubejs.item.ItemBuilder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+
+import dev.latvian.mods.kubejs.item.ItemBuilder;
 
 import java.util.LinkedHashSet;
 import java.util.Locale;
@@ -208,9 +209,7 @@ public class UpgradeItemBuilder extends ItemBuilder {
 
     @Override
     public CustomUpgradeItem createObject() {
-        Component title = displayName != null
-                ? displayName
-                : Component.translatable(translationKey != null ? translationKey : getBuilderTranslationKey());
+        Component title = displayName != null ? displayName : Component.translatable(translationKey != null ? translationKey : getBuilderTranslationKey());
         CustomUpgradeSpec spec = new CustomUpgradeSpec(
                 category,
                 family,

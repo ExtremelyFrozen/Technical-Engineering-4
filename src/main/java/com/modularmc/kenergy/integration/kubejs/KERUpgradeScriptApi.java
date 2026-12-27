@@ -12,7 +12,7 @@ public final class KERUpgradeScriptApi {
 
     /** 六通道一起传入；只在运行期脚本调用，参数由脚本或构建器校验。 */
     public UpgradeEffect of(double power, int speed, double duration, int batch,
-            double energyCapacity, double fluidCapacity) {
+                            double energyCapacity, double fluidCapacity) {
         return new UpgradeEffect(power, speed, duration, batch, energyCapacity, fluidCapacity);
     }
 

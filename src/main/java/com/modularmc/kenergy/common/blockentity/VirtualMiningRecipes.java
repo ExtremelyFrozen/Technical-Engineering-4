@@ -18,7 +18,8 @@ import java.util.WeakHashMap;
  * 虚拟采掘配方的服务端查询入口：从数据包配方 {@code kenergyengineering:virtual_mining}
  * 中按采矿场当前安装的升级组件找到对应产出表。
  *
- * <p>缓存按 {@link RecipeManager} 实例失效，数据包重载后自动重建。
+ * <p>
+ * 缓存按 {@link RecipeManager} 实例失效，数据包重载后自动重建。
  */
 public final class VirtualMiningRecipes {
 
