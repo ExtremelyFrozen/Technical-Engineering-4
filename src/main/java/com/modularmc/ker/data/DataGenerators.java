@@ -9,6 +9,7 @@ import com.modularmc.ker.data.lang.EnglishUpsideDown;
 import com.modularmc.ker.data.lang.KERLangHandler;
 import com.modularmc.ker.data.lang.KERTagLangGen;
 
+import net.minecraft.server.packs.PackType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -105,8 +106,8 @@ public class DataGenerators {
 
         // Material variant recipes — auto-generated from Mat enum
         generator.addProvider(true, new KERRecipeGen(output, event.getLookupProvider()));
-        // Vanilla pack/split recipes — separate from mod materials
-        generator.addProvider(true, new KERVanillaPackGen(output));
+        // Vanilla pack/split recipes — auto-derived from loaded vanilla crafting recipes + c:storage_blocks tags
+        generator.addProvider(true, new KERVanillaPackGen(output, event.getResourceManager(PackType.SERVER_DATA)));
         // Engine fuel recipes — datapack source of truth for extractor/metalizer/biomass fuels
         generator.addProvider(true, new KERFuelGen(output));
         // Virtual mining recipes — datapack source of truth for ice/magma quarry upgrades
