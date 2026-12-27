@@ -1,14 +1,17 @@
 package com.modularmc.kenergy.common.blockentity.machine;
 
 import com.modularmc.kenergy.api.blockentity.RadiusMachineBlockEntity;
+import com.modularmc.kenergy.api.capability.MachineFluidTank;
 import com.modularmc.kenergy.api.option.IngredientType;
 import com.modularmc.kenergy.api.option.MachineType;
+import com.modularmc.kenergy.api.recipe.VirtualMiningRecipe;
+import com.modularmc.kenergy.common.blockentity.VirtualMiningRecipes;
 import com.modularmc.kenergy.common.gui.KERMachineBlockUIFactory;
 import com.modularmc.kenergy.common.item.upgrades.LevelupIce;
 import com.modularmc.kenergy.common.item.upgrades.LevelupMagma;
 import com.modularmc.kenergy.common.item.upgrades.LevelupMineral;
-import com.modularmc.kenergy.utils.ItemNBTHelper;
 import com.modularmc.kenergy.utils.MachineActionGuard;
+import com.modularmc.kenergy.utils.MachineToolEnergy;
 import com.modularmc.kenergy.utils.TagHelper;
 import com.modularmc.kenergy.utils.WorkingHelper;
 
@@ -18,7 +21,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -29,6 +31,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 
 import com.lowdragmc.lowdraglib2.gui.factory.BlockUIMenuType;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
@@ -106,12 +109,17 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
     private String lastToolSignature = "";
 
     /**
-     * 本维度可挖下界：设备自主探测到的世界内容底（{@link #autoRangeMinY()}）。
-     * 不能写死 {@code KERConstants.WORLD_MIN}，也不能只信维度声明的高度——模组维度两者都可能
+     * 本维度可挖下界：自动 Y 边界叠加 Y 偏移（{@link #adjustMinY()}）。
+     * 不写死 {@code KERConstants.WORLD_MIN}，也不能只信维度声明的高度——模组维度两者均可能
      * 与真实地形相差几十层。
      */
     private int minScanY() {
-        return autoRangeMinY();
+        return adjustMinY();
+    }
+
+    /** 本维度可挖上界：自动 Y 上界叠加 Y 偏移（{@link #adjustMaxY()}）。 */
+    private int maxScanY() {
+        return adjustMaxY();
     }
 
     /**
@@ -134,6 +142,9 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
         initialRadius = 8;
         radius = 8;
         setDefaultRange(BASE_XZ_RANGE, 1, BASE_XZ_RANGE);
+        // 虚拟采掘配方最多支持 2 条流体产出，对应两个输出罐。
+        tanks.add(new MachineFluidTank(4000));
+        tanks.add(new MachineFluidTank(4000));
     }
 
     @Override
@@ -141,7 +152,7 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
         return BASE_XZ_RANGE;
     }
 
-    /** Y 轴自动接管：从探测到的世界内容底到自身下方一格，忽略面板的 Y 半径与 Y 偏移两行。 */
+    /** Y 轴自动接管：从探测到的世界内容底到自身下方一格，可被 Y 偏移整体平移；仅 Y 半径行由设备锁定。 */
     @Override
     public boolean autoYRange() {
         return true;
@@ -202,7 +213,7 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
 
     @Override
     public IngredientType tankType(int tank) {
-        return IngredientType.IGNORE;
+        return IngredientType.OUTPUT;
     }
 
     @Override
@@ -258,6 +269,9 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
 
     @Override
     public void tick() {
+        // 每 tick 都用机器自身 FE 给工具槽内 FE/AE 工具充能（预留本 tick 作业储能），
+        // 直到工具充满或机器无剩余储能，避免工具只在待机时涨一点电量。
+        MachineToolEnergy.chargeToolSlots(this, 0, 1, 2);
         super.tick();
         if (getAliveTime() % 10 == 0) {
             updateMode();
@@ -347,6 +361,10 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
         if (awaitTool || firstAvailableTool().isEmpty()) {
             return false;
         }
+        // FE/AE 工具：工具自身有电才可作业；没电时需先由机器自身 FE 充能
+        if (!MachineToolEnergy.canWork(firstAvailableTool())) {
+            return false;
+        }
         if (!scanCursorInitialized) {
             return true;
         }
@@ -377,12 +395,49 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
         return switch (mode) {
             // mode 0（常规挖掘）与 mode 3（Mineral 矿石扫描）共用游标栅格扫描
             case 0, 3 -> scanMine();
-            case 1 -> giveGeneratedLoot(
-                    Math.random() < 0.75 ? Items.ICE.getDefaultInstance() : Math.random() < 0.75 ? Items.PACKED_ICE.getDefaultInstance() : Items.BLUE_ICE.getDefaultInstance());
-            case 2 -> giveGeneratedLoot(
-                    Math.random() < 0.75 ? Items.MAGMA_BLOCK.getDefaultInstance() : Items.MAGMA_CREAM.getDefaultInstance());
+            // 模式 1/2：冰川开采 / 熔岩开采改为数据包虚拟采掘配方
+            case 1, 2 -> executeVirtualMining();
             default -> false;
         };
+    }
+
+    /** 当前虚拟采掘模式对应的已安装升级组件（取升级槽中首个匹配当前模式的卡）。 */
+    private ItemStack activeVirtualUpgrade() {
+        if (upgradeHandler == null) return ItemStack.EMPTY;
+        Class<?> wanted = mode == 1 ? LevelupIce.class : mode == 2 ? LevelupMagma.class : null;
+        if (wanted == null) return ItemStack.EMPTY;
+        for (int i = 0; i < upgradeHandler.getSlots(); i++) {
+            ItemStack stack = upgradeHandler.getStackInSlot(i);
+            if (!stack.isEmpty() && wanted.isInstance(stack.getItem())) {
+                return stack;
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /** 按数据包虚拟采掘配方抽取一次物品/流体产出；无配方或无法容纳时返回 false。 */
+    private boolean executeVirtualMining() {
+        if (level == null) return false;
+        ItemStack upgrade = activeVirtualUpgrade();
+        if (upgrade.isEmpty()) return false;
+        VirtualMiningRecipe recipe = VirtualMiningRecipes.find(level, upgrade);
+        if (recipe == null) return false;
+        VirtualMiningRecipe.RolledOutput rolled = recipe.roll(level.getRandom(), level);
+        if (rolled.isEmpty()) {
+            // 概率余量：本次采掘未命中任何产物，视为已完成一次操作。
+            return true;
+        }
+        if (!rolled.item().isEmpty()) {
+            return giveGeneratedLoot(rolled.item());
+        }
+        FluidStack fluid = rolled.fluid();
+        for (var tank : tanks) {
+            if (tank.fill(fluid, IFluidHandler.FluidAction.SIMULATE) >= fluid.getAmount()) {
+                tank.fill(fluid, IFluidHandler.FluidAction.EXECUTE);
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -403,10 +458,16 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
         if (tool.isEmpty()) {
             return false;
         }
-        // 首次运行从机器 Y-1 初始化游标，不读取存档 scanY。
+        // 首次运行从机器 Y-1（或 Y 偏移后的自动上界）初始化游标，不读取存档 scanY。
         if (!scanCursorInitialized) {
             scanCursorInitialized = true;
             initScanCursor();
+        }
+        if (scanY > maxScanY()) {
+            // 面板 Y 偏移调低上界后，旧游标回收到新顶层并归位西北角
+            scanY = maxScanY();
+            scanX = adjustMinX();
+            scanZ = adjustMinZ();
         }
         if (scanY < minScanY()) {
             finishPass(); // 轮次收尾：挖尽 / 重扫一轮 / 等合规工具
@@ -461,6 +522,11 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
                 advanceCursorInLayer();
                 continue;
             }
+            // 工具作业：普通耐久工具扣 1 耐久；FE/AE 工具不扣耐久，由机器自身 FE 充能（见 MachineToolEnergy），
+            // 工具无电且机器供不起充能时不破块、不推进游标。
+            if (!MachineToolEnergy.tryConsumeUse(this, tool, level)) {
+                return false;
+            }
             fitAll(drops);
             if (isAtmOre(state)) {
                 // ATM 矿石的 canEntityDestroy 会拒绝无玩家的机器挖掘；掉落已手动入库，
@@ -470,7 +536,6 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
                 destroyAndCollectDrops(pos);
             }
             scanPassMined = true; // 本轮有实际产出，允许到底后再以自身为起点重扫一轮
-            ItemNBTHelper.damage(tool, level, 1);
             advanceCursorInLayer();
             return true;
         }
@@ -633,10 +698,10 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
     }
 
     /**
-     * 复位游标（模式变化/挖尽后恢复）：从工作盒西北角、machineY-1 层起点重新扫描。
+     * 复位游标（模式变化/挖尽后恢复）：从工作盒西北角、自动上界（含 Y 偏移）层起点重新扫描。
      */
     private void resetScanCursor() {
-        scanY = worldPosition.getY() - 1;
+        scanY = maxScanY();
         passStartY = scanY;
         passBlockedByTool = false;
         scanX = adjustMinX();
@@ -644,14 +709,14 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
     }
 
     /**
-     * 首次运行初始化游标：从机器 Y-1 与扫描区西北角起扫，不读取存档 {@code scanY}，
+     * 首次运行初始化游标：从自动上界（含 Y 偏移）与扫描区西北角起扫，不读取存档 {@code scanY}，
      * 避免新机器的默认值 0 在低处落入合法区间后从 y=0 开始扫描。
      * <p>
      * 首轮不做不限步跳层；后续极速或全空气层探测最多跳过 {@link #MAX_LAYER_SKIP} 层，
      * 避免悬空机器一开始就跳到几十层以下。
      */
     private void initScanCursor() {
-        scanY = worldPosition.getY() - 1;
+        scanY = maxScanY();
         passStartY = scanY;
         passBlockedByTool = false;
         // 游标水平位置一律回到扫描区西北角（防御旧存档游标越界：升级增减后范围可能变化）
@@ -733,6 +798,7 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
     }
 
     private boolean giveGeneratedLoot(ItemStack stack) {
+        if (stack.isEmpty()) return false;
         if (canFit(stack)) {
             insertFirstFit(stack.copy());
             return true;

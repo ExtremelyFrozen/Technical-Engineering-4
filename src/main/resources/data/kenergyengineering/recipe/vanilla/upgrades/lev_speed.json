@@ -6,13 +6,13 @@
 			"item": "minecraft:redstone"
 		},
 		"B": {
-			"item": "minecraft:gunpowder"
+			"tag": "c:plates/iron"
 		},
 		"C": {
-			"item": "minecraft:iron_ingot"
+			"tag": "c:plates/powered_tin"
 		},
 		"D": {
-			"item": "minecraft:copper_ingot"
+			"tag": "c:gears/powered_tin"
 		}
 	},
 	"result": {

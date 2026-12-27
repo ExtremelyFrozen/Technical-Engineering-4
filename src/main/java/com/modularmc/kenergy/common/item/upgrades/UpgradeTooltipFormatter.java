@@ -31,7 +31,12 @@ public final class UpgradeTooltipFormatter {
     public static List<Component> format(UpgradeItem item) {
         List<Component> lines = new ArrayList<>();
         String path = regPathFor(item);
-        addTitle(lines, path);
+        Component customTitle = item.customTitle();
+        if (customTitle != null) {
+            lines.add(customTitle.copy().withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        } else {
+            addTitle(lines, path);
+        }
 
         if (item.category() == UpgradeCategory.TIER) {
             addTier(lines, item.modifiers());
@@ -84,6 +89,7 @@ public final class UpgradeTooltipFormatter {
         if (item instanceof LevelupSyn) {
             addPhotosynFe(lines, UpgradeConstants.SYN_PHOTOSYN_FE);
             addPureText(lines, path, 4);
+            addPureText(lines, path, 5);
 
         } else if (item instanceof LevelupRg) {
             addRangeMultiplier(lines, UpgradeConstants.RG_CAP_MULTIPLIER);

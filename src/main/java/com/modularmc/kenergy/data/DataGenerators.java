@@ -8,6 +8,7 @@ import com.modularmc.kenergy.common.data.KERItems;
 import com.modularmc.kenergy.data.lang.KERLangHandler;
 import com.modularmc.kenergy.data.lang.KERTagLangGen;
 
+import net.minecraft.server.packs.PackType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -76,10 +77,12 @@ public class DataGenerators {
         generator.addProvider(event.includeServer(), new KERMaterialTagGen(output));
         // 邻居模组兼容配方（EIO 系，条件门控）。
         generator.addProvider(event.includeServer(), new KERCompatGen(output));
-        // 原版物品的压缩与拆分配方。
-        generator.addProvider(event.includeServer(), new KERVanillaPackGen(output));
+        // 原版物品的压缩与拆分配方，自动读取原版工作台配方与 c:storage_blocks 标签。
+        generator.addProvider(event.includeServer(), new KERVanillaPackGen(output, event.getResourceManager(PackType.SERVER_DATA)));
         // 引擎燃料配方（数据包 engine_fuel，运行期事实源）。
         generator.addProvider(event.includeServer(), new KERFuelGen(output));
+        // 虚拟采掘配方（数据包 virtual_mining，运行期事实源）。
+        generator.addProvider(event.includeServer(), new KERVirtualMiningGen(output));
         // 主世界锡与镍的矿石生成（configured/placed feature 与 biome modifier）。
         generator.addProvider(event.includeServer(), new DatapackBuiltinEntriesProvider(output, event.getLookupProvider(), KERWorldGenGen.BUILDER, Set.of(KER.MOD_ID)));
     }

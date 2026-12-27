@@ -4,6 +4,7 @@ import com.modularmc.kenergy.KER;
 import com.modularmc.kenergy.api.option.CoolantRecipe;
 import com.modularmc.kenergy.api.option.Coolants;
 import com.modularmc.kenergy.api.recipe.FormsCombinedRecipe;
+import com.modularmc.kenergy.api.recipe.VirtualMiningRecipe;
 import com.modularmc.kenergy.client.KERClientRecipeCache;
 import com.modularmc.kenergy.common.gui.GhostItemDropTarget;
 import com.modularmc.kenergy.common.gui.MachineProgressShortcut;
@@ -18,12 +19,17 @@ import com.modularmc.kenergy.common.data.KERFluids;
 import com.modularmc.kenergy.common.data.KERItems;
 import com.modularmc.kenergy.common.data.KERRecipeTypes;
 import com.modularmc.kenergy.network.JeiSyncState;
+import com.modularmc.kenergy.utils.TagHelper;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.neoforged.neoforge.client.event.RecipesUpdatedEvent;
@@ -48,8 +54,12 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -92,6 +102,12 @@ public class KERJeiPlugin implements IModPlugin {
     // ── Cooler coolant recipe type ───────────────────────────────────
     public static final mezz.jei.api.recipe.RecipeType<CoolantRecipe> COOLER_COOLANT =
             new mezz.jei.api.recipe.RecipeType<>(KER.id("cooler_coolant"), CoolantRecipe.class);
+
+    // ── Virtual mining / matter condenser catalyst pages ─────────────
+    public static final mezz.jei.api.recipe.RecipeType<VirtualMiningRecipe> VIRTUAL_MINING =
+            new mezz.jei.api.recipe.RecipeType<>(KER.id("virtual_mining"), VirtualMiningRecipe.class);
+    public static final mezz.jei.api.recipe.RecipeType<MatterCondenserCatalystJeiCategory.Display> MATTER_CONDENSER_CATALYSTS =
+            new mezz.jei.api.recipe.RecipeType<>(KER.id("matter_condenser_catalysts"), MatterCondenserCatalystJeiCategory.Display.class);
 
     // ═══════════════════════════════════════════════════════════════════
     //  Runtime coordination
@@ -153,7 +169,11 @@ public class KERJeiPlugin implements IModPlugin {
                                 engineIcon("biomass"), KERBlocks.ENGINE_BIOMASS.get().getName())),
                 new AuxDef(icon("machine_cooler"), COOLER_COOLANT,
                         h -> new CoolantJeiCategory(h, KER.id("cooler_coolant"), COOLER_COOLANT,
-                                icon("machine_cooler"), KERBlocks.MACHINE_COOLER.get().getName())));
+                                icon("machine_cooler"), KERBlocks.MACHINE_COOLER.get().getName())),
+                new AuxDef(icon("machine_quarry"), VIRTUAL_MINING,
+                        h -> new VirtualMiningJeiCategory(h, VIRTUAL_MINING, icon("machine_quarry"))),
+                new AuxDef(icon("machine_matter_condenser"), MATTER_CONDENSER_CATALYSTS,
+                        h -> new MatterCondenserCatalystJeiCategory(h, MATTER_CONDENSER_CATALYSTS, icon("machine_matter_condenser"))));
     }
 
     private static List<MachineTypeDef> buildMachineTypeDefs() {
@@ -254,6 +274,92 @@ public class KERJeiPlugin implements IModPlugin {
         registration.addRecipes(COOLER_COOLANT, dedupSorted(coolantRecipes, coolantSortKey, CoolantRecipe::ingredients));
 
         registerCondenserInfo(registration);
+        registerVirtualMiningRecipes(registration, level, fuelManager);
+        registerCondenserCatalysts(registration, allStacks);
+    }
+
+    /** 虚拟采掘页：直接读取数据包 virtual_mining 配方。 */
+    private static void registerVirtualMiningRecipes(IRecipeRegistration registration,
+            net.minecraft.client.multiplayer.ClientLevel level,
+            net.minecraft.world.item.crafting.RecipeManager recipeManager) {
+        if (level == null || recipeManager == null) return;
+        List<VirtualMiningRecipe> list = recipeManager.getAllRecipesFor(KERRecipeTypes.VIRTUAL_MINING_T.get())
+                .stream()
+                .map(RecipeHolder::value)
+                .toList();
+        if (!list.isEmpty()) {
+            registration.addRecipes(VIRTUAL_MINING, list);
+        }
+    }
+
+    /** 物质结晶器催化剂页：按物品自身标签分组（如 c:dusts/iron），超过 27 组自动换页。 */
+    private static void registerCondenserCatalysts(IRecipeRegistration registration, java.util.Collection<ItemStack> allStacks) {
+        List<ItemStack> catalysts = allStacks.stream()
+                .filter(CondenserBlockEntity::isValidCatalyst)
+                .sorted(Comparator.comparing(stack -> BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()))
+                .toList();
+        List<CatalystSlot> entries = buildCatalystSlots(catalysts);
+        if (entries.isEmpty()) return;
+        int capacity = MatterCondenserCatalystJeiCategory.CAPACITY;
+        List<MatterCondenserCatalystJeiCategory.Display> pages = new ArrayList<>();
+        for (int start = 0; start < entries.size(); start += capacity) {
+            int end = Math.min(entries.size(), start + capacity);
+            pages.add(new MatterCondenserCatalystJeiCategory.Display(
+                    entries.subList(start, end).stream().map(CatalystSlot::ingredient).toList()));
+        }
+        registration.addRecipes(MATTER_CONDENSER_CATALYSTS, pages);
+    }
+
+    private record CatalystSlot(String sortKey, Ingredient ingredient) {}
+
+    /**
+     * 把催化剂物品按共享标签收拢成组，避免同一材质的多种粉尘逐项铺开；
+     * 标签组优先选更具体的路径，匹配不到共用标签的物品保持单物品槽。
+     */
+    private static List<CatalystSlot> buildCatalystSlots(List<ItemStack> catalysts) {
+        TagKey<Item> catalystTag = TagHelper.keyItem("kenergyengineering:catalyst");
+        Map<Item, ItemStack> unique = new LinkedHashMap<>();
+        for (ItemStack stack : catalysts) {
+            unique.putIfAbsent(stack.getItem(), stack);
+        }
+        Map<TagKey<Item>, List<Item>> tagMembers = new LinkedHashMap<>();
+        for (Item item : unique.keySet()) {
+            BuiltInRegistries.ITEM.wrapAsHolder(item).tags()
+                    .filter(tag -> !tag.equals(catalystTag))
+                    .forEach(tag -> tagMembers.computeIfAbsent(tag, key -> new ArrayList<>()).add(item));
+        }
+        List<TagKey<Item>> groupedTags = tagMembers.entrySet().stream()
+                .filter(entry -> entry.getValue().size() >= 2)
+                .map(Map.Entry::getKey)
+                .sorted(Comparator.<TagKey<Item>>comparingInt(KERJeiPlugin::tagDepth).reversed()
+                        .thenComparing(Comparator.<TagKey<Item>>comparingInt(
+                                tag -> tag.location().getPath().length()).reversed())
+                        .thenComparing(tag -> tag.location().toString()))
+                .toList();
+
+        Set<Item> assigned = new HashSet<>();
+        List<CatalystSlot> slots = new ArrayList<>();
+        for (TagKey<Item> tag : groupedTags) {
+            List<Item> members = tagMembers.get(tag);
+            if (members.stream().anyMatch(assigned::contains)) continue;
+            slots.add(new CatalystSlot(tag.location().toString(), Ingredient.of(tag)));
+            assigned.addAll(members);
+        }
+        for (Item item : unique.keySet()) {
+            if (assigned.contains(item)) continue;
+            slots.add(new CatalystSlot(BuiltInRegistries.ITEM.getKey(item).toString(), Ingredient.of(item)));
+        }
+        slots.sort(Comparator.comparing(CatalystSlot::sortKey));
+        return slots;
+    }
+
+    private static int tagDepth(TagKey<Item> tag) {
+        String path = tag.location().getPath();
+        int depth = 1;
+        for (int i = 0; i < path.length(); i++) {
+            if (path.charAt(i) == '/') depth++;
+        }
+        return depth;
     }
 
     /**

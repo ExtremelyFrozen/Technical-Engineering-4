@@ -6,13 +6,13 @@
 			"item": "kenergyengineering:speed_levelup"
 		},
 		"B": {
-			"item": "minecraft:gold_ingot"
+			"tag": "c:plates/chlorium"
 		},
 		"D": {
-			"item": "minecraft:redstone"
+			"item": "minecraft:redstone_block"
 		},
 		"E": {
-			"item": "minecraft:gunpowder"
+			"tag": "c:ingots/chlorium"
 		}
 	},
 	"result": {

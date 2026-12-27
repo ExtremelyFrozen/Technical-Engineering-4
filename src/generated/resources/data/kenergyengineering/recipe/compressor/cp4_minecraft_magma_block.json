@@ -1,0 +1,26 @@
+{
+  "type": "kenergyengineering:compressor",
+  "inputs": [
+    {
+      "type": "static",
+      "count": 4,
+      "form": "item",
+      "key": "minecraft:magma_cream"
+    },
+    {
+      "type": "static",
+      "chance": 0.0,
+      "form": "item",
+      "key": "kenergyengineering:mould_compressed_small"
+    }
+  ],
+  "outputs": [
+    {
+      "type": "static",
+      "count": 1,
+      "form": "item",
+      "key": "minecraft:magma_block"
+    }
+  ],
+  "time": 100
+}

@@ -6,13 +6,13 @@
 			"item": "minecraft:clock"
 		},
 		"B": {
-			"item": "minecraft:redstone"
+			"tag": "c:plates/iron"
 		},
 		"C": {
-			"item": "minecraft:copper_ingot"
+			"tag": "c:plates/powered_tin"
 		},
 		"D": {
-			"item": "minecraft:iron_ingot"
+			"tag": "c:gears/powered_tin"
 		}
 	},
 	"result": {

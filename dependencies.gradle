@@ -14,6 +14,10 @@ dependencies {
     // Registrate
     jarJar(api(forge.registrate.get()))
 
+    // Fancy Tab Sections —— 创造模式标签页分节/横幅前置库（随 jar 打包）
+    implementation(forge.fancytabsections.get())
+    jarJar(api(forge.fancytabsections.get()))
+
     // 配置界面使用 NeoForge 内置 ConfigurationScreen，支持 ModConfigSpec 与 ValueSpec.langKey。
 
     // 配方查看器
@@ -43,6 +47,11 @@ dependencies {
 
     // 标准开发运行模组
     // localRuntime(libs.testframework) // testframework 仅用于测试，不加入客户端运行期
+
+    // MCTest —— dev-only agent 自动化测试 mod（仅 runClient，不打进发布 jar/POM）
+    localRuntime("com.coolerpromc.mctest:mctest-neoforge-1.21.1:1.21.1.1") {
+        transitive = false
+    }
 
     localRuntime(forge.jade)
     localRuntime(forge.spark)

@@ -59,6 +59,19 @@ public abstract class UpgradeItem extends KERBaseItem {
         return variant;
     }
 
+    /**
+     * 同类别数量统计与互斥判定使用的身份键。内置升级按实现类区分（同名三档卡共享一类），
+     * KubeJS 自定义升级覆写为按注册物品实例区分，避免不同自定义升级互相占用名额。
+     */
+    public Object stackingKey() {
+        return getClass();
+    }
+
+    /** 自定义升级的显示标题；内置升级返回 null，由本地化路径生成。 */
+    public Component customTitle() {
+        return null;
+    }
+
     protected final UpgradeItem variant(int level) {
         this.variant = level;
         return this;

@@ -20,4 +20,5 @@ navigation:
 * [线缆与管道](networks/transmission.md)：能量与物品的传输
 * [升级](upgrades.md)：整合组件、增益组件与独特组件
 * [面配置](face_config.md)：你能给每个面定的输入、输出与被动模式
+* [材料、元件与模具](items.md)：基础材料形态、元件、流体桶与模具的用途索引
 * [并行运行与停机](batches.md)：一次做多份、缺料与停机时的表现

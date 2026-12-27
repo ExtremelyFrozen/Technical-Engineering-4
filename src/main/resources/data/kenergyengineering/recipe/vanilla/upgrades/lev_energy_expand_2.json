@@ -1,0 +1,21 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"pattern": ["EBE", "DAD", "EBE"],
+	"key": {
+		"A": {
+			"item": "kenergyengineering:energy_expand_levelup"
+		},
+		"B": {
+			"tag": "c:plates/chlorium"
+		},
+		"D": {
+			"item": "kenergyengineering:energy_cell"
+		},
+		"E": {
+			"tag": "c:ingots/chlorium"
+		}
+	},
+	"result": {
+		"id": "kenergyengineering:energy_expand_levelup_2"
+	}
+}

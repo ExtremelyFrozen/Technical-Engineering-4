@@ -1,0 +1,21 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"pattern": [" B ", "DAD", " C "],
+	"key": {
+		"A": {
+			"item": "kenergyengineering:redstone_storer"
+		},
+		"B": {
+			"tag": "c:plates/iron"
+		},
+		"C": {
+			"tag": "c:plates/powered_tin"
+		},
+		"D": {
+			"tag": "c:gears/powered_tin"
+		}
+	},
+	"result": {
+		"id": "kenergyengineering:energy_expand_levelup"
+	}
+}

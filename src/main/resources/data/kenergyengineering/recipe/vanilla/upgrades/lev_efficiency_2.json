@@ -6,13 +6,13 @@
 			"item": "kenergyengineering:efficiency_levelup"
 		},
 		"B": {
-			"item": "minecraft:gold_ingot"
+			"tag": "c:plates/chlorium"
 		},
 		"D": {
-			"item": "minecraft:lapis_lazuli"
+			"item": "minecraft:lapis_block"
 		},
 		"E": {
-			"item": "minecraft:copper_ingot"
+			"tag": "c:ingots/chlorium"
 		}
 	},
 	"result": {

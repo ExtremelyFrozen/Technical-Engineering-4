@@ -10,6 +10,8 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -31,7 +33,8 @@ import java.util.Set;
  * 成员跟踪：每个频道维护已接入成员集合（{@code 维度:坐标} 标识），join/leave 幂等；
  * 成员数=集合大小，驱动 {@link SharedStorage} 动态容量。
  * <p>
- * 反序列化由 {@link #FACTORY} 的 deserializer 调用 {@link #loadFromNbt} 完成。
+ * 可见性元数据：公开/私有 + 所有者 UUID 字符串，旧存档缺省公开且无主，
+ * 首次切换可见性时由操作者认领所有者。
  */
 public final class ChannelRegistry extends SavedData {
 
@@ -45,6 +48,8 @@ public final class ChannelRegistry extends SavedData {
 
     private final Map<ChannelKey, SharedStorage> storages = new LinkedHashMap<>();
     private final Map<ChannelKey, Set<String>> members = new HashMap<>();
+    private final Map<ChannelKey, ChannelVisibility> visibilities = new HashMap<>();
+    private final Map<ChannelKey, String> owners = new HashMap<>();
 
     /**
      * 获取（懒加载）全局频道注册表。任何维度均可调用；数据统一持久化在主世界。
@@ -54,16 +59,84 @@ public final class ChannelRegistry extends SavedData {
     }
 
     public SharedStorage getOrCreate(ChannelKey key) {
-        return storages.computeIfAbsent(key, k -> {
-            SharedStorage storage = switch (k.type()) {
-                case ITEM -> SharedStorage.forItem();
-                case FLUID -> SharedStorage.forFluid();
-                case ENERGY -> SharedStorage.forEnergy();
-            };
-            // 共享存储内容变化 → 存档脏标记（事件驱动保存）
-            storage.setChangeListener(this::setDirty);
-            return storage;
-        });
+        return getOrCreate(key, ChannelVisibility.PUBLIC, null);
+    }
+
+    /**
+     * 获取或创建频道，并仅在新建时写入可见性与所有者（已存在的频道保持原元数据，
+     * 防止同名覆盖或越权改归属）。
+     */
+    public SharedStorage getOrCreate(ChannelKey key, ChannelVisibility visibility, @Nullable String owner) {
+        SharedStorage existing = storages.get(key);
+        if (existing != null) {
+            return existing;
+        }
+        SharedStorage storage = switch (key.type()) {
+            case ITEM -> SharedStorage.forItem();
+            case FLUID -> SharedStorage.forFluid();
+            case ENERGY -> SharedStorage.forEnergy();
+        };
+        // 共享存储内容变化 → 存档脏标记（事件驱动保存）
+        storage.setChangeListener(this::setDirty);
+        storages.put(key, storage);
+        visibilities.put(key, visibility == null ? ChannelVisibility.PUBLIC : visibility);
+        if (owner != null && !owner.isEmpty()) {
+            owners.put(key, owner);
+        }
+        setDirty();
+        return storage;
+    }
+
+    public ChannelVisibility visibility(ChannelKey key) {
+        return visibilities.getOrDefault(key, ChannelVisibility.PUBLIC);
+    }
+
+    /** 频道所有者 UUID 字符串；旧存档无主频道返回 null。 */
+    @Nullable
+    public String owner(ChannelKey key) {
+        return owners.get(key);
+    }
+
+    /** 公开频道人人可见；私有频道仅所有者可见（查看者缺失时按不可见处理）。 */
+    public boolean isVisibleTo(ChannelKey key, @Nullable String viewerId) {
+        if (visibility(key) == ChannelVisibility.PUBLIC) {
+            return true;
+        }
+        return viewerId != null && viewerId.equals(owners.get(key));
+    }
+
+    /**
+     * 是否可管理频道（切换可见性、删除等）：有主频道仅所有者可管理；
+     * 旧存档无主公开频道沿用旧行为，任何接入者都可管理，首次改可见性时认领所有者。
+     */
+    public boolean canManage(ChannelKey key, @Nullable String actorId) {
+        if (actorId == null) {
+            return false;
+        }
+        String owner = owners.get(key);
+        if (owner != null) {
+            return owner.equals(actorId);
+        }
+        return visibility(key) == ChannelVisibility.PUBLIC;
+    }
+
+    /**
+     * 修改频道可见性。仅所有者可改；旧无主公开频道由首次操作者认领所有者。
+     *
+     * @return true 表示权限通过且可见性已写入
+     */
+    public boolean setVisibility(ChannelKey key, String actorId, ChannelVisibility visibility) {
+        if (storages.get(key) == null || visibility == null || !canManage(key, actorId)) {
+            return false;
+        }
+        if (owners.get(key) == null) {
+            owners.put(key, actorId);
+        }
+        if (visibilities.put(key, visibility) == visibility) {
+            return false;
+        }
+        setDirty();
+        return true;
     }
 
     public SharedStorage get(ChannelKey key) {
@@ -138,6 +211,8 @@ public final class ChannelRegistry extends SavedData {
         }
         storages.remove(key);
         members.remove(key);
+        visibilities.remove(key);
+        owners.remove(key);
         setDirty();
         return true;
     }
@@ -148,17 +223,23 @@ public final class ChannelRegistry extends SavedData {
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         ListTag channels = new ListTag();
         for (Map.Entry<ChannelKey, SharedStorage> e : storages.entrySet()) {
+            ChannelKey key = e.getKey();
             CompoundTag entryTag = new CompoundTag();
-            entryTag.putString("name", e.getKey().name());
-            entryTag.putString("type", e.getKey().type().name());
+            entryTag.putString("name", key.name());
+            entryTag.putString("type", key.type().name());
             CompoundTag storageTag = new CompoundTag();
             e.getValue().saveToNbt(storageTag, registries);
             entryTag.put("storage", storageTag);
             ListTag memberList = new ListTag();
-            for (String memberId : members.getOrDefault(e.getKey(), Set.of())) {
+            for (String memberId : members.getOrDefault(key, Set.of())) {
                 memberList.add(StringTag.valueOf(memberId));
             }
             entryTag.put("members", memberList);
+            entryTag.putString("visibility", visibility(key).isPublic() ? "public" : "private");
+            String owner = owners.get(key);
+            if (owner != null && !owner.isEmpty()) {
+                entryTag.putString("owner", owner);
+            }
             channels.add(entryTag);
         }
         tag.put("channels", channels);
@@ -196,6 +277,11 @@ public final class ChannelRegistry extends SavedData {
 
             storages.put(key, storage);
             members.put(key, memberSet);
+            visibilities.put(key, ChannelVisibility.fromName(entryTag.getString("visibility")));
+            String owner = entryTag.getString("owner");
+            if (!owner.isEmpty()) {
+                owners.put(key, owner);
+            }
         }
     }
 }

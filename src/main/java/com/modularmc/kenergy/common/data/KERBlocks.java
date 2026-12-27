@@ -25,7 +25,7 @@ public class KERBlocks {
     public static final java.util.LinkedHashMap<String, String> EN_NAMES = new java.util.LinkedHashMap<>();
 
     static {
-        REGISTRATE.creativeModeTab(() -> KERCreativeModeTabs.BLOCK_TAB);
+        REGISTRATE.creativeModeTab(() -> KERCreativeModeTabs.MAIN_TAB);
     }
 
     // === Ores ===
@@ -44,7 +44,7 @@ public class KERBlocks {
 
     // === Machines ===
     static {
-        REGISTRATE.creativeModeTab(() -> KERCreativeModeTabs.MACHINE_TAB);
+        REGISTRATE.creativeModeTab(() -> KERCreativeModeTabs.MAIN_TAB);
     }
     public static final BlockEntry<HorizontalMachineBlock> MACHINE_SMELTER = machine("machine_smelter", "Smelter", "熔炼机");
     public static final BlockEntry<HorizontalMachineBlock> MACHINE_PULVERIZER = machine("machine_pulverizer", "Pulverizer", "粉碎机");

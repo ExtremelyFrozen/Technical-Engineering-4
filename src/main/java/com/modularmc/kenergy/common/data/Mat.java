@@ -110,6 +110,25 @@ public enum Mat {
         };
     }
 
+    /**
+     * 该材料在进阶位阶中的位置；辅助金属/宝石等不在位阶内时返回 {@code null}。
+     */
+    public MaterialTier materialTier() {
+        return switch (this) {
+            case IRON -> MaterialTier.TIER_0;
+            case POWERED_TIN -> MaterialTier.TIER_1;
+            case CHLORIUM -> MaterialTier.TIER_2;
+            case MUSHRIUM -> MaterialTier.TIER_3;
+            default -> null;
+        };
+    }
+
+    /** {@link #materialTier()} 的数值形式；未定位阶返回 -1。 */
+    public int tierLevel() {
+        MaterialTier tier = materialTier();
+        return tier == null ? -1 : tier.level;
+    }
+
     /** Combined English name: "{material} {category}", e.g. "Tin Ingot". */
     public String englishName(String categoryEn) {
         return englishName() + " " + categoryEn;

@@ -2,9 +2,13 @@ package com.modularmc.kenergy.integration.kubejs;
 
 import com.modularmc.kenergy.KER;
 
+import net.minecraft.core.registries.Registries;
+
 import dev.latvian.mods.kubejs.plugin.KubeJSPlugin;
 import dev.latvian.mods.kubejs.recipe.component.RecipeComponentTypeRegistry;
 import dev.latvian.mods.kubejs.recipe.schema.RecipeSchemaRegistry;
+import dev.latvian.mods.kubejs.registry.BuilderTypeRegistry;
+import dev.latvian.mods.kubejs.script.BindingRegistry;
 
 /**
  * KubeJS 集成入口，靠 jar 根的 {@code kubejs.plugins.txt} 被发现。
@@ -27,5 +31,15 @@ public class KERKubeJSPlugin implements KubeJSPlugin {
     @Override
     public void registerRecipeSchemas(RecipeSchemaRegistry event) {
         KERRecipeSchemas.register(event);
+    }
+
+    @Override
+    public void registerBuilderTypes(BuilderTypeRegistry registry) {
+        registry.of(Registries.ITEM, callback -> callback.add(KER.id("upgrade"), UpgradeItemBuilder.class, UpgradeItemBuilder::new));
+    }
+
+    @Override
+    public void registerBindings(BindingRegistry event) {
+        event.add("KERUpgrades", new KERUpgradeScriptApi());
     }
 }

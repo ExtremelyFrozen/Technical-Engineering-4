@@ -31,8 +31,10 @@ public class KERConstants {
     public static final ResourceLocation CHANNEL_CREATE_HOVER = KER.id("textures/gui/buttons/channel_create_hover.png");
     public static final ResourceLocation CHANNEL_DELETE_NORMAL = KER.id("textures/gui/buttons/channel_delete_normal.png");
     public static final ResourceLocation CHANNEL_DELETE_HOVER = KER.id("textures/gui/buttons/channel_delete_hover.png");
-    public static final ResourceLocation CHANNEL_DISCONNECT_NORMAL = KER.id("textures/gui/buttons/channel_disconnect_normal.png");
-    public static final ResourceLocation CHANNEL_DISCONNECT_HOVER = KER.id("textures/gui/buttons/channel_disconnect_hover.png");
+    public static final ResourceLocation CHANNEL_VISIBILITY_PUBLIC_NORMAL = KER.id("textures/gui/buttons/channel_visibility_public_normal.png");
+    public static final ResourceLocation CHANNEL_VISIBILITY_PUBLIC_HOVER = KER.id("textures/gui/buttons/channel_visibility_public_hover.png");
+    public static final ResourceLocation CHANNEL_VISIBILITY_PRIVATE_NORMAL = KER.id("textures/gui/buttons/channel_visibility_private_normal.png");
+    public static final ResourceLocation CHANNEL_VISIBILITY_PRIVATE_HOVER = KER.id("textures/gui/buttons/channel_visibility_private_hover.png");
 
     // ───── 进度条素材 ─────
     public static final ResourceLocation PROGRESS_BAR_WIDE_BG = KER.id("textures/gui/progress/bar_wide_bg.png"); // 80x5

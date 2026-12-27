@@ -44,9 +44,9 @@ public class CondenserBlockEntity extends ProcessingMachineBlockEntity {
 
     /**
      * 成功处理 tick 计数器：每累计 20 个成功处理 tick 消耗 1 个催化剂。
-     * 初值为 20，使首个成功处理 tick 立即消耗。
+     * 初值为 0，使新放入的催化剂完整支撑一个 20 tick 周期。
      */
-    private int catalystTickCounter = 20;
+    private int catalystTickCounter = 0;
 
     public CondenserBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -72,7 +72,18 @@ public class CondenserBlockEntity extends ProcessingMachineBlockEntity {
 
     @Override
     public boolean valid(int slot, ItemStack stack) {
-        return TagHelper.containsItem(stack.getItem(), TagHelper.keyItem("kenergyengineering:catalyst"));
+        return isValidCatalyst(stack);
+    }
+
+    /** 催化剂物品判定：物质结晶器槽位校验与 JEI 催化剂页共用同一标签。 */
+    public static boolean isValidCatalyst(ItemStack stack) {
+        return !stack.isEmpty() && TagHelper.containsItem(stack.getItem(), TagHelper.keyItem("kenergyengineering:catalyst"));
+    }
+
+    @Override
+    protected boolean keepsProgressWhenStartFails() {
+        // 催化剂耗尽时暂停，不清零进度与批次锁；补入催化剂后从原进度继续。
+        return true;
     }
 
     @Override
@@ -111,9 +122,12 @@ public class CondenserBlockEntity extends ProcessingMachineBlockEntity {
         // B_byInput: catalyst must be present for any processing
         boolean hasCatalyst = !itemHandler.getStackInSlot(0).isEmpty();
 
-        // 催化剂耗尽即清锁停机；最低生成速率规格 0.001 mB/s 低于本机基础速率 0.1 mB/s。
+        // 催化剂耗尽时暂停：保留进度与批次锁，便于补入后从原进度继续；
+        // 仅在尚未开始处理时清理空锁。
         if (!hasCatalyst) {
-            clearLockedBatch();
+            if (progress <= 0) {
+                clearLockedBatch();
+            }
             return false;
         }
 
@@ -162,8 +176,7 @@ public class CondenserBlockEntity extends ProcessingMachineBlockEntity {
         // 催化剂消耗：每 20 个成功处理 tick 消耗 1 个。
         // 仅在实际处理（能量已扣、进度已推进）的 tick 消耗；停机/受阻 tick 不消耗。
         // 单催化剂/周期，不随 B 倍增。
-        catalystTickCounter++;
-        if (catalystTickCounter >= 20) {
+        if (++catalystTickCounter >= 20) {
             catalystTickCounter = 0;
             ItemStack catalyst = itemHandler.getStackInSlot(0);
             if (!catalyst.isEmpty()) {

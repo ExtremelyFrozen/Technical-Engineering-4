@@ -252,8 +252,9 @@ public class CableBased extends BaseMachineBlock implements SimpleWaterloggedBlo
     }
 
     /**
-     * 扳手右键切换连接模式：设备边仅在 PULL（主动抽取）与 NORMAL（接收投放）间轮换；
-     * 管道间边仅在 NONE（断开）与 NORMAL（连接）间轮换。
+     * 扳手调边：设备边按 输入(PUSH) → 输出(PULL) → 禁用(NONE) → 无(NORMAL) 四态循环，
+     * 以容器视角描述该面；管道间边保持 NONE/NORMAL 二态（断开/连接）。
+     * 非扳手交互回落到 BaseMachineBlock 原有流程（过滤管道潜行右键开 GUI 等）。
      */
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
@@ -280,22 +281,33 @@ public class CableBased extends BaseMachineBlock implements SimpleWaterloggedBlo
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         ConnectionType current = transmitter.getConnectionType(clicked);
-        boolean isDeviceEdge = !(level.getBlockEntity(pos.relative(clicked)) instanceof ITransmitterProvider);
+        boolean neighborIsTransmitter = level.getBlockEntity(pos.relative(clicked)) instanceof ITransmitterProvider;
         ConnectionType next;
-        if (!isDeviceEdge) {
-            // 管道间边：NONE↔NORMAL 二态
+        String modeKey;
+        if (neighborIsTransmitter) {
+            // 管道间边不区分方向：保持 断开 ↔ 连接。
             next = current == ConnectionType.NONE ? ConnectionType.NORMAL : ConnectionType.NONE;
+            modeKey = next == ConnectionType.NONE ? "pipe_none" : "pipe_normal";
         } else {
-            // 管道↔设备边：抽取(PULL)↔被动(NORMAL) 二态轮询
-            next = current == ConnectionType.PULL ? ConnectionType.NORMAL : ConnectionType.PULL;
+            // 容器视角：输入(管道→容器) → 输出(容器→管道) → 禁用(断开) → 无(默认连接) → 输入。
+            next = switch (current) {
+                case PUSH -> ConnectionType.PULL;
+                case PULL -> ConnectionType.NONE;
+                case NONE -> ConnectionType.NORMAL;
+                case NORMAL -> ConnectionType.PUSH;
+            };
+            modeKey = switch (next) {
+                case PUSH -> "push";
+                case PULL -> "pull";
+                case NONE -> "device_none";
+                case NORMAL -> "device_normal";
+            };
         }
         transmitter.setConnectionTypeRaw(clicked, next);
         transmitter.onModeChange(clicked);
         transmitter.refreshConnections();
         transmitter.rebuild();
         updateConnections(level, pos);
-        // 显示键按边类型分流：设备边 pull/device_normal（输出/输入），管道间边 none/pipe_normal（断开/连接）
-        String modeKey = (next == ConnectionType.PULL) ? "pull" : (next == ConnectionType.NORMAL && isDeviceEdge ? "device_normal" : (next == ConnectionType.NORMAL ? "pipe_normal" : next.getSerializedName()));
         player.displayClientMessage(Component.translatable(KER.MOD_ID + ".connection_mode")
                 .append(": ")
                 .append(Component.translatable(KER.MOD_ID + ".connection_mode." + modeKey)), true);

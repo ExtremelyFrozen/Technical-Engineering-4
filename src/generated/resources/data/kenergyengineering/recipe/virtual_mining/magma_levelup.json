@@ -1,0 +1,14 @@
+{
+  "type": "kenergyengineering:virtual_mining",
+  "outputs": [
+    {
+      "chance": 0.75,
+      "item": "minecraft:magma_block"
+    },
+    {
+      "chance": 0.25,
+      "item": "minecraft:magma_cream"
+    }
+  ],
+  "upgrade": "kenergyengineering:magma_levelup"
+}
