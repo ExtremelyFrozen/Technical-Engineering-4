@@ -11,7 +11,30 @@ on:
         required: true
         type: string
       version:
-        description: 'Version identifier; 1.21'
+        description: 'Version identifier; 26.1.2'
+        required: true
+        type: string
+      release-body:
+        description: 'Body for published release notes'
+        required: false
+        type: string
+      changelog-body:
+        description: 'Body of change notes to insert into CHANGELOG.md'
+        required: false
+        type: string
+  workflow_dispatch:
+    inputs:
+      simulate:
+        description: 'Skip Maven, Modrinth and CurseForge publishing'
+        required: false
+        type: boolean
+        default: false
+      tag-name:
+        description: 'Tag to build from and upload to'
+        required: true
+        type: string
+      version:
+        description: 'Version identifier; 26.1.2'
         required: true
         type: string
       release-body:
@@ -94,17 +117,18 @@ jobs:
           name: build-artifacts-${{ inputs.tag-name }}
       - name: Publish Mod
         env:
-          MC_VERSION: '1.21.1'
+          MC_VERSION: '26.1.2'
+          JAR_NAME: 'kenergyengineering-26.1.2-26.1.2'
           LOADER: 'neoforge'
-          JAVA: '21'
+          JAVA: '25'
           VERSION_TYPE: 'release'
         uses: Kir-Antipov/mc-publish@v3.3.0
         with:
           modrinth-id: PS4p8SFk
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           files: |
-            ./kenergyengineering-${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}.jar
-            ./!(kenergyengineering-${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}.jar)
+            ./${{ env.JAR_NAME }}-${{ needs.build.outputs.ver }}.jar
+            ./!(${{ env.JAR_NAME }}-${{ needs.build.outputs.ver }}.jar)
           name: 'Kenergy Engineering Retechnicalized ${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}'
           version: 'mc${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}'
           version-type: ${{ env.VERSION_TYPE }}
@@ -127,17 +151,18 @@ jobs:
           name: build-artifacts-${{ inputs.tag-name }}
       - name: Publish Mod
         env:
-          MC_VERSION: '1.21.1'
+          MC_VERSION: '26.1.2'
+          JAR_NAME: 'kenergyengineering-26.1.2-26.1.2'
           LOADER: 'neoforge'
-          JAVA: '21'
+          JAVA: '25'
           VERSION_TYPE: 'release'
         uses: Kir-Antipov/mc-publish@v3.3.0
         with:
           curseforge-id: 1545758
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
           files: |
-            ./kenergyengineering-${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}.jar
-            ./!(kenergyengineering-${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}.jar)
+            ./${{ env.JAR_NAME }}-${{ needs.build.outputs.ver }}.jar
+            ./!(${{ env.JAR_NAME }}-${{ needs.build.outputs.ver }}.jar)
           name: 'Kenergy Engineering Retechnicalized ${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}'
           version: 'mc${{ env.MC_VERSION }}-${{ needs.build.outputs.ver }}'
           version-type: ${{ env.VERSION_TYPE }}
@@ -177,4 +202,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           git push --force --set-upstream origin gh/release-${{ inputs.version }}
-          gh pr create -B ${{ inputs.version }} -H gh/release-${{ inputs.version }} --title "RELEASE for ${{ inputs.version }} [no-snapshot]" --body "Created by GH Workflow" --label "ignore changelog"
+          gh pr create -B xingluo_dev_26.1.2 -H gh/release-${{ inputs.version }} --title "RELEASE for 26.1.2 [no-snapshot]" --body "Created by GH Workflow" --label "ignore changelog"
