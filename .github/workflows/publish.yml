@@ -156,10 +156,11 @@ jobs:
           LOADER: 'neoforge'
           JAVA: '25'
           VERSION_TYPE: 'release'
-        uses: Kir-Antipov/mc-publish@v3.3.0
+        uses: Kira-NT/mc-publish@v3.3.1
         with:
           curseforge-id: 1545758
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          environment: 'client | server'
           files: |
             ./${{ env.JAR_NAME }}-${{ needs.build.outputs.ver }}.jar
             ./!(${{ env.JAR_NAME }}-${{ needs.build.outputs.ver }}.jar)
