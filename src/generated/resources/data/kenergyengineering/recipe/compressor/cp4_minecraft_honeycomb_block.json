@@ -3,15 +3,15 @@
   "inputs": [
     {
       "type": "static",
-      "count": 9,
+      "count": 4,
       "form": "item",
-      "key": "minecraft:quartz"
+      "key": "minecraft:honeycomb"
     },
     {
       "type": "static",
       "chance": 0.0,
       "form": "item",
-      "key": "kenergyengineering:mould_compressed_large"
+      "key": "kenergyengineering:mould_compressed_small"
     }
   ],
   "outputs": [
@@ -19,7 +19,7 @@
       "type": "static",
       "count": 1,
       "form": "item",
-      "key": "minecraft:quartz_block"
+      "key": "minecraft:honeycomb_block"
     }
   ],
   "time": 100

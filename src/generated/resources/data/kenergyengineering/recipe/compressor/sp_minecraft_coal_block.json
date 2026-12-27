@@ -5,7 +5,7 @@
       "type": "static",
       "count": 1,
       "form": "item",
-      "key": "minecraft:quartz_block"
+      "key": "minecraft:coal_block"
     },
     {
       "type": "static",
@@ -19,7 +19,7 @@
       "type": "static",
       "count": 9,
       "form": "item",
-      "key": "minecraft:quartz"
+      "key": "minecraft:coal"
     }
   ],
   "time": 100
