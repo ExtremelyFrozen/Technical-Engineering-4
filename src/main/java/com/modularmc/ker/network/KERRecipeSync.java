@@ -50,21 +50,22 @@ public final class KERRecipeSync {
         KER.LOGGER.debug("KERRecipeSync initialized — OnDatapackSyncEvent listener registered");
     }
 
-    private static final int KER_TYPE_COUNT = 5;
+    private static final int KER_TYPE_COUNT = 7;
     private static final int VANILLA_TYPE_COUNT = 3;
     private static final int TOTAL_TYPE_COUNT = KER_TYPE_COUNT + VANILLA_TYPE_COUNT;
 
     private static void onDatapackSync(OnDatapackSyncEvent event) {
-        // ── Five KER FormsCombinedRecipe types ────────────────────────
-        // These are the machine recipe types that JEI displays on client.
-        // Without explicit sendRecipes, dedicated server clients won't
-        // receive them in RecipesReceivedEvent.
+        // ── KER data-pack recipe types ────────────────────────────────
+        // Machine recipe types + engine fuel + virtual mining are sent so
+        // JEI/client recipe caches can display them without an integrated server.
         event.sendRecipes(
                 KERRecipeTypes.PULVERIZER_T.get(),
                 KERRecipeTypes.COMPRESSOR_T.get(),
                 KERRecipeTypes.REFINER_T.get(),
                 KERRecipeTypes.INDUCTION_FURNACE_T.get(),
-                KERRecipeTypes.PSIONICANT_T.get());
+                KERRecipeTypes.PSIONICANT_T.get(),
+                KERRecipeTypes.ENGINE_FUEL_T.get(),
+                KERRecipeTypes.VIRTUAL_MINING_T.get());
 
         // ── Three vanilla cooking types ──────────────────────────────
         // Smelter JEI categories source their recipes from JEI's built-in

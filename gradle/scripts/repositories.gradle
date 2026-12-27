@@ -61,6 +61,10 @@ repositories {
             includeGroup("dev.latvian.apps")
         }
     }
+    exclusiveContent { // JitPack — KubeJS 传递依赖 animated-gif-lib-for-java
+        forRepository { maven { url = "https://jitpack.io" } }
+        filter { includeGroup("com.github.rtyley") }
+    }
     exclusiveContent { // MCTest — dev-only agent 自动化测试 mod
         forRepository { maven { url = "https://maven.coolerpromc.com/releases/" } }
         filter { includeGroup("com.coolerpromc.mctest") }

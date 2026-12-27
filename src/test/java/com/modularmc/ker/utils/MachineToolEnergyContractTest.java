@@ -15,7 +15,7 @@ class MachineToolEnergyContractTest {
     private static final Path ROOT = Path.of("src/main/java/com/modularmc/ker");
 
     private static String read(String relative) throws Exception {
-        return Files.readString(ROOT.resolve(relative));
+        return Files.readString(ROOT.resolve(relative)).replace("\r\n", "\n");
     }
 
     @Test
@@ -58,5 +58,22 @@ class MachineToolEnergyContractTest {
                 "采石场不得再直接对工具做耐久 damage（普通工具统一走 MachineToolEnergy）");
         assertFalse(breaker.contains("ItemNBTHelper.damage(tool, level, 1)"),
                 "方块破坏器不得再直接对工具做耐久 damage（普通工具统一走 MachineToolEnergy）");
+    }
+
+    @Test
+    void chargingContinuesWhileActiveUntilToolIsFull() throws Exception {
+        String helper = read("utils/MachineToolEnergy.java");
+        String quarry = read("common/blockentity/machine/QuarryBlockEntity.java");
+        String breaker = read("common/blockentity/machine/BlockBreakerBlockEntity.java");
+        assertFalse(quarry.contains("if (!isActive()) {\n            MachineToolEnergy.chargeToolSlots"),
+                "采石场不得只在待机时充能，否则工具拿到少量电量进入运行态后永远停在 100 FE 左右");
+        assertFalse(breaker.contains("if (!isActive()) {\n            MachineToolEnergy.chargeToolSlots"),
+                "方块破坏器不得只在待机时充能");
+        assertTrue(helper.contains("getLockedBatchSize()"),
+                "充能预留必须考虑当前 lockedB 的作业耗能，避免运行中充能抢走当 tick 作业储能");
+        assertTrue(helper.contains("getActualEfficiency()"),
+                "充能预留必须考虑机器实际 FE/t");
+        assertTrue(helper.contains("getMaxEnergyStored()"),
+                "FE 工具充能需检查工具容量，持续充至 max");
     }
 }

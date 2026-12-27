@@ -102,14 +102,16 @@ public abstract class ProcessingMachineBlockEntity extends CmMachineBlockEntity 
         } else {
             setActive(false);
             // 原料消失守卫：仅当任务条件不满足且信号/能量未阻断时，进行中的进度作废归零。
+            // 需要「缺原料时暂停并保留进度」的机器（如物质结晶器缺催化剂）可覆写钩子跳过清零。
             if (!start) {
-                if (progress > 0) {
+                // 缺可选耗材时需要暂停并保留进度的机器（物质结晶器）跳过清零。
+                if (!keepsProgressWhenStartFails() && progress > 0) {
                     progress = 0;
                     clearLockedBatch();
                 }
-                // 无任务且进度已归零 = 待机；缺能/断信号保持 AWAKE。
-                enterIdle();
             }
+            // 无任务且进度已归零 = 待机；缺能/断信号保持 AWAKE。
+            enterIdle();
         }
     }
 
@@ -121,6 +123,14 @@ public abstract class ProcessingMachineBlockEntity extends CmMachineBlockEntity 
 
     public boolean conditionStart() {
         return true;
+    }
+
+    /**
+     * conditionStart 返回 false 时是否保留进行中的进度与批次锁。
+     * 默认 false（原料消失守卫清进度）；缺可选耗材时暂停的机器覆写为 true。
+     */
+    protected boolean keepsProgressWhenStartFails() {
+        return false;
     }
 
     /**

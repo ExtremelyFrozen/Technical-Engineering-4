@@ -1890,7 +1890,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             for (int i = 0; i < upgradeHandler.getSlots(); i++) {
                 ItemStack other = upgradeHandler.getStackInSlot(i);
                 if (other.isEmpty() || !(other.getItem() instanceof UpgradeItem installed)) continue;
-                if (installed.getClass() == upgradeItem.getClass()) sameKind++;
+                if (installed.stackingKey().equals(upgradeItem.stackingKey())) sameKind++;
                 if (installed.category() == UpgradeCategory.SPECIALIZATION) specializations++;
                 if (installed.category() == UpgradeCategory.TIER) tiers++;
             }
@@ -1952,14 +1952,14 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     protected void applyUpgradeEffects() {
         if (upgradeHandler == null) return;
 
-        Map<Class<? extends UpgradeItem>, Integer> seen = new HashMap<>();
+        Map<Object, Integer> seen = new HashMap<>();
         List<UpgradeItem> applicable = new ArrayList<>();
         for (int i = 0; i < upgradeHandler.getSlots(); i++) {
             ItemStack stack = upgradeHandler.getStackInSlot(i);
             if (!(stack.getItem() instanceof UpgradeItem up)) continue;
             if (!up.canApply(this)) continue;
             if (!acceptsUpgrade(up)) continue;
-            int count = seen.merge(up.getClass(), 1, Integer::sum);
+            int count = seen.merge(up.stackingKey(), 1, Integer::sum);
             if (count > up.maxPerMachine()) continue;
             applicable.add(up);
         }

@@ -84,6 +84,9 @@ public final class KERLangHandler {
         add("upgrade_slot", "Upgrade Slot", "升级槽位");
         add("jei_addition_chance", "Additional Chance: %s%%", "副产概率: %s%%");
         add("jei_addition_chance_rolls", "Additional Chance: %s%% × %s rolls", "副产概率: %s%% × %s次");
+        add("jei.virtual_mining", "Virtual Mining", "虚拟采掘");
+        add("jei.virtual_mining.chance", "Chance: %s", "概率：%s");
+        add("jei.matter_condenser_catalysts", "Matter Condenser Catalysts", "物质结晶器催化剂");
         add("energy_capacity.charging_on", "Charging enabled", "全身充能已开启");
         add("energy_capacity.charging_off", "Charging disabled", "全身充能已关闭");
         add("energy_capacity.tooltip.storage", "Storage: ", "存储：");
@@ -391,9 +394,9 @@ public final class KERLangHandler {
         add("info.matter_condenser.1", "Consumes FE and a catalyst", "消耗能量与催化剂");
         add("info.matter_condenser.2", "Catalyst is consumed while running", "运行时持续消耗催化剂");
         add("info.matter_condenser.3", "Catalysts:", "可用催化剂：");
-        add("info.matter_condenser.4", "Iron, copper, gold, nickel dust", "铁粉、铜粉、金粉、镍粉");
-        add("info.matter_condenser.5", "Nether Wart, Chorus Fruit, Blaze Powder", "下界疣、紫颂果、烈焰粉");
-        add("info.matter_condenser.6", "Redstone, Glowstone Dust, Mushrooms", "红石、荧石粉、蘑菇");
+        add("info.matter_condenser.4", "See the Matter Condenser Catalysts JEI page", "完整列表见物质结晶器催化剂 JEI 页");
+        add("info.matter_condenser.5", "Missing catalyst pauses progress without resetting", "缺少催化剂时暂停，进度不会清零");
+        add("info.matter_condenser.6", "Refill catalyst to continue from the same point", "补入催化剂后从原进度继续");
         add("info.matter_condenser.7", "Refine the liquid to obtain Bizarrerie", "送入精炼机可固化为奇异物质");
         add("info.cell.0", "Stores a large amount of FE", "可存储大量 FE");
         add("info.cell.1", "Can charge items", "可为物品充能");

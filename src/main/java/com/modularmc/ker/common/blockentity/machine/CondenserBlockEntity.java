@@ -22,11 +22,9 @@ public class CondenserBlockEntity extends ProcessingMachineBlockEntity {
     /**
      * Counter tracking successful processing ticks for periodic catalyst
      * consumption. Every 20 processing ticks, one catalyst is consumed.
-     * Initialized to 20 so the first processing tick immediately consumes
-     * (matching the old {@code getAliveTime() % 20 == 0} behavior where
-     * tick 0 triggered consumption).
+     * Starts at 0 so a fresh catalyst lasts a full 20-tick interval.
      */
-    private int catalystTickCounter = 20;
+    private int catalystTickCounter = 0;
 
     /** 供 JEI/EMI 信息页使用的文案列表：按序读取 info.matter_condenser.N，遇到未定义键即停。 */
     public static java.util.List<net.minecraft.network.chat.Component> infoPages() {
@@ -64,7 +62,18 @@ public class CondenserBlockEntity extends ProcessingMachineBlockEntity {
 
     @Override
     public boolean valid(int slot, ItemStack stack) {
-        return TagHelper.containsItem(stack.getItem(), TagHelper.keyItem("kenergyengineering:catalyst"));
+        return isValidCatalyst(stack);
+    }
+
+    /** 催化剂物品判定：物质结晶器槽位校验与 JEI 催化剂页共用同一标签。 */
+    public static boolean isValidCatalyst(ItemStack stack) {
+        return !stack.isEmpty() && TagHelper.containsItem(stack.getItem(), TagHelper.keyItem("kenergyengineering:catalyst"));
+    }
+
+    @Override
+    protected boolean keepsProgressWhenStartFails() {
+        // 催化剂耗尽时暂停，不清零进度与批次锁；补入催化剂后从原进度继续。
+        return true;
     }
 
     @Override
@@ -109,12 +118,13 @@ public class CondenserBlockEntity extends ProcessingMachineBlockEntity {
         // B_byInput: catalyst must be present for any processing
         boolean hasCatalyst = !itemHandler.getStackInSlot(0).isEmpty();
 
-        // If catalyst is gone and we had a lock, clear it.
-        // NOTE: 催化剂耗尽即暂停（清锁返回 false）为接受现状，不改暂停语义：
-        // 最低生成速率规格 0.001 mB/s 远低于实际 0.1 mB/s，
-        // 暂停导致的平均速率下降不构成速率违约（用户以最低速率规格确认）。
+        // If catalyst is gone, pause: keep progress and the current batch lock
+        // so a newly inserted catalyst resumes from the same point instead of
+        // voiding the partial cycle. Only clear a lock that has no partial work.
         if (!hasCatalyst) {
-            clearLockedBatch();
+            if (progress <= 0) {
+                clearLockedBatch();
+            }
             return false;
         }
 
@@ -165,8 +175,7 @@ public class CondenserBlockEntity extends ProcessingMachineBlockEntity {
         // Only consumed when this tick actually processes (energy consumed,
         // progress advanced). Not consumed on stalled/blocked ticks.
         // Single catalyst per cycle (not multiplied by B), matching old semantics.
-        catalystTickCounter++;
-        if (catalystTickCounter >= 20) {
+        if (++catalystTickCounter >= 20) {
             catalystTickCounter = 0;
             ItemStack catalyst = itemHandler.getStackInSlot(0);
             if (!catalyst.isEmpty()) {

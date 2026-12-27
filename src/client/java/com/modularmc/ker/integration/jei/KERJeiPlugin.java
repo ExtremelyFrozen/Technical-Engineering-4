@@ -5,6 +5,7 @@ import com.modularmc.ker.KER;
 import com.modularmc.ker.api.recipe.FormsCombinedRecipe;
 import com.modularmc.ker.api.option.CoolantRecipe;
 import com.modularmc.ker.api.option.Coolants;
+import com.modularmc.ker.api.recipe.VirtualMiningRecipe;
 import com.modularmc.ker.client.KERClientRecipeCache;
 import com.modularmc.ker.common.gui.GhostItemDropTarget;
 import com.modularmc.ker.common.gui.MachineProgressShortcut;
@@ -94,6 +95,12 @@ public class KERJeiPlugin implements IModPlugin {
     // ── Cooler coolant recipe type（冷却剂无 RecipeType，条目由标签查询合成）────
     public static final mezz.jei.api.recipe.RecipeType<CoolantRecipe> COOLER_COOLANT =
             new mezz.jei.api.recipe.RecipeType<>(KER.id("cooler_coolant"), CoolantRecipe.class);
+
+    // ── 虚拟采掘（数据包配方）与物质结晶器催化剂页 ───────────────────
+    public static final mezz.jei.api.recipe.RecipeType<VirtualMiningRecipe> VIRTUAL_MINING =
+            new mezz.jei.api.recipe.RecipeType<>(KER.id("virtual_mining"), VirtualMiningRecipe.class);
+    public static final mezz.jei.api.recipe.RecipeType<MatterCondenserCatalystJeiCategory.Display> MATTER_CONDENSER_CATALYSTS =
+            new mezz.jei.api.recipe.RecipeType<>(KER.id("matter_condenser_catalysts"), MatterCondenserCatalystJeiCategory.Display.class);
 
     // ═══════════════════════════════════════════════════════════════════
     //  Runtime coordination
@@ -210,6 +217,11 @@ public class KERJeiPlugin implements IModPlugin {
                         KERBlocks.MACHINE_COOLER.get().getName())
         );
 
+        registration.addRecipeCategories(
+                new VirtualMiningJeiCategory(helper, icon("machine_quarry")),
+                new MatterCondenserCatalystJeiCategory(helper, icon("machine_matter_condenser"))
+        );
+
         KER.LOGGER.info("KER JEI plugin categories registered — uid: {}", UID);
     }
 
@@ -276,6 +288,26 @@ public class KERJeiPlugin implements IModPlugin {
         Comparator<CoolantRecipe> coolantSortKey = Comparator.comparing(
                 (CoolantRecipe r) -> r.ingredients().get(0).getItem().toString());
         registration.addRecipes(COOLER_COOLANT, dedupCoolants(coolantRecipes, coolantSortKey));
+
+        // 虚拟采掘：来自客户端同步的数据包配方缓存
+        List<VirtualMiningRecipe> virtualMiningRecipes = KERClientRecipeCache.getVirtualMiningRecipes();
+        if (!virtualMiningRecipes.isEmpty()) {
+            registration.addRecipes(VIRTUAL_MINING, virtualMiningRecipes);
+        }
+
+        // 物质结晶器催化剂页：从 kenergyengineering:catalyst 标签解析全部可用物品，按 27 槽分页
+        List<ItemStack> catalystStacks = allStacks.stream()
+                .filter(CondenserBlockEntity::isValidCatalyst)
+                .sorted(Comparator.comparing(s -> String.valueOf(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()))))
+                .toList();
+        if (!catalystStacks.isEmpty()) {
+            List<MatterCondenserCatalystJeiCategory.Display> pages = new ArrayList<>();
+            for (int start = 0; start < catalystStacks.size(); start += MatterCondenserCatalystJeiCategory.CAPACITY) {
+                int end = Math.min(catalystStacks.size(), start + MatterCondenserCatalystJeiCategory.CAPACITY);
+                pages.add(new MatterCondenserCatalystJeiCategory.Display(List.copyOf(catalystStacks.subList(start, end))));
+            }
+            registration.addRecipes(MATTER_CONDENSER_CATALYSTS, pages);
+        }
 
         registerCondenserInfo(registration);
     }
@@ -490,6 +522,8 @@ public class KERJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(engineIcon("metal"), METALIZER_FUEL);
         registration.addRecipeCatalyst(engineIcon("biomass"), BIOMASS_FUEL);
         registration.addRecipeCatalyst(icon("machine_cooler"), COOLER_COOLANT);
+        registration.addRecipeCatalyst(icon("machine_quarry"), VIRTUAL_MINING);
+        registration.addRecipeCatalyst(icon("machine_matter_condenser"), MATTER_CONDENSER_CATALYSTS);
     }
 
     @Override

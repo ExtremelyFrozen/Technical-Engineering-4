@@ -109,6 +109,8 @@ public class DataGenerators {
         generator.addProvider(true, new KERVanillaPackGen(output));
         // Engine fuel recipes — datapack source of truth for extractor/metalizer/biomass fuels
         generator.addProvider(true, new KERFuelGen(output));
+        // Virtual mining recipes — datapack source of truth for ice/magma quarry upgrades
+        generator.addProvider(true, new KERVirtualMiningGen(output));
         // Neighbour mod compat recipes (EnderIO / AE2 / etc.), condition-gated at load time
         generator.addProvider(true, new KERCompatGen(output));
         // Material aggregate tags (c:mats/<material>) used by induction furnace compat recipes

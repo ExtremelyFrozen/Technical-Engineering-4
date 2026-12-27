@@ -6,6 +6,8 @@ import com.modularmc.ker.api.recipe.EngineFuelRecipeSerializer;
 import com.modularmc.ker.api.recipe.FormsCombinedRecipe;
 import com.modularmc.ker.api.recipe.FormsCombinedRecipeSerializer;
 import com.modularmc.ker.api.recipe.RecipeTypeCm;
+import com.modularmc.ker.api.recipe.VirtualMiningRecipe;
+import com.modularmc.ker.api.recipe.VirtualMiningRecipeSerializer;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.crafting.RecipeSerializer;
@@ -41,6 +43,10 @@ public class KERRecipeTypes {
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<EngineFuelRecipe>> ENGINE_FUEL_S;
     public static final DeferredHolder<RecipeType<?>, RecipeType<EngineFuelRecipe>> ENGINE_FUEL_T;
 
+    /** 虚拟采掘（数据包配方）：升级组件启用的物品/流体概率产出表。 */
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<VirtualMiningRecipe>> VIRTUAL_MINING_S;
+    public static final DeferredHolder<RecipeType<?>, RecipeType<VirtualMiningRecipe>> VIRTUAL_MINING_T;
+
     static {
         PULVERIZER_T = TYPES.register("pulverizer", () -> new RecipeTypeCm<>("pulverizer"));
         COMPRESSOR_T = TYPES.register("compressor", () -> new RecipeTypeCm<>("compressor"));
@@ -65,6 +71,10 @@ public class KERRecipeTypes {
         // 引擎燃料：真实数据包配方（非展示记录），走 RecipeSerializer(MapCodec, StreamCodec)
         ENGINE_FUEL_T = TYPES.register("engine_fuel", () -> new RecipeTypeCm<>("engine_fuel"));
         ENGINE_FUEL_S = SERIALIZERS.register("engine_fuel", () -> new RecipeSerializer<>(EngineFuelRecipeSerializer.CODEC, EngineFuelRecipeSerializer.STREAM_CODEC));
+
+        // 虚拟采掘：数据包配方，采矿场按升级组件匹配后执行概率产出
+        VIRTUAL_MINING_T = TYPES.register("virtual_mining", () -> new RecipeTypeCm<>("virtual_mining"));
+        VIRTUAL_MINING_S = SERIALIZERS.register("virtual_mining", () -> new RecipeSerializer<>(VirtualMiningRecipeSerializer.CODEC, VirtualMiningRecipeSerializer.STREAM_CODEC));
     }
 
     public static void init() {}

@@ -4,6 +4,7 @@ package com.modularmc.ker.client;
 import com.modularmc.ker.KER;
 import com.modularmc.ker.api.recipe.EngineFuelRecipe;
 import com.modularmc.ker.api.recipe.FormsCombinedRecipe;
+import com.modularmc.ker.api.recipe.VirtualMiningRecipe;
 import com.modularmc.ker.common.blockentity.EngineFuels;
 import com.modularmc.ker.common.data.KERRecipeTypes;
 import com.modularmc.ker.network.JeiSyncState;
@@ -53,6 +54,8 @@ public final class KERClientRecipeCache {
     private static final Map<RecipeType<?>, List<FormsCombinedRecipe>> CACHED = new HashMap<>();
     /** 客户端同步到的引擎燃料配方（{@code engine_fuel}），已按「精确物品优先」排好查询顺序。 */
     private static volatile List<EngineFuelRecipe> ENGINE_FUELS = List.of();
+    /** 客户端同步到的虚拟采掘配方（{@code virtual_mining}）。 */
+    private static volatile List<VirtualMiningRecipe> VIRTUAL_MINING_RECIPES = List.of();
     private static final AtomicBoolean initCalled = new AtomicBoolean(false);
 
     private KERClientRecipeCache() {}
@@ -86,6 +89,7 @@ public final class KERClientRecipeCache {
             CACHED.clear();
         }
         ENGINE_FUELS = List.of();
+        VIRTUAL_MINING_RECIPES = List.of();
         KER.LOGGER.debug("KERClientRecipeCache: session started");
     }
 
@@ -95,6 +99,7 @@ public final class KERClientRecipeCache {
             CACHED.clear();
         }
         ENGINE_FUELS = List.of();
+        VIRTUAL_MINING_RECIPES = List.of();
         KER.LOGGER.debug("KERClientRecipeCache: session ended, cache cleared");
     }
 
@@ -110,6 +115,7 @@ public final class KERClientRecipeCache {
         // 26.1.2 每次配方同步都是整包下发，直接整包替换燃料列表即可。
         if (fuelMap != null) {
             ENGINE_FUELS = collectFuelRecipes(fuelMap);
+            VIRTUAL_MINING_RECIPES = collectVirtualMiningRecipes(fuelMap);
         }
         if (eventTypes == null || !eventTypes.containsAll(TARGET_TYPE_SET)) {
             KER.LOGGER.debug("KERClientRecipeCache: partial or null event — not marking snapshot complete");
@@ -165,6 +171,11 @@ public final class KERClientRecipeCache {
         return ENGINE_FUELS;
     }
 
+    /** 客户端同步到的虚拟采掘配方（只读）。 */
+    public static List<VirtualMiningRecipe> getVirtualMiningRecipes() {
+        return VIRTUAL_MINING_RECIPES;
+    }
+
     // Package-private for use by KERJeiPlugin
     public static JeiSyncState getState() {
         return STATE;
@@ -183,6 +194,20 @@ public final class KERClientRecipeCache {
             }
         }
         return EngineFuels.sortForLookup(fuels);
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static List<VirtualMiningRecipe> collectVirtualMiningRecipes(RecipeMap recipeMap) {
+        Collection<RecipeHolder<?>> raw = (Collection) recipeMap.byType((RecipeType) KERRecipeTypes.VIRTUAL_MINING_T.get());
+        if (raw == null || raw.isEmpty()) return List.of();
+        List<VirtualMiningRecipe> recipes = new ArrayList<>();
+        for (RecipeHolder<?> holder : raw) {
+            if (holder.value() instanceof VirtualMiningRecipe recipe) {
+                recipes.add(recipe);
+            }
+        }
+        recipes.sort(java.util.Comparator.comparingLong(r -> r.upgrade().items().count()));
+        return List.copyOf(recipes);
     }
 
     @SuppressWarnings("rawtypes")

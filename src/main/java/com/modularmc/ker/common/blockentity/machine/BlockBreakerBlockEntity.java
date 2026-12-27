@@ -49,10 +49,8 @@ public class BlockBreakerBlockEntity extends RadiusMachineBlockEntity {
 
     @Override
     public void tick() {
-        // 待机时用机器自身 FE 给槽 0 的 FE/AE 工具充能；运行中不抢基础作业储能
-        if (!isActive()) {
-            MachineToolEnergy.chargeToolSlots(this, 0);
-        }
+        // 每 tick 持续用机器自身 FE 给槽 0 的 FE/AE 工具充能，预留本 tick 作业储能。
+        MachineToolEnergy.chargeToolSlots(this, 0);
         super.tick();
     }
 

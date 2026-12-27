@@ -23,7 +23,7 @@ public final class MachineToolEnergy {
 
     /** AE → FE 折算倍率：1 AE = 2 FE。 */
     public static final int FE_PER_AE = 2;
-    /** 待机充能时为机器基础作业预留的最低 FE，避免把工作储能全部吸进工具导致停机。 */
+    /** 为机器基础作业预留的最低 FE，避免把工作储能全部吸进工具导致当前 tick 停机。 */
     private static final int WORK_RESERVE_FE = 10;
     private static final double AE_EPSILON = 1e-7D;
 
@@ -68,7 +68,12 @@ public final class MachineToolEnergy {
     }
 
     /**
-     * 给工具槽内的耗能工具充能（机器 tick 调用，待机时也可充电）。
+     * 给工具槽内的耗能工具充能（机器 tick 每 tick 调用，运行中与待机时都持续充能，
+     * 直到工具达到自身容量上限或机器储能只剩本 tick 作业所需预留）。
+     *
+     * <p>之前的实现只在待机时充电：工具一旦拿到少量电量机器就进入运行态，随后停止充电，
+     * 于是工具长期停在一百 FE 左右。这里改为每 tick 都充电，并按当前作业功率动态预留
+     * {@code max(10, 实际 FE/t × lockedB)}，不会抢占本 tick 作业储能。</p>
      *
      * @param slots 工具槽索引（采石场 0..2，方块破坏器 0）
      * @return 本次实际消耗的机器 FE
@@ -81,7 +86,9 @@ public final class MachineToolEnergy {
         if (level == null || level.isClientSide()) {
             return 0;
         }
-        int surplus = Math.max(0, machine.energyStorage.getEnergyStored() - WORK_RESERVE_FE);
+        int workReserve = Math.max(WORK_RESERVE_FE,
+                Math.max(1, machine.getActualEfficiency()) * Math.max(1, machine.getLockedBatchSize()));
+        int surplus = Math.max(0, machine.energyStorage.getEnergyStored() - workReserve);
         int budget = Math.min(chargeBudget(machine), surplus);
         if (budget <= 0) {
             return 0;
