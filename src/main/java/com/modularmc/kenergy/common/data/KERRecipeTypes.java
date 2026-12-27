@@ -6,6 +6,8 @@ import com.modularmc.kenergy.api.recipe.EngineFuelRecipeSerializer;
 import com.modularmc.kenergy.api.recipe.FormsCombinedRecipe;
 import com.modularmc.kenergy.api.recipe.FormsCombinedRecipeSerializer;
 import com.modularmc.kenergy.api.recipe.RecipeTypeCm;
+import com.modularmc.kenergy.api.recipe.VirtualMiningRecipe;
+import com.modularmc.kenergy.api.recipe.VirtualMiningRecipeSerializer;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.crafting.RecipeSerializer;
@@ -32,6 +34,8 @@ public class KERRecipeTypes {
 
     public static final DeferredHolder<RecipeSerializer<?>, EngineFuelRecipeSerializer> ENGINE_FUEL_S;
     public static final DeferredHolder<RecipeType<?>, RecipeType<EngineFuelRecipe>> ENGINE_FUEL_T;
+    public static final DeferredHolder<RecipeSerializer<?>, VirtualMiningRecipeSerializer> VIRTUAL_MINING_S;
+    public static final DeferredHolder<RecipeType<?>, RecipeType<VirtualMiningRecipe>> VIRTUAL_MINING_T;
 
     static {
         PULVERIZER_T = TYPES.register("pulverizer", () -> new RecipeTypeCm<>("pulverizer"));
@@ -40,6 +44,7 @@ public class KERRecipeTypes {
         INDUCTION_FURNACE_T = TYPES.register("induction_furnace", () -> new RecipeTypeCm<>("induction_furnace"));
         REFINER_T = TYPES.register("refiner", () -> new RecipeTypeCm<>("refiner"));
         ENGINE_FUEL_T = TYPES.register("engine_fuel", () -> new RecipeTypeCm<>("engine_fuel"));
+        VIRTUAL_MINING_T = TYPES.register("virtual_mining", () -> new RecipeTypeCm<>("virtual_mining"));
 
         PULVERIZER_S = SERIALIZERS.register("pulverizer", () -> new FormsCombinedRecipeSerializer<>(FormsCombinedRecipe::new, PULVERIZER_T::get, 1, 4));
         COMPRESSOR_S = SERIALIZERS.register("compressor", () -> new FormsCombinedRecipeSerializer<>(FormsCombinedRecipe::new, COMPRESSOR_T::get, 2, 1));
@@ -47,6 +52,7 @@ public class KERRecipeTypes {
         INDUCTION_FURNACE_S = SERIALIZERS.register("induction_furnace", () -> new FormsCombinedRecipeSerializer<>(FormsCombinedRecipe::new, INDUCTION_FURNACE_T::get, 3, 1));
         REFINER_S = SERIALIZERS.register("refiner", () -> new FormsCombinedRecipeSerializer<>(FormsCombinedRecipe::new, REFINER_T::get, 2, 2));
         ENGINE_FUEL_S = SERIALIZERS.register("engine_fuel", EngineFuelRecipeSerializer::new);
+        VIRTUAL_MINING_S = SERIALIZERS.register("virtual_mining", VirtualMiningRecipeSerializer::new);
     }
 
     public static void init() {}

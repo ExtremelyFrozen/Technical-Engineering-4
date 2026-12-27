@@ -99,4 +99,28 @@ public record UpgradeEffect(double power, int speed, double duration, int batch,
     public static UpgradeEffect ofFluidCapacity(double k) {
         return new UpgradeEffect(1.0, 0, 1.0, 0, 1.0, k);
     }
+
+    /**
+     * 合并两条通道系数：功率/耗时按「1 + Σ(倍率 - 1)」线性叠加，速度/并行增量相加，
+     * 容量通道按现有结算口径直接相加（仅当非 1 时累加）。用于 KubeJS 把多条参数函数
+     * 组合成一个自定义升级。
+     */
+    public static UpgradeEffect combine(UpgradeEffect a, UpgradeEffect b) {
+        if (a == null) return b == null ? NONE : b;
+        if (b == null) return a;
+        double power = 1.0 + (a.power - 1.0) + (b.power - 1.0);
+        int speed = a.speed + b.speed;
+        double duration = 1.0 + (a.duration - 1.0) + (b.duration - 1.0);
+        int batch = a.batch + b.batch;
+        double energyCapacity = combineCapacity(a.energyCapacity, b.energyCapacity);
+        double fluidCapacity = combineCapacity(a.fluidCapacity, b.fluidCapacity);
+        return new UpgradeEffect(power, speed, duration, batch, energyCapacity, fluidCapacity);
+    }
+
+    private static double combineCapacity(double a, double b) {
+        boolean aChanged = Math.abs(a - 1.0) > 1e-9;
+        boolean bChanged = Math.abs(b - 1.0) > 1e-9;
+        if (aChanged && bChanged) return a + b;
+        return aChanged ? a : bChanged ? b : 1.0;
+    }
 }

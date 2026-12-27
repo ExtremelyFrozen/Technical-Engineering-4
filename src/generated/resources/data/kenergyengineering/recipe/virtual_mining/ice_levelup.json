@@ -1,0 +1,18 @@
+{
+  "type": "kenergyengineering:virtual_mining",
+  "outputs": [
+    {
+      "chance": 0.75,
+      "item": "minecraft:ice"
+    },
+    {
+      "chance": 0.1875,
+      "item": "minecraft:packed_ice"
+    },
+    {
+      "chance": 0.0625,
+      "item": "minecraft:blue_ice"
+    }
+  ],
+  "upgrade": "kenergyengineering:ice_levelup"
+}

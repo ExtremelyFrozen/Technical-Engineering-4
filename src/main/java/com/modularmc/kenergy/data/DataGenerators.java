@@ -80,6 +80,8 @@ public class DataGenerators {
         generator.addProvider(event.includeServer(), new KERVanillaPackGen(output));
         // 引擎燃料配方（数据包 engine_fuel，运行期事实源）。
         generator.addProvider(event.includeServer(), new KERFuelGen(output));
+        // 虚拟采掘配方（数据包 virtual_mining，运行期事实源）。
+        generator.addProvider(event.includeServer(), new KERVirtualMiningGen(output));
         // 主世界锡与镍的矿石生成（configured/placed feature 与 biome modifier）。
         generator.addProvider(event.includeServer(), new DatapackBuiltinEntriesProvider(output, event.getLookupProvider(), KERWorldGenGen.BUILDER, Set.of(KER.MOD_ID)));
     }

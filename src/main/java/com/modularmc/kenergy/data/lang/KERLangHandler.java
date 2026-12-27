@@ -332,9 +332,9 @@ public final class KERLangHandler {
         add(provider, "info.matter_condenser.1", "Consumes FE and a catalyst", "消耗能量与催化剂");
         add(provider, "info.matter_condenser.2", "Catalyst is consumed while running", "运行时持续消耗催化剂");
         add(provider, "info.matter_condenser.3", "Catalysts:", "可用催化剂：");
-        add(provider, "info.matter_condenser.4", "Iron, copper, gold, nickel dust", "铁粉、铜粉、金粉、镍粉");
-        add(provider, "info.matter_condenser.5", "Nether Wart, Chorus Fruit, Blaze Powder", "下界疣、紫颂果、烈焰粉");
-        add(provider, "info.matter_condenser.6", "Redstone, Glowstone Dust, Mushrooms", "红石、荧石粉、蘑菇");
+        add(provider, "info.matter_condenser.4", "See the Matter Condenser Catalysts JEI page", "完整列表见物质结晶器催化剂 JEI 页");
+        add(provider, "info.matter_condenser.5", "Missing catalyst pauses progress without resetting", "缺少催化剂时暂停，进度不会清零");
+        add(provider, "info.matter_condenser.6", "Refill catalyst to continue from the same point", "补入催化剂后从原进度继续");
         add(provider, "info.matter_condenser.7", "Refine the liquid to obtain Bizarrerie", "送入精炼机可固化为奇异物质");
         // 能量单元旧语言键，保留用于第三方兼容。
         add(provider, "info.cell.0", "Stores a large amount of FE", "可存储大量 FE");
@@ -406,6 +406,9 @@ public final class KERLangHandler {
         add(provider, "jei.coolant_interval_short", "cycle %s t", "周期 %s t");
         add(provider, "jei.coolant_reduction_short", "cut %s t", "推进 %s t");
         add(provider, "jei.coolant_uses_short", "%s uses", "可用 %s 次");
+        add(provider, "jei.virtual_mining", "Virtual Mining", "虚拟采掘");
+        add(provider, "jei.virtual_mining.chance", "Chance: %s", "概率：%s");
+        add(provider, "jei.matter_condenser_catalysts", "Matter Condenser Catalysts", "物质结晶器催化剂");
         // JEI 冶炼分类标题
         add(provider, "jei.category.smelter_smelting", "Smelter \u2014 Smelting", "熔炼机 \u2014 熔炉");
         add(provider, "jei.category.smelter_blasting", "Smelter \u2014 Blasting", "熔炼机 \u2014 高炉");

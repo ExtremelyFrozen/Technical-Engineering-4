@@ -1,8 +1,11 @@
 package com.modularmc.kenergy.common.blockentity.machine;
 
 import com.modularmc.kenergy.api.blockentity.RadiusMachineBlockEntity;
+import com.modularmc.kenergy.api.capability.MachineFluidTank;
 import com.modularmc.kenergy.api.option.IngredientType;
 import com.modularmc.kenergy.api.option.MachineType;
+import com.modularmc.kenergy.api.recipe.VirtualMiningRecipe;
+import com.modularmc.kenergy.common.blockentity.VirtualMiningRecipes;
 import com.modularmc.kenergy.common.gui.KERMachineBlockUIFactory;
 import com.modularmc.kenergy.common.item.upgrades.LevelupIce;
 import com.modularmc.kenergy.common.item.upgrades.LevelupMagma;
@@ -29,6 +32,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 
 import com.lowdragmc.lowdraglib2.gui.factory.BlockUIMenuType;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
@@ -139,6 +143,9 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
         initialRadius = 8;
         radius = 8;
         setDefaultRange(BASE_XZ_RANGE, 1, BASE_XZ_RANGE);
+        // 虚拟采掘配方最多支持 2 条流体产出，对应两个输出罐。
+        tanks.add(new MachineFluidTank(4000));
+        tanks.add(new MachineFluidTank(4000));
     }
 
     @Override
@@ -207,7 +214,7 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
 
     @Override
     public IngredientType tankType(int tank) {
-        return IngredientType.IGNORE;
+        return IngredientType.OUTPUT;
     }
 
     @Override
@@ -263,10 +270,9 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
 
     @Override
     public void tick() {
-        // 待机时用机器自身 FE 给工具槽内 FE/AE 工具充能；运行中不抢基础作业储能
-        if (!isActive()) {
-            MachineToolEnergy.chargeToolSlots(this, 0, 1, 2);
-        }
+        // 每 tick 都用机器自身 FE 给工具槽内 FE/AE 工具充能（预留本 tick 作业储能），
+        // 直到工具充满或机器无剩余储能，避免工具只在待机时涨一点电量。
+        MachineToolEnergy.chargeToolSlots(this, 0, 1, 2);
         super.tick();
         if (getAliveTime() % 10 == 0) {
             updateMode();
@@ -390,12 +396,49 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
         return switch (mode) {
             // mode 0（常规挖掘）与 mode 3（Mineral 矿石扫描）共用游标栅格扫描
             case 0, 3 -> scanMine();
-            case 1 -> giveGeneratedLoot(
-                    Math.random() < 0.75 ? Items.ICE.getDefaultInstance() : Math.random() < 0.75 ? Items.PACKED_ICE.getDefaultInstance() : Items.BLUE_ICE.getDefaultInstance());
-            case 2 -> giveGeneratedLoot(
-                    Math.random() < 0.75 ? Items.MAGMA_BLOCK.getDefaultInstance() : Items.MAGMA_CREAM.getDefaultInstance());
+            // 模式 1/2：冰川开采 / 熔岩开采改为数据包虚拟采掘配方
+            case 1, 2 -> executeVirtualMining();
             default -> false;
         };
+    }
+
+    /** 当前虚拟采掘模式对应的已安装升级组件（取升级槽中首个匹配当前模式的卡）。 */
+    private ItemStack activeVirtualUpgrade() {
+        if (upgradeHandler == null) return ItemStack.EMPTY;
+        Class<?> wanted = mode == 1 ? LevelupIce.class : mode == 2 ? LevelupMagma.class : null;
+        if (wanted == null) return ItemStack.EMPTY;
+        for (int i = 0; i < upgradeHandler.getSlots(); i++) {
+            ItemStack stack = upgradeHandler.getStackInSlot(i);
+            if (!stack.isEmpty() && wanted.isInstance(stack.getItem())) {
+                return stack;
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /** 按数据包虚拟采掘配方抽取一次物品/流体产出；无配方或无法容纳时返回 false。 */
+    private boolean executeVirtualMining() {
+        if (level == null) return false;
+        ItemStack upgrade = activeVirtualUpgrade();
+        if (upgrade.isEmpty()) return false;
+        VirtualMiningRecipe recipe = VirtualMiningRecipes.find(level, upgrade);
+        if (recipe == null) return false;
+        VirtualMiningRecipe.RolledOutput rolled = recipe.roll(level.getRandom(), level);
+        if (rolled.isEmpty()) {
+            // 概率余量：本次采掘未命中任何产物，视为已完成一次操作。
+            return true;
+        }
+        if (!rolled.item().isEmpty()) {
+            return giveGeneratedLoot(rolled.item());
+        }
+        FluidStack fluid = rolled.fluid();
+        for (var tank : tanks) {
+            if (tank.fill(fluid, IFluidHandler.FluidAction.SIMULATE) >= fluid.getAmount()) {
+                tank.fill(fluid, IFluidHandler.FluidAction.EXECUTE);
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -756,6 +799,7 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
     }
 
     private boolean giveGeneratedLoot(ItemStack stack) {
+        if (stack.isEmpty()) return false;
         if (canFit(stack)) {
             insertFirstFit(stack.copy());
             return true;

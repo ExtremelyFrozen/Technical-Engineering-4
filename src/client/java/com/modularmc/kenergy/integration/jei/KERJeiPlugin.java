@@ -4,6 +4,7 @@ import com.modularmc.kenergy.KER;
 import com.modularmc.kenergy.api.option.CoolantRecipe;
 import com.modularmc.kenergy.api.option.Coolants;
 import com.modularmc.kenergy.api.recipe.FormsCombinedRecipe;
+import com.modularmc.kenergy.api.recipe.VirtualMiningRecipe;
 import com.modularmc.kenergy.client.KERClientRecipeCache;
 import com.modularmc.kenergy.common.gui.GhostItemDropTarget;
 import com.modularmc.kenergy.common.gui.MachineProgressShortcut;
@@ -93,6 +94,12 @@ public class KERJeiPlugin implements IModPlugin {
     public static final mezz.jei.api.recipe.RecipeType<CoolantRecipe> COOLER_COOLANT =
             new mezz.jei.api.recipe.RecipeType<>(KER.id("cooler_coolant"), CoolantRecipe.class);
 
+    // ── Virtual mining / matter condenser catalyst pages ─────────────
+    public static final mezz.jei.api.recipe.RecipeType<VirtualMiningRecipe> VIRTUAL_MINING =
+            new mezz.jei.api.recipe.RecipeType<>(KER.id("virtual_mining"), VirtualMiningRecipe.class);
+    public static final mezz.jei.api.recipe.RecipeType<MatterCondenserCatalystJeiCategory.Display> MATTER_CONDENSER_CATALYSTS =
+            new mezz.jei.api.recipe.RecipeType<>(KER.id("matter_condenser_catalysts"), MatterCondenserCatalystJeiCategory.Display.class);
+
     // ═══════════════════════════════════════════════════════════════════
     //  Runtime coordination
     // ═══════════════════════════════════════════════════════════════════
@@ -153,7 +160,11 @@ public class KERJeiPlugin implements IModPlugin {
                                 engineIcon("biomass"), KERBlocks.ENGINE_BIOMASS.get().getName())),
                 new AuxDef(icon("machine_cooler"), COOLER_COOLANT,
                         h -> new CoolantJeiCategory(h, KER.id("cooler_coolant"), COOLER_COOLANT,
-                                icon("machine_cooler"), KERBlocks.MACHINE_COOLER.get().getName())));
+                                icon("machine_cooler"), KERBlocks.MACHINE_COOLER.get().getName())),
+                new AuxDef(icon("machine_quarry"), VIRTUAL_MINING,
+                        h -> new VirtualMiningJeiCategory(h, VIRTUAL_MINING, icon("machine_quarry"))),
+                new AuxDef(icon("machine_matter_condenser"), MATTER_CONDENSER_CATALYSTS,
+                        h -> new MatterCondenserCatalystJeiCategory(h, MATTER_CONDENSER_CATALYSTS, icon("machine_matter_condenser"))));
     }
 
     private static List<MachineTypeDef> buildMachineTypeDefs() {
@@ -254,6 +265,39 @@ public class KERJeiPlugin implements IModPlugin {
         registration.addRecipes(COOLER_COOLANT, dedupSorted(coolantRecipes, coolantSortKey, CoolantRecipe::ingredients));
 
         registerCondenserInfo(registration);
+        registerVirtualMiningRecipes(registration, level, fuelManager);
+        registerCondenserCatalysts(registration, allStacks);
+    }
+
+    /** 虚拟采掘页：直接读取数据包 virtual_mining 配方。 */
+    private static void registerVirtualMiningRecipes(IRecipeRegistration registration,
+            net.minecraft.client.multiplayer.ClientLevel level,
+            net.minecraft.world.item.crafting.RecipeManager recipeManager) {
+        if (level == null || recipeManager == null) return;
+        List<VirtualMiningRecipe> list = recipeManager.getAllRecipesFor(KERRecipeTypes.VIRTUAL_MINING_T.get())
+                .stream()
+                .map(RecipeHolder::value)
+                .toList();
+        if (!list.isEmpty()) {
+            registration.addRecipes(VIRTUAL_MINING, list);
+        }
+    }
+
+    /** 物质结晶器催化剂页：9×3 分页展示标签内全部催化剂。 */
+    private static void registerCondenserCatalysts(IRecipeRegistration registration, java.util.Collection<ItemStack> allStacks) {
+        List<ItemStack> catalysts = allStacks.stream()
+                .filter(CondenserBlockEntity::isValidCatalyst)
+                .sorted(Comparator.comparing(stack -> stack.getItem().toString()))
+                .toList();
+        int capacity = MatterCondenserCatalystJeiCategory.CAPACITY;
+        List<MatterCondenserCatalystJeiCategory.Display> pages = new ArrayList<>();
+        for (int i = 0; i < catalysts.size(); i += capacity) {
+            pages.add(new MatterCondenserCatalystJeiCategory.Display(
+                    List.copyOf(catalysts.subList(i, Math.min(catalysts.size(), i + capacity)))));
+        }
+        if (!pages.isEmpty()) {
+            registration.addRecipes(MATTER_CONDENSER_CATALYSTS, pages);
+        }
     }
 
     /**
