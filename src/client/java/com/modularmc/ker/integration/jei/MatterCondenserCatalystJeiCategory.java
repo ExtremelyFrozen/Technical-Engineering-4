@@ -5,6 +5,7 @@ import com.modularmc.ker.KERConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
 
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
@@ -17,8 +18,9 @@ import mezz.jei.api.recipe.category.IRecipeCategory;
 import java.util.List;
 
 /**
- * 物质结晶器催化剂 JEI 页：横 9 槽 × 高 3 槽（共 27 槽），
- * 展示 {@code kenergyengineering:catalyst} 标签允许的全部催化剂。
+ * 物质结晶器催化剂 JEI 页：横 9 槽 × 高 3 槽（共 27 槽）。
+ * 每个槽位是一个标签组（如 {@code c:dusts/iron}）或单个物品；
+ * 超过 27 组时由插件新建一份 27 槽页面。
  */
 public final class MatterCondenserCatalystJeiCategory implements IRecipeCategory<MatterCondenserCatalystJeiCategory.Display> {
 
@@ -30,8 +32,8 @@ public final class MatterCondenserCatalystJeiCategory implements IRecipeCategory
     public static final int GRID_X = 8;
     public static final int GRID_Y = 8;
 
-    /** 一页展示条目；超过 27 个催化剂时由插件分页。 */
-    public record Display(List<ItemStack> catalysts) {}
+    /** 一页最多 27 个槽位；槽位内容可为标签组原料或单物品原料。 */
+    public record Display(List<Ingredient> catalysts) {}
 
     private final IDrawable icon;
     private final IDrawable itemSlot;
@@ -70,7 +72,7 @@ public final class MatterCondenserCatalystJeiCategory implements IRecipeCategory
 
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, Display display, IFocusGroup focuses) {
-        List<ItemStack> catalysts = display.catalysts();
+        List<Ingredient> catalysts = display.catalysts();
         for (int i = 0; i < CAPACITY; i++) {
             int col = i % COLS;
             int row = i / COLS;
@@ -78,9 +80,9 @@ public final class MatterCondenserCatalystJeiCategory implements IRecipeCategory
             int y = GRID_Y + row * 18 + 1;
             var slot = builder.addSlot(RecipeIngredientRole.RENDER_ONLY, x, y).setBackground(itemSlot, -1, -1);
             if (i < catalysts.size()) {
-                ItemStack stack = catalysts.get(i);
-                if (!stack.isEmpty()) {
-                    slot.addItemStack(stack);
+                Ingredient ingredient = catalysts.get(i);
+                if (!ingredient.isEmpty()) {
+                    slot.addIngredients(ingredient);
                 }
             }
         }

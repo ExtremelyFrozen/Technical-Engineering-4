@@ -16,7 +16,7 @@ public final class KERChanceTextOverlay implements IDrawable {
 
     public static final int WIDTH = 18;
     public static final int HEIGHT = 18;
-    private static final float TEXT_SCALE = 0.75f;
+    private static final float TEXT_SCALE = 0.5f;
 
     private final String text;
 
@@ -37,8 +37,9 @@ public final class KERChanceTextOverlay implements IDrawable {
     @Override
     public void draw(GuiGraphicsExtractor guiGraphics, int xOffset, int yOffset) {
         Font font = Minecraft.getInstance().font;
+        float centeredX = (WIDTH - font.width(text) * TEXT_SCALE) / 2.0f;
         guiGraphics.pose().pushMatrix();
-        guiGraphics.pose().translate(xOffset, yOffset - 1);
+        guiGraphics.pose().translate(xOffset + centeredX, yOffset - 1);
         guiGraphics.pose().scale(TEXT_SCALE, TEXT_SCALE);
         guiGraphics.text(font, text, 0, 0, 0xFFFFFFFF, true);
         guiGraphics.pose().popMatrix();
