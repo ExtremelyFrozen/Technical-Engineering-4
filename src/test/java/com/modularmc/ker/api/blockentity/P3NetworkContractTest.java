@@ -581,14 +581,17 @@ class P3NetworkContractTest {
         @Test
         void doBaseDataScalesStorageAndThroughputByTheoreticalB() throws Exception {
             var cmSrc = readMainSource(CM_SRC);
-            // 26.1.2 三类别模型：容量走 scaledCapacity(base, 扩充倍率)（内部含并行数 × 全局倍率 k），
-            // 吞吐（接收/抽取）仍按 theoreticalB 放大。
-            assertTrue(cmSrc.contains("scaledCapacity(initialEnergyStorage, energyCapacityMultiplier)"),
-                    "P3-T6: doBaseData must scale storage via scaledCapacity(initialEnergyStorage, energyCapacityMultiplier)");
-            assertTrue(cmSrc.contains("safeMultiply(initialEnergyReceive, theoreticalB)"),
+            // 26.1.2 三类别模型：容量先按 machine.baseEnergyCapacity 的基准倍率缩放，
+            // 再走 scaledCapacity(..., 扩充倍率)（内部含并行数 × 全局倍率 k）；
+            // 吞吐（接收/抽取）按 baseEnergyCapacity 缩放后仍按 theoreticalB 放大。
+            assertTrue(cmSrc.contains("MachineConfigMath.scaleCapacityFromBase(initialEnergyStorage"),
+                    "P3-T6: doBaseData must apply machine.baseEnergyCapacity to storage");
+            assertTrue(cmSrc.contains("scaledCapacity(baseStorage, energyCapacityMultiplier)"),
+                    "P3-T6: doBaseData must scale storage via scaledCapacity(baseStorage, energyCapacityMultiplier)");
+            assertTrue(cmSrc.contains("safeMultiply(baseReceive, theoreticalB)"),
                     "P3-T6: doBaseData must scale receive by theoreticalB");
             // extract should be max of scaled initExtract and scaled baseFE
-            assertTrue(cmSrc.contains("safeMultiply(initialEnergyExtract, theoreticalB)") &&
+            assertTrue(cmSrc.contains("safeMultiply(baseExtract, theoreticalB)") &&
                             cmSrc.contains("safeMultiply(efficientIn, theoreticalB)"),
                     "P3-T6: doBaseData must scale extract as max(initExtract×B, baseFE×B)");
         }

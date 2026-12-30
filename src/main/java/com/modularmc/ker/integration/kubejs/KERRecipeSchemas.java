@@ -2,6 +2,7 @@ package com.modularmc.ker.integration.kubejs;
 
 import com.modularmc.ker.KER;
 import com.modularmc.ker.api.recipe.FormsCombinedIngredient;
+import com.modularmc.ker.api.recipe.VirtualMiningRecipe;
 
 import dev.latvian.mods.kubejs.recipe.component.IngredientComponent;
 import dev.latvian.mods.kubejs.recipe.component.ListRecipeComponent;
@@ -14,19 +15,24 @@ import dev.latvian.mods.kubejs.recipe.schema.RecipeSchemaRegistry;
 import java.util.List;
 
 /**
- * 六个数据包配方的 KubeJS schema。
+ * 七个数据包配方的 KubeJS schema。
  * <p>
  * 五台配方机器的 JSON 结构完全同构（{@code inputs} / {@code outputs} / {@code time}），差别只在
  * 序列化器接受的槽位数（pulverizer 1→4、compressor 2→1、psionicant 2→1、
  * induction_furnace 3→1、refiner 2→2），槽位补齐由 {@code FormsCombinedRecipeSerializer} 负责，
- * schema 不需要重复表达。第六个是生产端的 {@code engine_fuel}，结构另算，见
- * {@link #engineFuelSchema()}。
+ * schema 不需要重复表达。第六个是生产端的 {@code engine_fuel}，第七个是虚空采掘
+ * {@code virtual_mining}，结构各自另算，见 {@link #engineFuelSchema()} 与
+ * {@link #virtualMiningSchema()}。
  */
 public final class KERRecipeSchemas {
 
     private static final RecipeComponent<FormsCombinedIngredient> INGREDIENT = FormsIngredientComponent.INSTANCE;
     private static final ListRecipeComponent<FormsCombinedIngredient> INPUTS = INGREDIENT.asList();
     private static final ListRecipeComponent<FormsCombinedIngredient> OUTPUTS = INGREDIENT.asList();
+    private static final ListRecipeComponent<VirtualMiningRecipe.ItemOutput> VIRTUAL_MINING_ITEM_OUTPUTS =
+            VirtualMiningItemOutputComponent.INSTANCE.asList();
+    private static final ListRecipeComponent<VirtualMiningRecipe.FluidOutput> VIRTUAL_MINING_FLUID_OUTPUTS =
+            VirtualMiningFluidOutputComponent.INSTANCE.asList();
 
     public static void register(RecipeSchemaRegistry event) {
         event.register(KER.id("pulverizer"), schema());
@@ -35,6 +41,7 @@ public final class KERRecipeSchemas {
         event.register(KER.id("induction_furnace"), schema());
         event.register(KER.id("refiner"), schema());
         event.register(KER.id("engine_fuel"), engineFuelSchema());
+        event.register(KER.id("virtual_mining"), virtualMiningSchema());
     }
 
     private static RecipeSchema schema() {
@@ -70,6 +77,33 @@ public final class KERRecipeSchemas {
                 NumberComponent.INT.otherKey("duration"),
                 StringComponent.STRING.asList().otherKey("engines").optional(List.<String>of()),
                 NumberComponent.DOUBLE.otherKey("rate_multiplier").optional(1.0D));
+    }
+
+    /**
+     * 虚空采掘：{@code upgrade} + 可选 {@code outputs} + 可选 {@code fluids}。
+     *
+     * <pre>{@code
+     * event.custom({
+     *   type: 'kenergyengineering:virtual_mining',
+     *   upgrade: 'kenergyengineering:ice_levelup',
+     *   outputs: [
+     *     { item: 'minecraft:ice', count: 1, chance: 0.75 },
+     *     { item: '#c:gems/diamond', chance: 0.0625 }
+     *   ],
+     *   fluids: [
+     *     { fluid: 'minecraft:water', amount: 1000, chance: 1.0 }
+     *   ]
+     * })
+     * }</pre>
+     *
+     * <p>键顺序：必填 {@code upgrade} 必须在两个可选键之前，原因同
+     * {@link #engineFuelSchema()}。
+     */
+    private static RecipeSchema virtualMiningSchema() {
+        return new RecipeSchema(
+                IngredientComponent.INGREDIENT.otherKey("upgrade"),
+                VIRTUAL_MINING_ITEM_OUTPUTS.otherKey("outputs").optional(List.of()),
+                VIRTUAL_MINING_FLUID_OUTPUTS.otherKey("fluids").optional(List.of()));
     }
 
     private KERRecipeSchemas() {}

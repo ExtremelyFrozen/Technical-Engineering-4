@@ -19,6 +19,8 @@ import com.modularmc.ker.common.item.upgrades.UpgradeCategory;
 import com.modularmc.ker.common.item.upgrades.UpgradeConstants;
 import com.modularmc.ker.common.item.upgrades.UpgradeEffect;
 import com.modularmc.ker.common.item.upgrades.UpgradeItem;
+import com.modularmc.ker.config.ConfigHolder;
+import com.modularmc.ker.config.MachineConfigMath;
 import com.modularmc.ker.utils.SkyLightHelper;
 
 import net.minecraft.core.BlockPos;
@@ -419,6 +421,20 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
 
     public abstract int machineType();
 
+    /**
+     * 服务端 tick 入口：{@code machine.enable*} 关闭的机器直接停止 tick，
+     * 不再处理配方、不主动 IO，并把发光状态收回；重新启用后正常恢复。
+     * 客户端仍走默认路径（只处理 onClientTick），避免客户端表现冻结。
+     */
+    @Override
+    public void serverTick() {
+        if (level != null && !level.isClientSide() && !ConfigHolder.enableMachine(machineType())) {
+            if (active) setActive(false);
+            return;
+        }
+        super.serverTick();
+    }
+
     public static int kFE(double k) {
         return (int) (1000 * k);
     }
@@ -442,7 +458,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         if (machineInitialised) return;
         machineInitialised = true;
 
-        if (initialEnergyStorage <= 0) initialEnergyStorage = 10000;
+        if (initialEnergyStorage <= 0) initialEnergyStorage = MachineConfigMath.DEFAULT_BASE_ENERGY_CAPACITY;
         if (initialEnergyReceive <= 0) initialEnergyReceive = Math.max(initialEnergyStorage / 200, 1);
         if (initialEnergyExtract <= 0) initialEnergyExtract = Math.max(initialEnergyStorage / 200, 1);
         if (maxStorageEnergy <= 0) maxStorageEnergy = initialEnergyStorage;
@@ -563,11 +579,30 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     }
 
     /**
-     * @return base FE/t with power multiplier applied, WITHOUT batch/lockedB.
-     *         Computed as max(1, round(initialEfficientIn × powerMultiplier))
+     * {@code machine.energyMultiplier} 是否作用于本机的 FE/t。
+     * 引擎（发电端）与能量单元（充放电中转）的额定值属于产能/传输规格，不参与耗能倍率，
+     * 否则同一份燃料或电池在倍率变化时会改变峰值功率或传输速率。
+     */
+    public boolean appliesGlobalEnergyMultiplier() {
+        return switch (machineType()) {
+            case MachineType.GENERATOR,
+                 MachineType.ENGINE_SOLAR,
+                 MachineType.ENGINE_EXTRACTION,
+                 MachineType.ENGINE_METAL,
+                 MachineType.ENGINE_BIOMASS,
+                 MachineType.CELL,
+                 MachineType.CREATIVE_CELL -> false;
+            default -> true;
+        };
+    }
+
+    /**
+     * @return base FE/t with power multiplier and {@code machine.energyMultiplier} applied,
+     *         WITHOUT batch/lockedB.
      */
     public int getActualEfficiency() {
-        return efficientIn;
+        if (!appliesGlobalEnergyMultiplier()) return efficientIn;
+        return MachineConfigMath.scaleConsumption(efficientIn, ConfigHolder.energyMultiplier());
     }
 
     public double getActualEfficiencyPercent() {
@@ -1137,6 +1172,9 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     private byte runState = STATE_AWAKE;
     /** heavy 段（升级/容量/面/范围重算）是否需要执行。 */
     private boolean baseDataDirty = true;
+    /** 上次 heavy 段使用的 machine.* 配置值，用于感知配置热重载。 */
+    private int lastAppliedBaseEnergyCapacity = Integer.MIN_VALUE;
+    private double lastAppliedEnergyMultiplier = Double.NaN;
     private int idleProbeCountdown = 0;
     /** 6 面是否存在物品主动面（IN 拉取 / OUT 推出）。 */
     private boolean hasActiveFace = false;
@@ -1285,6 +1323,17 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         refreshAutoYExtent();
         if (energyStorage == null) return;
 
+        // machine.* 配置热重载：baseEnergyCapacity 影响容量/速率，energyMultiplier 影响耗能，
+        // 任一变化都需要重算 heavy 段（容量、速率与镜像）。首次进入时也会触发一次。
+        int configuredBase = ConfigHolder.baseEnergyCapacity();
+        double configuredMultiplier = ConfigHolder.energyMultiplier();
+        if (configuredBase != lastAppliedBaseEnergyCapacity
+                || Double.compare(configuredMultiplier, lastAppliedEnergyMultiplier) != 0) {
+            lastAppliedBaseEnergyCapacity = configuredBase;
+            lastAppliedEnergyMultiplier = configuredMultiplier;
+            wakeForConfig();
+        }
+
         // heavy 段：升级效果 / 容量缩放 / 面镜像 / 范围钳制，只在被唤醒或配置变化时重算
         if (baseDataDirty) {
             baseDataDirty = false;
@@ -1300,11 +1349,23 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         applyUpgradeEffects();
 
         int theoreticalB = getTheoreticalBatchSize();
-        // 容量：base × 并行数 × 全局倍率 k × 扩充卡倍率（1.21.1 scaledCapacity 口径）
-        int effectiveStorage = scaledCapacity(initialEnergyStorage, energyCapacityMultiplier);
-        int effectiveReceive = safeMultiply(initialEnergyReceive, theoreticalB);
+        // 容量：base × 全局容量基准倍率 × 并行数 × 全局倍率 k × 扩充卡倍率
+        // 创造能量单元 initialEnergyStorage == Integer.MAX_VALUE，不参与 baseEnergyCapacity 缩放。
+        int configuredBaseCapacity = ConfigHolder.baseEnergyCapacity();
+        boolean scaleByBaseConfig = initialEnergyStorage != Integer.MAX_VALUE;
+        int baseStorage = scaleByBaseConfig
+                ? MachineConfigMath.scaleCapacityFromBase(initialEnergyStorage, configuredBaseCapacity)
+                : initialEnergyStorage;
+        int baseReceive = scaleByBaseConfig
+                ? MachineConfigMath.scaleRateFromBase(initialEnergyReceive, configuredBaseCapacity)
+                : initialEnergyReceive;
+        int baseExtract = scaleByBaseConfig
+                ? MachineConfigMath.scaleRateFromBase(initialEnergyExtract, configuredBaseCapacity)
+                : initialEnergyExtract;
+        int effectiveStorage = scaledCapacity(baseStorage, energyCapacityMultiplier);
+        int effectiveReceive = safeMultiply(baseReceive, theoreticalB);
         int effectiveExtract = Math.max(
-                safeMultiply(initialEnergyExtract, theoreticalB),
+                safeMultiply(baseExtract, theoreticalB),
                 safeMultiply(efficientIn, theoreticalB));
 
         energyStorage.setCapacity(effectiveStorage);
@@ -1356,13 +1417,14 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         maxEnergyStored = maxStorageEnergy;
         energyRec = maxReceiveEnergy;
         energyExt = maxExtractEnergy;
-        eff = efficientIn;
+        int actualEfficiency = getActualEfficiency();
+        eff = actualEfficiency;
         itemRec = maxReceiveItem;
         itemExt = maxExtractItem;
         fluidRec = maxReceiveFluid;
         fluidExt = maxExtractFluid;
         upgSize = MAX_UPGRADE_SLOTS;
-        effAuc = efficientIn;
+        effAuc = actualEfficiency;
         energyUse = rollEnergyUseSample();
         energyUseMax = safeMultiply(safeMultiply(getActualEfficiency(), getTheoreticalBatchSize()), energyUseMaxFactor());
         pushLazyIfChanged();

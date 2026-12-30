@@ -85,12 +85,12 @@ public final class KERConfig {
                     .translation(key("machine"));
 
             energyMultiplier = builder
-                    .comment("Global energy multiplier for all machines")
+                    .comment("Global energy consumption multiplier for consuming machines (engines and energy cells are not scaled)")
                     .translation(key("machine.energyMultiplier"))
                     .defineInRange("energyMultiplier", 1.0, 0.01, 100.0);
 
             baseEnergyCapacity = builder
-                    .comment("Base energy capacity for machines")
+                    .comment("Base energy capacity reference for machines; 10000 keeps existing machine capacities unchanged")
                     .translation(key("machine.baseEnergyCapacity"))
                     .defineInRange("baseEnergyCapacity", 10000, 1000, 1_000_000_000);
 

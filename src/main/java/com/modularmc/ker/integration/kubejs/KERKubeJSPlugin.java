@@ -27,6 +27,8 @@ public class KERKubeJSPlugin implements KubeJSPlugin {
     @Override
     public void registerRecipeComponents(RecipeComponentTypeRegistry event) {
         event.unit(FormsIngredientComponent.INSTANCE);
+        event.unit(VirtualMiningItemOutputComponent.INSTANCE);
+        event.unit(VirtualMiningFluidOutputComponent.INSTANCE);
     }
 
     @Override
