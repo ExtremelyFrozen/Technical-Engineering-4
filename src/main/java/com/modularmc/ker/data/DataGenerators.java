@@ -112,6 +112,8 @@ public class DataGenerators {
         generator.addProvider(true, new KERFuelGen(output));
         // Virtual mining recipes — datapack source of truth for ice/magma quarry upgrades
         generator.addProvider(true, new KERVirtualMiningGen(output));
+        // M3: machine_stats / tier definitions / upgrade channels format
+        generator.addProvider(true, new KERM3DataGen(output));
         // Neighbour mod compat recipes (EnderIO / AE2 / etc.), condition-gated at load time
         generator.addProvider(true, new KERCompatGen(output));
         // Material aggregate tags (c:mats/<material>) used by induction furnace compat recipes

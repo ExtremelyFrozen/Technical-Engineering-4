@@ -1,20 +1,20 @@
 {
-  "enabled": true,
+  "behaviors": [
+    {
+      "type": "kenergyengineering:recipe_mode",
+      "params": {
+        "mode": 2
+      }
+    }
+  ],
   "category": "specialization",
-  "family": "smoke",
-  "tier": 1,
-  "max_per_machine": 1,
   "effect": {},
+  "enabled": true,
+  "exclude_machines": [],
+  "family": "smoke",
+  "max_per_machine": 1,
   "only_machines": [
     "FURNACE"
   ],
-  "exclude_machines": [],
-  "behaviors": [
-    {
-      "params": {
-        "mode": 2
-      },
-      "type": "kenergyengineering:recipe_mode"
-    }
-  ]
+  "tier": 1
 }

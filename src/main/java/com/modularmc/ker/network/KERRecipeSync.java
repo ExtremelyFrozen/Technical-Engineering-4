@@ -47,7 +47,16 @@ public final class KERRecipeSync {
             return;
         }
         NeoForge.EVENT_BUS.addListener(KERRecipeSync::onDatapackSync);
+        NeoForge.EVENT_BUS.addListener(KERRecipeSync::onServerAboutToStart);
         KER.LOGGER.debug("KERRecipeSync initialized — OnDatapackSyncEvent listener registered");
+    }
+
+    private static void onServerAboutToStart(net.neoforged.neoforge.event.server.ServerAboutToStartEvent event) {
+        var access = event.getServer().registryAccess();
+        com.modularmc.ker.api.data.CompatSources.rebuild(access);
+        com.modularmc.ker.api.transmission.TransmissionTiers.rebuild(access);
+        com.modularmc.ker.api.option.ChannelTiers.rebuild(access);
+        com.modularmc.ker.api.option.CoolantTiers.rebuild(access);
     }
 
     private static final int KER_TYPE_COUNT = 7;
@@ -60,7 +69,15 @@ public final class KERRecipeSync {
         if (server != null) {
             com.modularmc.ker.api.upgrade.UpgradeDefinitions.rebuild(server.registryAccess());
             com.modularmc.ker.api.data.CompatSources.rebuild(server.registryAccess());
+            com.modularmc.ker.api.transmission.TransmissionTiers.rebuild(server.registryAccess());
+            com.modularmc.ker.api.option.ChannelTiers.rebuild(server.registryAccess());
+            com.modularmc.ker.api.option.CoolantTiers.rebuild(server.registryAccess());
+        } else {
+            com.modularmc.ker.api.transmission.TransmissionTiers.clearCache();
+            com.modularmc.ker.api.option.ChannelTiers.clearCache();
+            com.modularmc.ker.api.option.CoolantTiers.clearCache();
         }
+        com.modularmc.ker.api.blockentity.CmMachineBlockEntity.bumpRecipeGeneration();
         // ── KER data-pack recipe types ────────────────────────────────
         // Machine recipe types + engine fuel + virtual mining are sent so
         // JEI/client recipe caches can display them without an integrated server.

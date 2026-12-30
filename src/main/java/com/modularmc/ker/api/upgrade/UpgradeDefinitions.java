@@ -83,6 +83,12 @@ public final class UpgradeDefinitions {
         if (def == null) {
             throw new IllegalArgumentException("Upgrade definition '" + id + "' must not be null");
         }
+        for (Identifier channel : def.effect().channels().keySet()) {
+            if (!UpgradeChannels.isRegistered(channel)) {
+                throw new IllegalArgumentException("Upgrade '" + id + "' references unknown upgrade channel '"
+                        + channel + "'");
+            }
+        }
         for (UpgradeBehaviorInstance behavior : def.behaviors()) {
             UpgradeBehaviorHandler handler = UpgradeBehaviors.require(behavior.type());
             try {

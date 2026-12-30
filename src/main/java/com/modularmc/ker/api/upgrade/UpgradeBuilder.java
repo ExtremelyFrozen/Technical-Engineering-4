@@ -96,12 +96,22 @@ public final class UpgradeBuilder {
         return maxPerMachine(max);
     }
 
-    /** 直接塞入一条已组装好的效果（多通道会按 {@link UpgradeEffect#combine} 口径累加）。 */
+    /** 直接塞入一条已组装好的效果（多通道按各自注册的合并规则累加）。 */
     public UpgradeBuilder effect(UpgradeEffect effect) {
         if (effect != null) {
             this.effect = UpgradeEffect.combine(this.effect, effect);
         }
         return this;
+    }
+
+    /**
+     * 声明任意命名通道的值。通道必须已通过 {@link KERUpgrades#registerChannel} 或
+     * {@link UpgradeChannels#register} 注册；省略命名空间时补 {@code kenergyengineering}。
+     */
+    public UpgradeBuilder channel(String channelId, double value) {
+        Identifier id = UpgradeChannels.parseId(channelId);
+        UpgradeChannels.require(id);
+        return effect(UpgradeEffect.ofChannel(id, value));
     }
 
     // ── 全部升级通道参数 ─────────────────────────────────────────────
@@ -276,12 +286,7 @@ public final class UpgradeBuilder {
     }
 
     private static boolean isNoneEffect(UpgradeEffect effect) {
-        return effect.power() == 1.0
-                && effect.speed() == 0
-                && effect.duration() == 1.0
-                && effect.batch() == 0
-                && effect.energyCapacity() == 1.0
-                && effect.fluidCapacity() == 1.0;
+        return effect == null || effect.isNone();
     }
 
     /**

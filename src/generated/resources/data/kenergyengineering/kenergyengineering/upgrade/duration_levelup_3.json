@@ -1,13 +1,15 @@
 {
-  "enabled": true,
+  "behaviors": [],
   "category": "modifier",
-  "family": "duration",
-  "tier": 3,
-  "max_per_machine": 6,
   "effect": {
-    "duration": 0.7
+    "channels": {
+      "kenergyengineering:duration": 0.7
+    }
   },
-  "only_machines": [],
+  "enabled": true,
   "exclude_machines": [],
-  "behaviors": []
+  "family": "duration",
+  "max_per_machine": 6,
+  "only_machines": [],
+  "tier": 3
 }

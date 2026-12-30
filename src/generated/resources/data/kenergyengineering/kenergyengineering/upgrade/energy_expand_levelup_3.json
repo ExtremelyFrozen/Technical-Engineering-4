@@ -1,13 +1,15 @@
 {
-  "enabled": true,
+  "behaviors": [],
   "category": "modifier",
-  "family": "energy_expand",
-  "tier": 3,
-  "max_per_machine": 6,
   "effect": {
-    "energy_capacity": 8.0
+    "channels": {
+      "kenergyengineering:energy_capacity": 8.0
+    }
   },
-  "only_machines": [],
+  "enabled": true,
   "exclude_machines": [],
-  "behaviors": []
+  "family": "energy_expand",
+  "max_per_machine": 6,
+  "only_machines": [],
+  "tier": 3
 }

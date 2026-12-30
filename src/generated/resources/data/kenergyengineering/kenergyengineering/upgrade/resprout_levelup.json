@@ -1,18 +1,18 @@
 {
-  "enabled": true,
-  "category": "specialization",
-  "family": "resprout",
-  "tier": 1,
-  "max_per_machine": 1,
-  "effect": {},
-  "only_machines": [],
-  "exclude_machines": [],
   "behaviors": [
     {
+      "type": "kenergyengineering:farm_reseed",
       "params": {
         "chance": 0.25
-      },
-      "type": "kenergyengineering:farm_reseed"
+      }
     }
-  ]
+  ],
+  "category": "specialization",
+  "effect": {},
+  "enabled": true,
+  "exclude_machines": [],
+  "family": "resprout",
+  "max_per_machine": 1,
+  "only_machines": [],
+  "tier": 1
 }

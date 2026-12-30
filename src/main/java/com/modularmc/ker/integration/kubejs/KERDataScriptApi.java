@@ -7,6 +7,11 @@ import com.modularmc.ker.config.ConfigHolder;
 
 import net.minecraft.resources.Identifier;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 /**
  * 绑定到 KubeJS 全局对象 {@code KERData} 的只读查询 API：
  * 脚本可在运行期查询数据包升级定义、机器启停与调优值，用于条件配方/提示生成。
@@ -52,12 +57,94 @@ public final class KERDataScriptApi {
         return com.modularmc.ker.config.ConfigHolder.compat().enabled(source);
     }
 
+    /**
+     * 查询方块在 {@code machine_stats} 中的数据包覆盖字段；只返回显式声明的字段，
+     * 未覆盖字段由机器代码默认值兜底，因此这里不会补全代码默认。
+     */
+    public Map<String, Object> machineStats(String machineId) {
+        Identifier id = Identifier.tryParse(machineId);
+        var block = id == null ? null : net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(id);
+        if (block == null) return Map.of();
+        var stats = com.modularmc.ker.api.data.KERDataMaps.machineStats(block);
+        Map<String, Object> out = new LinkedHashMap<>();
+        stats.energyCapacity().ifPresent(v -> out.put("energy_capacity", v));
+        stats.energyPerTick().ifPresent(v -> out.put("energy_per_tick", v));
+        stats.generationPerTick().ifPresent(v -> out.put("generation_per_tick", v));
+        stats.energyReceive().ifPresent(v -> out.put("energy_receive", v));
+        stats.energyExtract().ifPresent(v -> out.put("energy_extract", v));
+        stats.itemReceive().ifPresent(v -> out.put("item_receive", v));
+        stats.itemExtract().ifPresent(v -> out.put("item_extract", v));
+        stats.fluidReceive().ifPresent(v -> out.put("fluid_receive", v));
+        stats.fluidExtract().ifPresent(v -> out.put("fluid_extract", v));
+        stats.fluidCapacity().ifPresent(v -> out.put("fluid_capacity", v));
+        stats.maxBatch().ifPresent(v -> out.put("max_batch", v));
+        stats.rangeCap().ifPresent(v -> out.put("range_cap", v));
+        return out;
+    }
+
+    /** 已注册的线缆传输档位列表（id / 容量 / 吞吐）。 */
+    public List<Map<String, Object>> transmissionTiers() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (var summary : com.modularmc.ker.api.transmission.TransmissionTiers.summaries()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", summary.id().toString());
+            row.put("capacity", summary.capacity());
+            row.put("throughput", summary.throughput());
+            out.add(row);
+        }
+        return out;
+    }
+
+    /** 已注册的频道共享存储档位列表。 */
+    public List<Map<String, Object>> channelTiers() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (var summary : com.modularmc.ker.api.option.ChannelTiers.summaries()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", summary.id().toString());
+            row.put("item_stack_limit", summary.itemStackLimit());
+            row.put("fluid_capacity", summary.fluidCapacity());
+            row.put("energy_capacity", summary.energyCapacity());
+            out.add(row);
+        }
+        return out;
+    }
+
+    /** 已注册的冷却剂档位列表。 */
+    public List<Map<String, Object>> coolantTiers() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (var summary : com.modularmc.ker.api.option.CoolantTiers.summaries()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", summary.id().toString());
+            row.put("interval_seconds", summary.intervalSeconds());
+            row.put("reduction_ticks", summary.reductionTicks());
+            row.put("uses", summary.uses());
+            out.add(row);
+        }
+        return out;
+    }
+
+    /** 已注册的升级通道列表（id / identity / 合并规则）。 */
+    public List<Map<String, Object>> upgradeChannels() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (var summary : com.modularmc.ker.api.upgrade.UpgradeChannels.summaries()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", summary.id().toString());
+            row.put("identity", summary.identity());
+            row.put("merge_rule", summary.mergeRule());
+            out.add(row);
+        }
+        return out;
+    }
+
     public record UpgradeSummary(String id, String category, String family, int tier, int maxPerMachine,
-            boolean enabled, boolean specialization) {
+            boolean enabled, boolean specialization, Map<String, Double> channels) {
         static UpgradeSummary of(Identifier id, UpgradeDefinition def) {
+            Map<String, Double> channels = new LinkedHashMap<>();
+            def.effect().channels().forEach((key, value) -> channels.put(key.toString(), value));
             return new UpgradeSummary(id.toString(), def.category().name(), def.family(), def.tier(),
                     def.maxPerMachine(), def.enabled(),
-                    def.category() == com.modularmc.ker.common.item.upgrades.UpgradeCategory.SPECIALIZATION);
+                    def.category() == com.modularmc.ker.common.item.upgrades.UpgradeCategory.SPECIALIZATION,
+                    channels);
         }
     }
 }

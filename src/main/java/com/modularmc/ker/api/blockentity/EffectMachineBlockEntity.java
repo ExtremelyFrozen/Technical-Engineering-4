@@ -50,7 +50,7 @@ public abstract class EffectMachineBlockEntity extends CmMachineBlockEntity {
                 // (baseFePerTick from efficientIn, not multiplied by B to avoid circular dep)
                 int baseFePerTick = Math.max(1, getActualEfficiency());
                 int B_byEnergy = energyStorage != null ? energyStorage.getEnergyStored() / baseFePerTick : 0;
-                int B_actual = Math.min(B_theory, Math.min(B_byEnergy, 19));
+                int B_actual = Math.min(B_theory, Math.min(B_byEnergy, machineMaxBatch()));
                 B_actual = Math.max(0, B_actual);
                 if (B_actual < 1) {
                     setActive(false);

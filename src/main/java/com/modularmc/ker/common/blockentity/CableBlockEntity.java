@@ -7,6 +7,7 @@ import com.modularmc.ker.api.transmission.ITransmitterProvider;
 import com.modularmc.ker.api.transmission.TransmitterNetworkRegistry;
 import com.modularmc.ker.api.transmission.energy.EnergyNetwork;
 import com.modularmc.ker.api.transmission.energy.EnergyTransmitter;
+import com.modularmc.ker.api.transmission.TransmissionTiers;
 import com.modularmc.ker.api.transmission.energy.TransmitterEnergyStorage;
 import com.modularmc.ker.common.block.machine.BaseMachineBlock;
 import com.modularmc.ker.common.block.machine.CableBased;
@@ -58,8 +59,10 @@ public class CableBlockEntity extends CmBlockEntity implements ITransmitterProvi
 
     public CableBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
-        CableTier.Tier tier = CableTier.of(state.getBlock());
-        this.transmitter = new EnergyTransmitter(this, tier.capacity(), tier.throughput());
+        var tierDef = TransmissionTiers.forBlock(state.getBlock());
+        long capacity = tierDef != null ? tierDef.capacity() : 1_000L;
+        long throughput = tierDef != null ? tierDef.throughput() : 200L;
+        this.transmitter = new EnergyTransmitter(this, capacity, throughput);
     }
 
     /** 对外能量能力：按面门控的 TransmitterEnergyStorage（收发分别受 PULL/PUSH 模式与吞吐限流）。 */
@@ -111,6 +114,13 @@ public class CableBlockEntity extends CmBlockEntity implements ITransmitterProvi
     protected void tick() {
         if (level == null || level.isClientSide()) {
             return;
+        }
+        // 数据包重载后档位可能被覆写；同步刷新本线缆节点的容量/吞吐字段。
+        var tierDef = TransmissionTiers.forBlock(getBlockState().getBlock());
+        if (tierDef != null && (transmitter.bufferCapacity != tierDef.capacity()
+                || transmitter.throughput != tierDef.throughput())) {
+            transmitter.bufferCapacity = tierDef.capacity();
+            transmitter.throughput = tierDef.throughput();
         }
         EnergyNetwork net = transmitter.getNetwork();
         boolean active = net != null && net.getLastMoved() > 0;

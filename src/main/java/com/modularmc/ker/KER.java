@@ -53,6 +53,10 @@ public class KER {
         modBus.addListener(KERDataMaps::register);
         modBus.addListener(com.modularmc.ker.api.upgrade.UpgradeDefinitions::registerDataPackRegistry);
         modBus.addListener(com.modularmc.ker.api.data.CompatSources::registerDataPackRegistry);
+        modBus.addListener(com.modularmc.ker.api.transmission.TransmissionTiers::registerDataPackRegistry);
+        modBus.addListener(com.modularmc.ker.api.option.ChannelTiers::registerDataPackRegistry);
+        modBus.addListener(com.modularmc.ker.api.option.CoolantTiers::registerDataPackRegistry);
+        com.modularmc.ker.common.data.M3StrictDataGate.init();
 
         CommonProxy.init(modBus);
 

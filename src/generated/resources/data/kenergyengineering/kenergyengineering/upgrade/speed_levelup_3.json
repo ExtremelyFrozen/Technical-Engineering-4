@@ -1,13 +1,15 @@
 {
-  "enabled": true,
+  "behaviors": [],
   "category": "modifier",
-  "family": "speed",
-  "tier": 3,
-  "max_per_machine": 6,
   "effect": {
-    "speed": 3
+    "channels": {
+      "kenergyengineering:speed": 3.0
+    }
   },
-  "only_machines": [],
+  "enabled": true,
   "exclude_machines": [],
-  "behaviors": []
+  "family": "speed",
+  "max_per_machine": 6,
+  "only_machines": [],
+  "tier": 3
 }

@@ -612,7 +612,7 @@ public class FurnaceBlockEntity extends ProcessingMachineBlockEntity {
                 laneB[lane] = 0;
                 return false;
             }
-            laneB[lane] = Math.min(B, BatchMath.B_HARD_MAX);
+            laneB[lane] = Math.min(B, machineMaxBatch());
         }
         return true;
     }

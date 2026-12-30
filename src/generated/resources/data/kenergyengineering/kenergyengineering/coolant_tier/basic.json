@@ -1,0 +1,5 @@
+{
+  "interval_seconds": 10,
+  "reduction_ticks": 20,
+  "uses": 64
+}

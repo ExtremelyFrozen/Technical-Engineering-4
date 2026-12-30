@@ -1,6 +1,7 @@
 package com.modularmc.ker.api.blockentity;
 
 import com.google.gson.JsonObject;
+import com.modularmc.ker.KER;
 
 import com.modularmc.ker.api.capability.EnergyDirectRestorable;
 import com.modularmc.ker.api.capability.FluidHandlerResourceAdapter;
@@ -10,10 +11,15 @@ import com.modularmc.ker.api.capability.MachineItemHandler;
 import com.modularmc.ker.api.capability.OversizedItemStackCodec;
 import com.modularmc.ker.api.option.FaceOption;
 import com.modularmc.ker.api.machine.KERMachines;
+import com.modularmc.ker.api.machine.MachineStateStore;
+import com.modularmc.ker.api.machine.MachineUpgradeHooks;
+import com.modularmc.ker.api.transmission.TransmissionTierDefinition;
 import com.modularmc.ker.api.upgrade.UpgradeBehaviorInstance;
 import com.modularmc.ker.api.upgrade.UpgradeBehaviors;
+import com.modularmc.ker.api.upgrade.UpgradeChannels;
 import com.modularmc.ker.api.upgrade.UpgradeDefinition;
 import com.modularmc.ker.api.upgrade.UpgradeDefinitions;
+import com.modularmc.ker.api.data.MachineStats;
 import com.modularmc.ker.api.option.IngredientType;
 import com.modularmc.ker.api.option.MachineType;
 import com.modularmc.ker.api.option.RedstoneMode;
@@ -70,7 +76,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
-public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpgradableMachine {
+public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpgradableMachine, MachineUpgradeHooks {
 
     // ───── ldlib2 自动同步/持久化字段（由 FieldManagedStorage 管理）─────
     @Persisted
@@ -399,6 +405,21 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     private boolean machineInitialised = false;
     private IFluidHandler combinedFluidHandler;
 
+    // ───── M3: machine_stats 代码默认快照与数据包覆盖状态 ─────
+    private boolean codeStatsCaptured = false;
+    private int codeEnergyCapacity = -1;
+    private int codeEfficientIn = -1;
+    private int codeItemReceive;
+    private int codeItemExtract;
+    private int codeFluidReceive;
+    private int codeFluidExtract;
+    private MachineStats appliedMachineStats = MachineStats.EMPTY;
+    private final MachineStateStore customState = new MachineStateStore();
+
+    // ───── M3: 当前生效的聚合升级通道与变更通知签名 ─────
+    private Map<Identifier, Double> appliedUpgradeChannels = Map.of();
+    private String appliedUpgradeSignature = "";
+
     // Cached ResourceHandler adapters for the new capability boundary.
     // Lazily constructed and invalidated on machine re-init.
     private ResourceHandler<FluidResource> fluidResourceHandler;
@@ -425,6 +446,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             if (initialActiveInput(resource)) faceActiveSwitches |= FaceOption.activeInputBit(resource);
             if (initialActiveOutput(resource)) faceActiveSwitches |= FaceOption.activeOutputBit(resource);
         }
+        customState.setDirtyListener(this::setChanged);
     }
 
     public abstract int inventorySize();
@@ -450,6 +472,8 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             if (active) setActive(false);
             return;
         }
+        refreshMachineStatsIfChanged();
+        notifyMachineTick();
         super.serverTick();
     }
 
@@ -458,23 +482,147 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     }
 
     public void setCapacity(int energy) {
+        if (!codeStatsCaptured) {
+            codeEnergyCapacity = energy;
+        }
+        applyEnergyCapacityBase(energy);
+    }
+
+    private void applyEnergyCapacityBase(int energy) {
         initialEnergyStorage = energy;
         maxStorageEnergy = energy;
         initialEnergyReceive = Math.max(energy / 200, 1);
         maxReceiveEnergy = initialEnergyReceive;
         initialEnergyExtract = Math.max(energy / 200, 1);
         maxExtractEnergy = initialEnergyExtract;
-        energyStorage = new MachineEnergyStorage(energy, Math.max(energy / 100, 1), Math.max(energy / 100, 1));
-        energyStorage.setChangeListener(this::onEnergyStorageChanged);
+        if (energyStorage == null) {
+            energyStorage = new MachineEnergyStorage(energy, Math.max(energy / 100, 1), Math.max(energy / 100, 1));
+            energyStorage.setChangeListener(this::onEnergyStorageChanged);
+        } else {
+            energyStorage.setCapacity(energy);
+            energyStorage.setMaxReceive(Math.max(energy / 100, 1));
+            energyStorage.setMaxExtract(Math.max(energy / 100, 1));
+        }
     }
 
     public void setEfficiency(int eff) {
+        if (!codeStatsCaptured) {
+            codeEfficientIn = eff;
+        }
         initialEfficientIn = efficientIn = eff;
+    }
+
+    /** 当前机器基础数值数据包覆盖；没有条目时返回 EMPTY。 */
+    public MachineStats machineStats() {
+        return KERDataMaps.machineStats(getBlockState());
+    }
+
+    private void captureCodeStatsDefaults() {
+        if (codeStatsCaptured) return;
+        codeStatsCaptured = true;
+        if (codeEnergyCapacity < 0) codeEnergyCapacity = initialEnergyStorage;
+        if (codeEfficientIn < 0) codeEfficientIn = initialEfficientIn;
+        codeItemReceive = initialItemReceive;
+        codeItemExtract = initialItemExtract;
+        codeFluidReceive = initialFluidReceive;
+        codeFluidExtract = initialFluidExtract;
+    }
+
+    /**
+     * 应用当前 machine_stats 覆盖，并保留未覆盖字段的代码默认值。
+     * 只更新基础字段；实际容量/倍率由 doBaseDataHeavy 统一重算。
+     */
+    private void applyMachineStatsBase() {
+        captureCodeStatsDefaults();
+        MachineStats stats = machineStats();
+        appliedMachineStats = stats;
+
+        int baseCapacity = stats.energyCapacity().orElse(codeEnergyCapacity > 0 ? codeEnergyCapacity : 0);
+        if (baseCapacity <= 0) {
+            baseCapacity = MachineConfigMath.DEFAULT_ENERGY_CAPACITY;
+        }
+        initialEnergyStorage = baseCapacity;
+        initialEnergyReceive = stats.energyReceive().orElse(Math.max(baseCapacity / 200, 1));
+        initialEnergyExtract = stats.energyExtract().orElse(Math.max(baseCapacity / 200, 1));
+
+        int baseEfficiency = codeEfficientIn >= 0 ? codeEfficientIn : initialEfficientIn;
+        if (isGenerationMachine()) {
+            baseEfficiency = stats.generationPerTick().orElse(baseEfficiency);
+        } else {
+            baseEfficiency = stats.energyPerTick().orElse(baseEfficiency);
+        }
+        initialEfficientIn = Math.max(0, baseEfficiency);
+        efficientIn = initialEfficientIn;
+
+        initialItemReceive = stats.itemReceiveOr(codeItemReceive > 0 ? codeItemReceive : 8);
+        initialItemExtract = stats.itemExtractOr(codeItemExtract > 0 ? codeItemExtract : 8);
+        initialFluidReceive = stats.fluidReceiveOr(codeFluidReceive > 0 ? codeFluidReceive : 100);
+        initialFluidExtract = stats.fluidExtractOr(codeFluidExtract > 0 ? codeFluidExtract : 100);
+
+        if (energyStorage != null) {
+            energyStorage.setCapacity(initialEnergyStorage);
+            energyStorage.setMaxReceive(Math.max(initialEnergyStorage / 100, 1));
+            energyStorage.setMaxExtract(Math.max(initialEnergyStorage / 100, 1));
+        }
+    }
+
+    private void refreshMachineStatsIfChanged() {
+        if (!machineInitialised) return;
+        MachineStats current = machineStats();
+        if (!current.equals(appliedMachineStats)) {
+            applyMachineStatsBase();
+            wakeForConfig();
+        }
+    }
+
+    public int machineMaxBatch() {
+        return Math.max(1, Math.min(BatchMath.B_HARD_MAX,
+                machineStats().maxBatchOr(BatchMath.B_HARD_MAX)));
+    }
+
+    public Map<Identifier, Double> upgradeChannels() {
+        return appliedUpgradeChannels;
+    }
+
+    public double upgradeChannel(Identifier channel) {
+        if (channel == null) return 0.0;
+        return appliedUpgradeChannels.getOrDefault(channel, UpgradeChannels.identity(channel));
+    }
+
+    public MachineStateStore customState() {
+        return customState;
+    }
+
+    private void notifyMachineTick() {
+        try {
+            onMachineTick(this);
+        } catch (RuntimeException e) {
+            KER.LOGGER.error("Machine hook onMachineTick failed at {} {}", getBlockState(), worldPosition, e);
+        }
+    }
+
+    public void notifyRecipeCompleted(Identifier recipeId, int batch) {
+        try {
+            onRecipeCompleted(this, recipeId, batch);
+        } catch (RuntimeException e) {
+            KER.LOGGER.error("Machine hook onRecipeCompleted failed at {} {}", getBlockState(), worldPosition, e);
+        }
+    }
+
+    private void notifyUpgradesChangedIfNeeded(String signature) {
+        if (signature.equals(appliedUpgradeSignature)) return;
+        appliedUpgradeSignature = signature;
+        try {
+            onUpgradesChanged(this, appliedUpgradeChannels);
+        } catch (RuntimeException e) {
+            KER.LOGGER.error("Machine hook onUpgradesChanged failed at {} {}", getBlockState(), worldPosition, e);
+        }
     }
 
     public void initMachine() {
         if (machineInitialised) return;
         machineInitialised = true;
+        applyMachineStatsBase();
 
         if (initialEnergyStorage <= 0) initialEnergyStorage = MachineConfigMath.DEFAULT_ENERGY_CAPACITY;
         if (initialEnergyReceive <= 0) initialEnergyReceive = Math.max(initialEnergyStorage / 200, 1);
@@ -1173,7 +1321,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         if (!supportsBatch()) return 1;
         int parallel = 1 + batch;
         int scaled = (int) Math.round(parallel * Math.max(1.0, batchMultiplier));
-        return Math.max(1, Math.min(scaled, 19));
+        return Math.max(1, Math.min(scaled, machineMaxBatch()));
     }
 
     /**
@@ -1535,7 +1683,8 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         // 流体容量批量缩放：每 tank 按自身 initialCapacity 独立缩放
         if (!tanks.isEmpty()) {
             for (var tank : tanks) {
-                int effectiveFluidCapacity = scaledCapacity(tank.getInitialCapacity(), fluidCapacityMultiplier);
+                int effectiveFluidCapacity = scaledCapacity(
+                        machineStats().fluidCapacityOr(tank.getInitialCapacity()), fluidCapacityMultiplier);
                 tank.setCapacity(Math.max(effectiveFluidCapacity, tank.getFluidAmount()));
             }
         }
@@ -1915,7 +2064,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
      */
     public void lockBatchForNewOperation(int B) {
         BatchMath.requirePositiveBatchSize(B);
-        lockedB = Math.min(B, 19);
+        lockedB = Math.min(B, machineMaxBatch());
     }
 
     /**
@@ -1996,7 +2145,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
      */
     protected boolean validateAndLockB(int B_theory, int B_byItems, int B_byFluids,
                                        int B_byOutput, int B_byEnergy) {
-        int B = calculateBActual(B_theory, B_byItems, B_byFluids, B_byOutput, B_byEnergy);
+        int B = BatchMath.calculateBActual(B_theory, B_byItems, B_byFluids, B_byOutput, B_byEnergy, machineMaxBatch());
         if (B <= 0) {
             clearLockedBatch();
             return false;
@@ -2149,8 +2298,9 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         // 容量倍率属于「重算段」的输入，卸载卡后必须回落 1，否则会残留上一轮的容量。
         energyCapacityMultiplier = 1.0;
         fluidCapacityMultiplier = 1.0;
-        // 上限先回到设备自己的基础上限，再由范围升级逐张 ×2 抬高。
-        adjustRangeCap = Math.max(1, Math.min(ADJUST_RANGE_MAX, baseRangeCap()));
+        // 上限先回到设备自己的基础上限（machine_stats.range_cap 可覆盖），再由范围升级逐张 ×2 抬高。
+        adjustRangeCap = Math.max(1, Math.min(ADJUST_RANGE_MAX,
+                machineStats().rangeCapOr(baseRangeCap())));
         photosynInstalled = false;
         recipeMode = RECIPE_MODE_SMELTING;
         unlimitedEnergyTransfer = false;
@@ -2189,12 +2339,8 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         UpgradeDefinition bestTier = null;
         UpgradeDefinition specialization = null;
         List<Integer> activeIndices = new ArrayList<>();
-        double power = 1.0;
-        int speedAdd = 0;
-        double duration = 1.0;
-        int batchAdd = 0;
-        double energyCapacity = 0.0;
-        double fluidCapacity = 0.0;
+        Map<Identifier, List<Double>> channelInputs = new LinkedHashMap<>();
+        StringBuilder signature = new StringBuilder();
 
         for (int idx = 0; idx < applicableDefs.size(); idx++) {
             UpgradeDefinition def = applicableDefs.get(idx);
@@ -2206,29 +2352,37 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
                     if (specialization == null) specialization = def;
                 }
                 case MODIFIER -> {
-                    UpgradeEffect e = def.effect();
-                    power += e.power() - 1.0;
-                    speedAdd += e.speed();
-                    duration += e.duration() - 1.0;
-                    batchAdd += e.batch();
-                    if (e.energyCapacity() != 1.0) energyCapacity += e.energyCapacity();
-                    if (e.fluidCapacity() != 1.0) fluidCapacity += e.fluidCapacity();
+                    collectEffectChannels(def.effect(), channelInputs);
                     activeIndices.add(idx);
                 }
             }
         }
-        double tierK = 1.0;
         if (bestTier != null) {
-            UpgradeEffect e = bestTier.effect();
-            tierK = Math.max(1.0, e.power());
-            power += e.power() - 1.0;
-            duration += e.duration() - 1.0;
-            batchAdd += e.batch();
+            collectEffectChannels(bestTier.effect(), channelInputs);
             activeIndices.add(applicableDefs.indexOf(bestTier));
         }
         activeSpecialization = specialization;
 
-        double totalPower = Math.max(0.1, power);
+        // 逐通道按注册的合并规则结算；内置六通道沿用旧数值口径。
+        Map<Identifier, Double> aggregated = new LinkedHashMap<>();
+        for (Map.Entry<Identifier, List<Double>> entry : channelInputs.entrySet()) {
+            Identifier channel = entry.getKey();
+            var channelDef = UpgradeChannels.require(channel);
+            double value = UpgradeChannels.aggregate(channel, entry.getValue());
+            if (!UpgradeChannels.isIdentity(channelDef, value)) {
+                aggregated.put(channel, value);
+            }
+        }
+        appliedUpgradeChannels = Collections.unmodifiableMap(aggregated);
+
+        double totalPower = Math.max(0.1, aggregated.getOrDefault(UpgradeChannels.POWER, 1.0));
+        int speedAdd = (int) Math.round(aggregated.getOrDefault(UpgradeChannels.SPEED, 0.0));
+        double duration = aggregated.getOrDefault(UpgradeChannels.DURATION, 1.0);
+        int batchAdd = (int) Math.round(aggregated.getOrDefault(UpgradeChannels.BATCH, 0.0));
+        double energyCapacity = aggregated.getOrDefault(UpgradeChannels.ENERGY_CAPACITY, 0.0);
+        double fluidCapacity = aggregated.getOrDefault(UpgradeChannels.FLUID_CAPACITY, 0.0);
+        double tierK = bestTier != null ? Math.max(1.0, bestTier.effect().channelValue(UpgradeChannels.POWER)) : 1.0;
+
         applyPowerMultiplier(totalPower);
         runSpeed = (int) Math.max(1, Math.round((1.0 + speedAdd) * tierK));
         applyDurationMultiplier(Math.max(0.05, duration));
@@ -2271,6 +2425,21 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
 
         upgradeSize = MAX_UPGRADE_SLOTS;
         efficientIn = Math.max(1, (int) Math.round(initialEfficientIn * powerMultiplier));
+
+        for (ItemStack stack : applicableStacks) {
+            Identifier itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
+            signature.append(itemId).append(';');
+        }
+        if (bestTier != null) signature.append("tier=").append(bestTier.tier()).append(';');
+        if (specialization != null) signature.append("spec=").append(specialization.stackingKey()).append(';');
+        notifyUpgradesChangedIfNeeded(signature.toString());
+    }
+
+    private static void collectEffectChannels(UpgradeEffect effect, Map<Identifier, List<Double>> out) {
+        if (effect == null || effect.isNone()) return;
+        for (Map.Entry<Identifier, Double> entry : effect.channels().entrySet()) {
+            out.computeIfAbsent(entry.getKey(), k -> new ArrayList<>()).add(entry.getValue());
+        }
     }
 
     private void applyDefinitionBehaviors(UpgradeDefinition def) {
@@ -2312,8 +2481,9 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             throw new IllegalArgumentException("Batch increase must be non-negative: " + increase);
         }
         batch += increase;
-        // Cap Σbatch_i at 18 so B_theory max is 19 (6×Shulker = 18)
-        if (batch > 18) batch = 18;
+        // Cap Σbatch_i at maxBatch - 1 so B_theory never exceeds the machine's hard batch cap.
+        int hardCap = Math.max(0, machineMaxBatch() - 1);
+        if (batch > hardCap) batch = hardCap;
     }
 
     @Override
@@ -2671,6 +2841,8 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
             recomputeActiveFace();
         }
         loadSerializedHandlers(input);
+        input.read("custom_state", Codec.unboundedMap(Codec.STRING, Codec.STRING))
+                .ifPresent(customState::loadFromSave);
 
         // ── P5-T1: Old save compatibility — unconditional progress reset ──
         // Old NBT (pre-refactor) stored accumulated FE in progress/maxProgress.
@@ -2714,6 +2886,9 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         // 写入即视为已迁移，后续读档不重复改写面语义。
         output.store(FACE_SEMANTICS_KEY, Codec.INT, FACE_SEMANTICS_ACTIVE_SWITCHES);
         output.store(FACE_ACTIVE_SWITCHES_KEY, Codec.INT, faceActiveSwitches);
+        if (!customState.snapshotForSave().isEmpty()) {
+            output.store("custom_state", Codec.unboundedMap(Codec.STRING, Codec.STRING), customState.snapshotForSave());
+        }
         saveSerializedHandlers(output);
     }
 

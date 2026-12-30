@@ -1,15 +1,20 @@
 package com.modularmc.ker.api.upgrade;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.modularmc.ker.common.item.upgrades.UpgradeCategory;
 import com.modularmc.ker.common.item.upgrades.UpgradeEffect;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.resources.Identifier;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 
 /**
  * 数据包可定义的升级卡规格。
@@ -30,14 +35,69 @@ public record UpgradeDefinition(
         Optional<Component> title,
         List<Component> tooltip) {
 
-    public static final Codec<UpgradeEffect> EFFECT_CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.DOUBLE.optionalFieldOf("power", 1.0).forGetter(UpgradeEffect::power),
-            Codec.INT.optionalFieldOf("speed", 0).forGetter(UpgradeEffect::speed),
-            Codec.DOUBLE.optionalFieldOf("duration", 1.0).forGetter(UpgradeEffect::duration),
-            Codec.INT.optionalFieldOf("batch", 0).forGetter(UpgradeEffect::batch),
-            Codec.DOUBLE.optionalFieldOf("energy_capacity", 1.0).forGetter(UpgradeEffect::energyCapacity),
-            Codec.DOUBLE.optionalFieldOf("fluid_capacity", 1.0).forGetter(UpgradeEffect::fluidCapacity))
-            .apply(instance, UpgradeEffect::new));
+    private record RawEffect(
+            Optional<Double> power,
+            Optional<Integer> speed,
+            Optional<Double> duration,
+            Optional<Integer> batch,
+            Optional<Double> energyCapacity,
+            Optional<Double> fluidCapacity,
+            Optional<Map<String, Double>> channels) {}
+
+    private static final Codec<RawEffect> RAW_EFFECT_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.DOUBLE.optionalFieldOf("power").forGetter(RawEffect::power),
+            Codec.INT.optionalFieldOf("speed").forGetter(RawEffect::speed),
+            Codec.DOUBLE.optionalFieldOf("duration").forGetter(RawEffect::duration),
+            Codec.INT.optionalFieldOf("batch").forGetter(RawEffect::batch),
+            Codec.DOUBLE.optionalFieldOf("energy_capacity").forGetter(RawEffect::energyCapacity),
+            Codec.DOUBLE.optionalFieldOf("fluid_capacity").forGetter(RawEffect::fluidCapacity),
+            Codec.unboundedMap(Codec.STRING, Codec.DOUBLE).optionalFieldOf("channels").forGetter(RawEffect::channels))
+            .apply(instance, RawEffect::new));
+
+    /** 升级效果 JSON：同时接受旧扁平字段与新 {@code channels} 映射；同一通道混写冲突时报错。 */
+    public static final Codec<UpgradeEffect> EFFECT_CODEC = RAW_EFFECT_CODEC.flatXmap(
+            UpgradeDefinition::decodeEffect,
+            UpgradeDefinition::encodeEffect);
+
+    private static DataResult<UpgradeEffect> decodeEffect(RawEffect raw) {
+        Map<Identifier, Double> result = new LinkedHashMap<>();
+        try {
+            addLegacy(result, UpgradeChannels.POWER, raw.power());
+            addLegacy(result, UpgradeChannels.SPEED, raw.speed().map(Integer::doubleValue));
+            addLegacy(result, UpgradeChannels.DURATION, raw.duration());
+            addLegacy(result, UpgradeChannels.BATCH, raw.batch().map(Integer::doubleValue));
+            addLegacy(result, UpgradeChannels.ENERGY_CAPACITY, raw.energyCapacity());
+            addLegacy(result, UpgradeChannels.FLUID_CAPACITY, raw.fluidCapacity());
+            if (raw.channels().isPresent()) {
+                for (Map.Entry<String, Double> entry : raw.channels().get().entrySet()) {
+                    Identifier id = UpgradeChannels.parseId(entry.getKey());
+                    if (result.containsKey(id)) {
+                        return DataResult.error(() -> "Upgrade effect channel '" + id
+                                + "' is declared both as a legacy field and in 'channels'");
+                    }
+                    result.put(id, entry.getValue());
+                }
+            }
+            return DataResult.success(result.isEmpty() ? UpgradeEffect.NONE : new UpgradeEffect(result));
+        } catch (RuntimeException e) {
+            return DataResult.error(() -> "Invalid upgrade effect: " + e.getMessage());
+        }
+    }
+
+    private static void addLegacy(Map<Identifier, Double> result, Identifier id, Optional<? extends Number> value) {
+        if (value.isPresent()) {
+            result.put(id, value.get().doubleValue());
+        }
+    }
+
+    private static DataResult<RawEffect> encodeEffect(UpgradeEffect effect) {
+        Map<String, Double> channels = new TreeMap<>();
+        for (Map.Entry<Identifier, Double> entry : effect.channels().entrySet()) {
+            channels.put(entry.getKey().toString(), entry.getValue());
+        }
+        return DataResult.success(new RawEffect(Optional.empty(), Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(channels)));
+    }
 
     private static final Codec<UpgradeCategory> CATEGORY_CODEC = Codec.STRING.comapFlatMap(name -> {
         try {
@@ -106,7 +166,6 @@ public record UpgradeDefinition(
     }
 
     public static boolean isNoneEffect(UpgradeEffect effect) {
-        return effect.power() == 1.0 && effect.speed() == 0 && effect.duration() == 1.0
-                && effect.batch() == 0 && effect.energyCapacity() == 1.0 && effect.fluidCapacity() == 1.0;
+        return effect == null || effect.isNone();
     }
 }

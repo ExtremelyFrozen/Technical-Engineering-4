@@ -1,17 +1,17 @@
 {
-  "enabled": true,
-  "category": "specialization",
-  "family": "ice",
-  "tier": 1,
-  "max_per_machine": 1,
-  "effect": {},
-  "only_machines": [
-    "QUARRY"
-  ],
-  "exclude_machines": [],
   "behaviors": [
     {
       "type": "kenergyengineering:quarry_ice"
     }
-  ]
+  ],
+  "category": "specialization",
+  "effect": {},
+  "enabled": true,
+  "exclude_machines": [],
+  "family": "ice",
+  "max_per_machine": 1,
+  "only_machines": [
+    "QUARRY"
+  ],
+  "tier": 1
 }

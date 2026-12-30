@@ -1,17 +1,17 @@
 {
-  "enabled": true,
-  "category": "specialization",
-  "family": "knowledge",
-  "tier": 1,
-  "max_per_machine": 1,
-  "effect": {},
-  "only_machines": [
-    "FURNACE"
-  ],
-  "exclude_machines": [],
   "behaviors": [
     {
       "type": "kenergyengineering:knowledge"
     }
-  ]
+  ],
+  "category": "specialization",
+  "effect": {},
+  "enabled": true,
+  "exclude_machines": [],
+  "family": "knowledge",
+  "max_per_machine": 1,
+  "only_machines": [
+    "FURNACE"
+  ],
+  "tier": 1
 }

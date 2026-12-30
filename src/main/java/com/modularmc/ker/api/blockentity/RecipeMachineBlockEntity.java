@@ -216,7 +216,7 @@ public abstract class RecipeMachineBlockEntity extends ProcessingMachineBlockEnt
         if (itemOutputs.isEmpty() && fluidOutputs.isEmpty()) return Integer.MAX_VALUE;
 
         int B_theory = getTheoreticalBatchSize();
-        int maxB = Math.min(B_theory, BatchMath.B_HARD_MAX);
+        int maxB = Math.min(B_theory, machineMaxBatch());
 
         // Enumerate descending: first (largest) B that fits is the answer
         for (int candidate = maxB; candidate >= 1; candidate--) {
@@ -637,7 +637,11 @@ public abstract class RecipeMachineBlockEntity extends ProcessingMachineBlockEnt
         }
 
         // ── Phase 7: Clear lock on successful completion ──
+        int completedBatch = lockedB;
+        net.minecraft.resources.Identifier completedRecipe = currentRecipe.getId();
         clearLockedBatch();
+        // M3 钩子：只在产出成功提交后通知，失败/回滚不触发。
+        notifyRecipeCompleted(completedRecipe, completedBatch);
     }
 
     /**

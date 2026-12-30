@@ -97,8 +97,10 @@ class P2ExtremeValuesTest {
                     "src/main/java/com/modularmc/ker/api/blockentity/CmMachineBlockEntity.java");
             assertTrue(sourceFile.exists());
             var content = Files.readString(sourceFile.toPath());
-            assertTrue(content.contains("batch > 18"),
-                    "RED: batch capped at 18 in CmMachineBlockEntity");
+            assertTrue(content.contains("machineMaxBatch() - 1"),
+                    "RED: batch is capped by machineMaxBatch() - 1 (default 19 → 18)");
+            assertTrue(content.contains("int hardCap = Math.max(0, machineMaxBatch() - 1);"),
+                    "RED: batch hard cap stays data-driven via machine_stats.max_batch");
         }
 
         @Test

@@ -330,10 +330,15 @@ class UpgradeMultiplicativeStackTest {
         @Test
         void cmMachine_linearAggregation() throws Exception {
             String cm = read("api/blockentity/CmMachineBlockEntity.java");
-            assertTrue(cm.contains("power += e.power() - 1.0;"), "power stacks linearly");
-            assertTrue(cm.contains("duration += e.duration() - 1.0;"), "duration stacks linearly");
-            assertTrue(cm.contains("speedAdd += e.speed();"), "speed adds linearly");
-            assertTrue(cm.contains("batchAdd += e.batch();"), "batch adds linearly");
+            assertTrue(cm.contains("UpgradeChannels.aggregate(channel, entry.getValue())"),
+                    "channels aggregate through registered merge rules");
+            assertTrue(cm.contains("collectEffectChannels("),
+                    "effect channels feed the per-channel aggregation buckets");
+            assertTrue(cm.contains("applyBatchIncrease(batchAdd)"), "batch stacks linearly into applyBatchIncrease");
+            assertTrue(cm.contains("aggregated.getOrDefault(UpgradeChannels.POWER, 1.0)"),
+                    "power reads from aggregated named channel map");
+            assertTrue(cm.contains("aggregated.getOrDefault(UpgradeChannels.DURATION, 1.0)"),
+                    "duration reads from aggregated named channel map");
         }
 
         @Test

@@ -1,13 +1,15 @@
 {
-  "enabled": true,
+  "behaviors": [],
   "category": "modifier",
-  "family": "efficiency",
-  "tier": 3,
-  "max_per_machine": 6,
   "effect": {
-    "power": 0.75
+    "channels": {
+      "kenergyengineering:power": 0.75
+    }
   },
-  "only_machines": [],
+  "enabled": true,
   "exclude_machines": [],
-  "behaviors": []
+  "family": "efficiency",
+  "max_per_machine": 6,
+  "only_machines": [],
+  "tier": 3
 }

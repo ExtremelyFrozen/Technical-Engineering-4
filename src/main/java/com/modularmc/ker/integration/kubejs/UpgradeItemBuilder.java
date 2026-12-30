@@ -82,6 +82,12 @@ public class UpgradeItemBuilder extends ItemBuilder {
         return this;
     }
 
+    /** 声明任意命名通道；通道必须已在 Java 侧注册，省略命名空间时补 kenergyengineering。 */
+    public UpgradeItemBuilder channel(String channelId, double value) {
+        delegate.channel(channelId, value);
+        return this;
+    }
+
     // ── 全部升级通道参数 ─────────────────────────────────────────────
 
     /** 全局倍率 k（整合组件）：速度 ×k、功率 ×k、并行 ×k。 */

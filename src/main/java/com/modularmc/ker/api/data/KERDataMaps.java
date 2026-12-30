@@ -25,6 +25,12 @@ public final class KERDataMaps {
             .synced(MachineTuning.CODEC, false)
             .build();
 
+    /** 方块 → 机器基础数值覆盖（{@code data_maps/block/machine_stats.json}）。 */
+    public static final DataMapType<Block, MachineStats> MACHINE_STATS = DataMapType
+            .<MachineStats, Block>builder(KER.id("machine_stats"), Registries.BLOCK, MachineStats.CODEC)
+            .synced(MachineStats.CODEC, false)
+            .build();
+
     /** 物品 → 数据包升级定义 id（{@code data_maps/item/upgrade.json}），同步客户端用于 tooltip/装槽。 */
     public static final DataMapType<Item, Identifier> UPGRADE_ID = DataMapType
             .<Identifier, Item>builder(KER.id("upgrade"), Registries.ITEM, Identifier.CODEC)
@@ -45,13 +51,35 @@ public final class KERDataMaps {
             .synced(com.modularmc.ker.api.option.Coolant.CODEC, false)
             .build();
 
+    /** 物品 → 冷却剂档位定义 id（{@code data_maps/item/coolant_tier.json}），取代为每个新档位建标签。 */
+    public static final DataMapType<Item, Identifier> COOLANT_TIER = DataMapType
+            .<Identifier, Item>builder(KER.id("coolant_tier"), Registries.ITEM, Identifier.CODEC)
+            .synced(Identifier.CODEC, false)
+            .build();
+
+    /** 方块 → 线缆传输档位定义 id（{@code data_maps/block/transmission_tier.json}）。 */
+    public static final DataMapType<Block, Identifier> TRANSMISSION_TIER = DataMapType
+            .<Identifier, Block>builder(KER.id("transmission_tier"), Registries.BLOCK, Identifier.CODEC)
+            .synced(Identifier.CODEC, false)
+            .build();
+
+    /** 方块 → 频道共享存储档位 id（{@code data_maps/block/channel_tier.json}）。 */
+    public static final DataMapType<Block, Identifier> CHANNEL_TIER = DataMapType
+            .<Identifier, Block>builder(KER.id("channel_tier"), Registries.BLOCK, Identifier.CODEC)
+            .synced(Identifier.CODEC, false)
+            .build();
+
     private KERDataMaps() {}
 
     public static void register(RegisterDataMapTypesEvent event) {
         event.register(MACHINE_TUNING);
+        event.register(MACHINE_STATS);
         event.register(UPGRADE_ID);
         event.register(MACHINE_METADATA);
         event.register(COOLANT);
+        event.register(COOLANT_TIER);
+        event.register(TRANSMISSION_TIER);
+        event.register(CHANNEL_TIER);
     }
 
     /** 读取方块状态对应的数据包调优；没有条目时返回 {@link MachineTuning#DEFAULT}。 */
@@ -66,5 +94,33 @@ public final class KERDataMaps {
     /** 读取方块对应的数据包调优；没有条目时返回 {@link MachineTuning#DEFAULT}。 */
     public static MachineTuning tuning(Block block) {
         return block == null ? MachineTuning.DEFAULT : tuning(block.defaultBlockState());
+    }
+
+    /** 读取方块状态对应的机器基础数值；没有条目时返回 {@link MachineStats#EMPTY}。 */
+    public static MachineStats machineStats(BlockState state) {
+        if (state == null) {
+            return MachineStats.EMPTY;
+        }
+        MachineStats stats = BuiltInRegistries.BLOCK.wrapAsHolder(state.getBlock()).getData(MACHINE_STATS);
+        return stats == null ? MachineStats.EMPTY : stats;
+    }
+
+    public static MachineStats machineStats(Block block) {
+        return block == null ? MachineStats.EMPTY : machineStats(block.defaultBlockState());
+    }
+
+    public static Identifier transmissionTierId(Block block) {
+        if (block == null) return null;
+        return BuiltInRegistries.BLOCK.wrapAsHolder(block).getData(TRANSMISSION_TIER);
+    }
+
+    public static Identifier channelTierId(Block block) {
+        if (block == null) return null;
+        return BuiltInRegistries.BLOCK.wrapAsHolder(block).getData(CHANNEL_TIER);
+    }
+
+    public static Identifier coolantTierId(Item item) {
+        if (item == null) return null;
+        return BuiltInRegistries.ITEM.wrapAsHolder(item).getData(COOLANT_TIER);
     }
 }

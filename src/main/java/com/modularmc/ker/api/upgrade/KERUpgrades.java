@@ -34,6 +34,20 @@ public final class KERUpgrades {
 
     private KERUpgrades() {}
 
+    /**
+     * 注册一个自定义升级通道。{@code channelId} 可省略命名空间（补 kenergyengineering），
+     * 第三方通道应使用完整 {@code mymod:channel} 形式；重复注册会抛错。
+     */
+    public static void registerChannel(String channelId, double identity, UpgradeChannels.MergeRule rule) {
+        UpgradeChannels.register(UpgradeChannels.parseId(channelId), identity, rule);
+    }
+
+    /** 注册一个使用自定义 reducer 的升级通道。 */
+    public static void registerChannel(String channelId, double identity,
+                                       java.util.function.DoubleBinaryOperator reducer) {
+        UpgradeChannels.register(UpgradeChannels.parseId(channelId), identity, reducer);
+    }
+
     /** 新建一个自定义升级参数构建器。 */
     public static UpgradeBuilder builder() {
         return new UpgradeBuilder();

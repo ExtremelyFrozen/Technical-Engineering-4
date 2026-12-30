@@ -194,11 +194,15 @@ class P3NetworkContractTest {
 
         @Test
         void cableTransferRatesMatch1211Tiers() throws Exception {
-            var src = readMainSource("com/modularmc/ker/common/block/machine/CableTier.java");
-            assertTrue(src.contains("new Tier(1_000, 200)"), "cable: 1,000 buffer / 200 FE/t");
-            assertTrue(src.contains("new Tier(20_000, 1_000)"), "cable_quartz: 20,000 buffer / 1,000 FE/t");
-            assertTrue(src.contains("new Tier(50_000, 4_000)"), "cable_azure: 50,000 buffer / 4,000 FE/t");
-            assertTrue(src.contains("new Tier(Integer.MAX_VALUE, 200_000)"), "cable_star: MAX buffer / 200,000 FE/t");
+            var src = readMainSource("com/modularmc/ker/api/transmission/TransmissionTiers.java");
+            assertTrue(src.contains("new TransmissionTierDefinition(1_000L, 200L)")
+                    || src.contains("registerBuiltin(GLASS, 1_000L, 200L)"), "cable: 1,000 buffer / 200 FE/t");
+            assertTrue(src.contains("new TransmissionTierDefinition(20_000L, 1_000L)")
+                    || src.contains("registerBuiltin(QUARTZ, 20_000L, 1_000L)"), "cable_quartz: 20,000 buffer / 1,000 FE/t");
+            assertTrue(src.contains("new TransmissionTierDefinition(50_000L, 4_000L)")
+                    || src.contains("registerBuiltin(AZURE, 50_000L, 4_000L)"), "cable_azure: 50,000 buffer / 4,000 FE/t");
+            assertTrue(src.contains("new TransmissionTierDefinition(Integer.MAX_VALUE, 200_000L)")
+                    || src.contains("registerBuiltin(STAR, Integer.MAX_VALUE, 200_000L)"), "cable_star: MAX buffer / 200,000 FE/t");
         }
 
         @Test
@@ -721,7 +725,7 @@ class P3NetworkContractTest {
             // 实例化流体共享存储 → 仅源码断言容量公式与固定 tank 数
             var src = readMainSource(SHARED_SRC);
             assertTrue(src.contains("FLUID_TANKS"), "fluid channel must have 2 fixed tanks");
-            assertTrue(src.contains("BASE_FLUID_CAPACITY * n"), "fluid capacity = 2000 × members");
+            assertTrue(src.contains("tier.fluidCapacity() * n"), "fluid capacity = tier.fluidCapacity × members");
             assertTrue(src.contains("tank.getFluidAmount() <= capacity"),
                     "fluid shrink must be refused when stored exceeds new capacity");
         }
@@ -842,12 +846,12 @@ class P3NetworkContractTest {
         @Test
         void sharedCapacityFormulaPresent() throws Exception {
             var src = readMainSource(SHARED_SRC);
-            assertTrue(src.contains("BASE_ITEM_STACK * n"),
-                    "P3-T8: item stack limit = 64 × members");
-            assertTrue(src.contains("BASE_FLUID_CAPACITY * n"),
-                    "P3-T8: fluid capacity = 2000 × members");
-            assertTrue(src.contains("BASE_ENERGY_CAPACITY * n"),
-                    "P3-T8: energy capacity = kFE(10) × members");
+            assertTrue(src.contains("tier.itemStackLimit() * n"),
+                    "P3-T8: item stack limit = tier.itemStackLimit × members");
+            assertTrue(src.contains("tier.fluidCapacity() * n"),
+                    "P3-T8: fluid capacity = tier.fluidCapacity × members");
+            assertTrue(src.contains("tier.energyCapacity() * n"),
+                    "P3-T8: energy capacity = tier.energyCapacity × members");
             assertTrue(src.contains("setDynamicSlotLimit"),
                     "P3-T8: item capacity must use dynamic slot limit");
         }
