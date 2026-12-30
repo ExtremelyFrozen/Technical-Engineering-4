@@ -90,6 +90,11 @@ public final class KERClientRecipeCache {
         }
         ENGINE_FUELS = List.of();
         VIRTUAL_MINING_RECIPES = List.of();
+        com.modularmc.ker.api.upgrade.UpgradeDefinitions.clearCache();
+        if (event.getPlayer().level() != null) {
+            com.modularmc.ker.api.upgrade.UpgradeDefinitions.rebuild(event.getPlayer().level().registryAccess());
+            com.modularmc.ker.api.data.CompatSources.rebuild(event.getPlayer().level().registryAccess());
+        }
         KER.LOGGER.debug("KERClientRecipeCache: session started");
     }
 
@@ -100,6 +105,7 @@ public final class KERClientRecipeCache {
         }
         ENGINE_FUELS = List.of();
         VIRTUAL_MINING_RECIPES = List.of();
+        com.modularmc.ker.api.upgrade.UpgradeDefinitions.clearCache();
         KER.LOGGER.debug("KERClientRecipeCache: session ended, cache cleared");
     }
 
@@ -108,6 +114,11 @@ public final class KERClientRecipeCache {
     private static void onRecipesReceived(RecipesReceivedEvent event) {
         // Reject events when not in an active session (late/stale events)
         if (!STATE.isSessionAccepting()) return;
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.level != null) {
+            com.modularmc.ker.api.upgrade.UpgradeDefinitions.rebuild(mc.level.registryAccess());
+            com.modularmc.ker.api.data.CompatSources.rebuild(mc.level.registryAccess());
+        }
 
         Set<RecipeType<?>> eventTypes = event.getRecipeTypes();
         RecipeMap fuelMap = event.getRecipeMap();
