@@ -3,10 +3,13 @@ package com.modularmc.ker.common.item.upgrades;
 import com.modularmc.ker.api.blockentity.CmMachineBlockEntity;
 import com.modularmc.ker.common.item.KERBaseItem;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.level.LevelReader;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -119,6 +122,12 @@ public abstract class UpgradeItem extends KERBaseItem {
      * 数值系数一律走 {@link #modifiers()}，不要在这里重复乘。
      */
     public boolean effect(IUpgradableMachine machine) {
+        return true;
+    }
+
+    @Override
+    public boolean doesSneakBypassUse(ItemStack stack, LevelReader level, BlockPos pos, Player player) {
+        // 潜行右键机器时把交互透传给 BaseMachineBlock，才能触发快速安装升级卡。
         return true;
     }
 
