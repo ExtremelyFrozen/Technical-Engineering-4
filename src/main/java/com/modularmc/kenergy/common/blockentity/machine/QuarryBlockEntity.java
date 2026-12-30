@@ -18,12 +18,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -528,7 +532,7 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
             fitAll(drops);
             if (isAtmOre(state)) {
                 // ATM 矿石的 canEntityDestroy 会拒绝无玩家的机器挖掘；掉落已手动入库，
-                // 直接移除方块即可，不必走 destroyBlock 的破坏回调。
+                // 直接移除方块即可，不必走破坏回调。
                 level.removeBlock(pos, false);
             } else {
                 destroyAndCollectDrops(pos);
@@ -589,7 +593,7 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
     private void destroyAndCollectDrops(BlockPos pos) {
         AABB area = new AABB(pos).inflate(0.5D);
         List<ItemEntity> before = level.getEntitiesOfClass(ItemEntity.class, area);
-        level.destroyBlock(pos, false);
+        breakBlockWithoutParticles(pos, level.getBlockState(pos));
         for (ItemEntity entity : level.getEntitiesOfClass(ItemEntity.class, area)) {
             if (before.contains(entity)) {
                 continue;
@@ -600,6 +604,24 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
             }
             fitAll(List.of(stack.copy()));
             entity.discard();
+        }
+    }
+
+    /**
+     * 采石厂破坏方块时不发 {@code levelEvent(2001)}（客户端会据此生成方块破坏粒子），
+     * 其余行为与原版 {@code Level#destroyBlock(pos, false)} 保持一致：
+     * 保留破坏音效、液体替换与原方块破坏游戏事件。
+     */
+    private void breakBlockWithoutParticles(BlockPos pos, BlockState state) {
+        if (state.isAir()) return;
+        FluidState fluidState = level.getFluidState(pos);
+        if (!(state.getBlock() instanceof BaseFireBlock)) {
+            var soundType = state.getSoundType(level, pos, null);
+            level.playSound(null, pos, soundType.getBreakSound(), SoundSource.BLOCKS,
+                    (soundType.getVolume() + 1.0F) / 2.0F, soundType.getPitch() * 0.8F);
+        }
+        if (level.setBlock(pos, fluidState.createLegacyBlock(), 3)) {
+            level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(state));
         }
     }
 
