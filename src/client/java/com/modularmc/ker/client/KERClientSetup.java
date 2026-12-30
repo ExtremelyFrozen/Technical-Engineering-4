@@ -11,6 +11,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterBlockStateModels;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
@@ -37,6 +38,19 @@ public class KERClientSetup {
         event.registerModel(TransmitterBlockStateModel.Unbaked.ID, TransmitterBlockStateModel.Unbaked.MAP_CODEC);
     }
 
+    /**
+     * 在客户端首次资源重载开始前注册 GuideME 指南。
+     * <p>
+     * FMLClientSetupEvent 由首次资源重载中的模组加载阶段并行触发，晚于 GuideME 重载监听的 prepare，
+     * 会导致指南的页面表为空；这里在 Minecraft 构造期间的模组事件总线上提前注册。
+     */
+    @SubscribeEvent
+    public static void onRegisterClientReloadListeners(AddClientReloadListenersEvent event) {
+        if (ModList.get().isLoaded("guideme")) {
+            com.modularmc.ker.client.guide.KERGuideMeClient.init();
+        }
+    }
+
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         // Initialize the client recipe cache that receives RecipesReceivedEvent
@@ -53,11 +67,6 @@ public class KERClientSetup {
 
         // 注册范围显示（Range Display）客户端渲染器到所有有工作生效范围的机器
         registerRangeDisplayRenderers();
-
-        // 指南书客户端注册：GuideME 缺席时不加载相关类
-        if (ModList.get().isLoaded("guideme")) {
-            com.modularmc.ker.client.guide.KERGuideMeClient.init();
-        }
     }
 
     /**
