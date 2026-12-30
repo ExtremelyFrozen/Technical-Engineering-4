@@ -30,3 +30,8 @@ logs/
 # Python
 __pycache__/
 *.pyc
+
+# Local tooling scratch files
+.mcp.json
+.pi/
+temp_hex.txt
