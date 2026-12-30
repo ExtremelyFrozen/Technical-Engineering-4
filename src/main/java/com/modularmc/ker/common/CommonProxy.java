@@ -35,12 +35,15 @@ public class CommonProxy {
         KERBlockEntities.init();
         KERItems.init();
         KERCreativeModeTabs.init();
+        modBus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, KERCreativeModeTabs::onBuildTabContents);
 
         // Recipe serializer/type DeferredRegisters (kept in KERRecipeTypes)
         KERRecipeTypes.SERIALIZERS.register(modBus);
         KERRecipeTypes.TYPES.register(modBus);
         // 自定义配方条件（compat_enabled / provider_priority），compat 配方在加载期按条件过滤
         KERRecipeConditions.CONDITIONS.register(modBus);
+        // 机器物品配方过滤：被禁用的机器不进入 RecipeManager / 配方书 / XEI 通用合成页
+        MachineRecipeFilter.init();
         modBus.register(CommonProxy.class);
 
         // Register NeoForge game bus listener for recipe sync (OnDatapackSyncEvent).

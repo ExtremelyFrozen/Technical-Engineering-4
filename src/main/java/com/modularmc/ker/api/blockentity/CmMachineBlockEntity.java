@@ -20,6 +20,7 @@ import com.modularmc.ker.common.item.upgrades.UpgradeConstants;
 import com.modularmc.ker.common.item.upgrades.UpgradeEffect;
 import com.modularmc.ker.common.item.upgrades.UpgradeItem;
 import com.modularmc.ker.api.data.KERDataMaps;
+import com.modularmc.ker.api.data.MachineAvailability;
 import com.modularmc.ker.api.data.MachineTuning;
 import com.modularmc.ker.config.ConfigHolder;
 import com.modularmc.ker.config.MachineConfigMath;
@@ -424,11 +425,11 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     public abstract int machineType();
 
     /**
-     * 该机器类型是否被服务端配置 {@code machine.enable*} 启用。
-     * 未配置独立开关的机器（能量单元、创造单元等）恒为启用。
+     * 该机器是否同时被服务端配置 {@code machine.enable*} 与数据包
+     * {@code machine_tuning.enabled} 启用；任一方关闭都视为禁用。
      */
     public boolean isMachineEnabled() {
-        return ConfigHolder.enableMachine(machineType());
+        return MachineAvailability.isEnabled(getBlockState());
     }
 
     /**

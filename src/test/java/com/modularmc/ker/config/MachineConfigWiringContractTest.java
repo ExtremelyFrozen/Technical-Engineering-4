@@ -31,8 +31,13 @@ class MachineConfigWiringContractTest {
     @Test
     void machineConsumption_capacityAndGenerationConsumeConfigValues() throws Exception {
         String machine = read("api/blockentity/CmMachineBlockEntity.java");
-        assertTrue(machine.contains("ConfigHolder.enableMachine(machineType())"),
-                "serverTick must check machine.enable* toggles");
+        assertTrue(machine.contains("MachineAvailability.isEnabled(getBlockState())"),
+                "serverTick must check unified machine availability (config + data pack)");
+        String availability = read("api/data/MachineAvailability.java");
+        assertTrue(availability.contains("ConfigHolder.enableMachine(machineType)"),
+                "MachineAvailability must consume machine.enable* toggles");
+        assertTrue(availability.contains("KERDataMaps.tuning(state).enabled()"),
+                "MachineAvailability must consume data pack enabled flag");
         assertTrue(machine.contains("ConfigHolder.energyMultiplier()"),
                 "effectiveEnergyMultiplier must consume machine.energyMultiplier");
         assertTrue(machine.contains("ConfigHolder.generationMultiplier()"),
@@ -50,8 +55,15 @@ class MachineConfigWiringContractTest {
         assertTrue(dataMaps.contains("DataMapType")
                 && dataMaps.contains(".<MachineTuning, Block>builder(KER.id(\"machine_tuning\")"));
         assertTrue(dataMaps.contains("BuiltInRegistries.BLOCK.wrapAsHolder(state.getBlock()).getData(MACHINE_TUNING)"));
+        assertTrue(dataMaps.contains(".synced(MachineTuning.CODEC, false)"),
+                "machine_tuning data map must sync to client for creative/XEI visibility");
+        String tuning = read("api/data/MachineTuning.java");
+        assertTrue(tuning.contains("optionalFieldOf(\"enabled\", true)"),
+                "MachineTuning must expose data pack enabled flag defaulting to true");
         String ker = read("KER.java");
         assertTrue(ker.contains("modBus.addListener(KERDataMaps::register)"));
+        assertTrue(ker.contains("ConfigMigration.migrateLegacyBaseEnergyCapacityKey("),
+                "KER must migrate legacy baseEnergyCapacity before config specs load");
         String machine = read("api/blockentity/CmMachineBlockEntity.java");
         assertTrue(machine.contains("KERDataMaps.tuning(getBlockState())"));
         assertTrue(machine.contains("machineTuning().capacityMultiplier()"));
@@ -59,5 +71,7 @@ class MachineConfigWiringContractTest {
         assertTrue(machine.contains("machineTuning().generationMultiplier()"));
         assertTrue(machine.contains("if (isGenerationMachine())"));
         assertTrue(Files.exists(Path.of("docs/examples/datapacks/machine_tuning_demo/data/kenergyengineering/data_maps/block/machine_tuning.json")));
+        assertTrue(Files.exists(Path.of("src/generated/resources/data/kenergyengineering/data_maps/block/machine_tuning.json")),
+                "jar must ship a default machine_tuning data map sample");
     }
 }

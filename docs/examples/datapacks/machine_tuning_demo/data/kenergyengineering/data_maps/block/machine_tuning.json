@@ -1,12 +1,14 @@
 {
   "values": {
     "kenergyengineering:machine_pulverizer": {
+      "enabled": true,
       "energy_multiplier": 0.75
     },
     "kenergyengineering:engine_metal": {
       "generation_multiplier": 1.25
     },
     "kenergyengineering:machine_compressor": {
+      "enabled": true,
       "capacity_multiplier": 2.0
     }
   }

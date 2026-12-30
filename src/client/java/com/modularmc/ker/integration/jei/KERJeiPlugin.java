@@ -2,6 +2,7 @@
 package com.modularmc.ker.integration.jei;
 
 import com.modularmc.ker.KER;
+import com.modularmc.ker.api.data.MachineAvailability;
 import com.modularmc.ker.api.recipe.FormsCombinedRecipe;
 import com.modularmc.ker.api.option.CoolantRecipe;
 import com.modularmc.ker.api.option.Coolants;
@@ -35,6 +36,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.AbstractCookingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
+import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -54,6 +56,8 @@ import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import org.jetbrains.annotations.NotNull;
+
+import net.neoforged.neoforge.registries.DeferredHolder;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -90,7 +94,8 @@ public class KERJeiPlugin implements IModPlugin {
     // until injection time (tryInjectMachineRecipes), where null is handled safely.
     private record MachineTypeDef(
             mezz.jei.api.recipe.RecipeType<FormsCombinedRecipe> jeiType,
-            Supplier<net.minecraft.world.item.crafting.RecipeType<FormsCombinedRecipe>> kerType) {}
+            Supplier<net.minecraft.world.item.crafting.RecipeType<FormsCombinedRecipe>> kerType,
+            DeferredHolder<Block, ? extends Block> block) {}
 
     private static final List<MachineTypeDef> MACHINE_TYPES = buildMachineTypeDefs();
 
@@ -153,15 +158,20 @@ public class KERJeiPlugin implements IModPlugin {
     // independent ItemStack.
     static ItemStack smelterIcon() { return icon("machine_smelter"); }
 
-    private record CategoryDef(String name, Identifier id, ItemStack icon) {}
+    private record CategoryDef(String name, Identifier id, ItemStack icon,
+                               DeferredHolder<Block, ? extends Block> block) {}
+
+    private static boolean machineEnabled(DeferredHolder<Block, ? extends Block> block) {
+        return MachineAvailability.isEnabled(block.get());
+    }
 
     private List<CategoryDef> buildCategories() {
         return List.of(
-                new CategoryDef("Pulverizer", KER.id("pulverizer"), icon("machine_pulverizer")),
-                new CategoryDef("Compressor", KER.id("compressor"), icon("machine_compressor")),
-                new CategoryDef("Refiner", KER.id("refiner"), icon("machine_refiner")),
-                new CategoryDef("Induction Furnace", KER.id("induction_furnace"), icon("machine_induction_furnace")),
-                new CategoryDef("Psionicant", KER.id("psionicant"), icon("machine_psionicant")));
+                new CategoryDef("Pulverizer", KER.id("pulverizer"), icon("machine_pulverizer"), KERBlocks.MACHINE_PULVERIZER),
+                new CategoryDef("Compressor", KER.id("compressor"), icon("machine_compressor"), KERBlocks.MACHINE_COMPRESSOR),
+                new CategoryDef("Refiner", KER.id("refiner"), icon("machine_refiner"), KERBlocks.MACHINE_REFINER),
+                new CategoryDef("Induction Furnace", KER.id("induction_furnace"), icon("machine_induction_furnace"), KERBlocks.MACHINE_INDUCTION_FURNACE),
+                new CategoryDef("Psionicant", KER.id("psionicant"), icon("machine_psionicant"), KERBlocks.MACHINE_PSIONICANT));
     }
 
     private static List<MachineTypeDef> buildMachineTypeDefs() {
@@ -170,19 +180,24 @@ public class KERJeiPlugin implements IModPlugin {
         return List.of(
                 new MachineTypeDef(
                         new mezz.jei.api.recipe.RecipeType<>(KER.id("pulverizer"), FormsCombinedRecipe.class),
-                        KERRecipeTypes.PULVERIZER_T::get),
+                        KERRecipeTypes.PULVERIZER_T::get,
+                        KERBlocks.MACHINE_PULVERIZER),
                 new MachineTypeDef(
                         new mezz.jei.api.recipe.RecipeType<>(KER.id("compressor"), FormsCombinedRecipe.class),
-                        KERRecipeTypes.COMPRESSOR_T::get),
+                        KERRecipeTypes.COMPRESSOR_T::get,
+                        KERBlocks.MACHINE_COMPRESSOR),
                 new MachineTypeDef(
                         new mezz.jei.api.recipe.RecipeType<>(KER.id("refiner"), FormsCombinedRecipe.class),
-                        KERRecipeTypes.REFINER_T::get),
+                        KERRecipeTypes.REFINER_T::get,
+                        KERBlocks.MACHINE_REFINER),
                 new MachineTypeDef(
                         new mezz.jei.api.recipe.RecipeType<>(KER.id("induction_furnace"), FormsCombinedRecipe.class),
-                        KERRecipeTypes.INDUCTION_FURNACE_T::get),
+                        KERRecipeTypes.INDUCTION_FURNACE_T::get,
+                        KERBlocks.MACHINE_INDUCTION_FURNACE),
                 new MachineTypeDef(
                         new mezz.jei.api.recipe.RecipeType<>(KER.id("psionicant"), FormsCombinedRecipe.class),
-                        KERRecipeTypes.PSIONICANT_T::get)
+                        KERRecipeTypes.PSIONICANT_T::get,
+                        KERBlocks.MACHINE_PSIONICANT)
         );
     }
 
@@ -199,38 +214,56 @@ public class KERJeiPlugin implements IModPlugin {
         IGuiHelper helper = registration.getJeiHelpers().getGuiHelper();
 
         for (var data : buildCategories()) {
+            if (!machineEnabled(data.block)) continue;
             var type = new mezz.jei.api.recipe.RecipeType<FormsCombinedRecipe>(data.id, FormsCombinedRecipe.class);
             registration.addRecipeCategories(new KERJeiCategory(helper, data.id, type, data.icon));
         }
 
-        registration.addRecipeCategories(
-                new SmelterJeiCategory(helper, KER.id("smelter_smelting"), SMELTER_SMELTING, smelterIcon()),
-                new SmelterJeiCategory(helper, KER.id("smelter_blasting"), SMELTER_BLASTING, smelterIcon()),
-                new SmelterJeiCategory(helper, KER.id("smelter_smoking"), SMELTER_SMOKING, smelterIcon())
-        );
+        if (machineEnabled(KERBlocks.MACHINE_SMELTER)) {
+            registration.addRecipeCategories(
+                    new SmelterJeiCategory(helper, KER.id("smelter_smelting"), SMELTER_SMELTING, smelterIcon()),
+                    new SmelterJeiCategory(helper, KER.id("smelter_blasting"), SMELTER_BLASTING, smelterIcon()),
+                    new SmelterJeiCategory(helper, KER.id("smelter_smoking"), SMELTER_SMOKING, smelterIcon())
+            );
+        }
 
-        registration.addRecipeCategories(
-                new EngineFuelCategory(helper, KER.id("extractor_fuel"), EXTRACTOR_FUEL,
-                        engineIcon("extraction"),
-                        KERBlocks.ENGINE_EXTRACTION.get().getName()),
-                new EngineFuelCategory(helper, KER.id("metalizer_fuel"), METALIZER_FUEL,
-                        engineIcon("metal"),
-                        KERBlocks.ENGINE_METAL.get().getName()),
-                new EngineFuelCategory(helper, KER.id("biomass_fuel"), BIOMASS_FUEL,
-                        engineIcon("biomass"),
-                        KERBlocks.ENGINE_BIOMASS.get().getName())
-        );
+        if (machineEnabled(KERBlocks.ENGINE_EXTRACTION)) {
+            registration.addRecipeCategories(
+                    new EngineFuelCategory(helper, KER.id("extractor_fuel"), EXTRACTOR_FUEL,
+                            engineIcon("extraction"),
+                            KERBlocks.ENGINE_EXTRACTION.get().getName()));
+        }
+        if (machineEnabled(KERBlocks.ENGINE_METAL)) {
+            registration.addRecipeCategories(
+                    new EngineFuelCategory(helper, KER.id("metalizer_fuel"), METALIZER_FUEL,
+                            engineIcon("metal"),
+                            KERBlocks.ENGINE_METAL.get().getName()));
+        }
+        if (machineEnabled(KERBlocks.ENGINE_BIOMASS)) {
+            registration.addRecipeCategories(
+                    new EngineFuelCategory(helper, KER.id("biomass_fuel"), BIOMASS_FUEL,
+                            engineIcon("biomass"),
+                            KERBlocks.ENGINE_BIOMASS.get().getName()));
+        }
 
-        registration.addRecipeCategories(
-                new CoolantJeiCategory(helper, KER.id("cooler_coolant"), COOLER_COOLANT,
-                        icon("machine_cooler"),
-                        KERBlocks.MACHINE_COOLER.get().getName())
-        );
+        if (machineEnabled(KERBlocks.MACHINE_COOLER)) {
+            registration.addRecipeCategories(
+                    new CoolantJeiCategory(helper, KER.id("cooler_coolant"), COOLER_COOLANT,
+                            icon("machine_cooler"),
+                            KERBlocks.MACHINE_COOLER.get().getName())
+            );
+        }
 
-        registration.addRecipeCategories(
-                new VirtualMiningJeiCategory(helper, icon("machine_quarry")),
-                new MatterCondenserCatalystJeiCategory(helper, icon("machine_matter_condenser"))
-        );
+        if (machineEnabled(KERBlocks.MACHINE_QUARRY)) {
+            registration.addRecipeCategories(
+                    new VirtualMiningJeiCategory(helper, icon("machine_quarry"))
+            );
+        }
+        if (machineEnabled(KERBlocks.MACHINE_CONDENSER)) {
+            registration.addRecipeCategories(
+                    new MatterCondenserCatalystJeiCategory(helper, icon("machine_matter_condenser"))
+            );
+        }
 
         KER.LOGGER.info("KER JEI plugin categories registered — uid: {}", UID);
     }
@@ -291,24 +324,33 @@ public class KERJeiPlugin implements IModPlugin {
         Comparator<EngineFuelDisplay> byItemIdThenComponents = Comparator.comparing(
                 (EngineFuelDisplay r) -> r.ingredients().get(0).getItem().toString());
 
-        registration.addRecipes(EXTRACTOR_FUEL, dedupSorted(extractorRecipes, byItemIdThenComponents));
-        registration.addRecipes(METALIZER_FUEL, dedupSorted(metalizerRecipes, byItemIdThenComponents));
-        registration.addRecipes(BIOMASS_FUEL, dedupSorted(biomassRecipes, byItemIdThenComponents));
+        if (machineEnabled(KERBlocks.ENGINE_EXTRACTION)) {
+            registration.addRecipes(EXTRACTOR_FUEL, dedupSorted(extractorRecipes, byItemIdThenComponents));
+        }
+        if (machineEnabled(KERBlocks.ENGINE_METAL)) {
+            registration.addRecipes(METALIZER_FUEL, dedupSorted(metalizerRecipes, byItemIdThenComponents));
+        }
+        if (machineEnabled(KERBlocks.ENGINE_BIOMASS)) {
+            registration.addRecipes(BIOMASS_FUEL, dedupSorted(biomassRecipes, byItemIdThenComponents));
+        }
 
         Comparator<CoolantRecipe> coolantSortKey = Comparator.comparing(
                 (CoolantRecipe r) -> r.ingredients().get(0).getItem().toString());
-        registration.addRecipes(COOLER_COOLANT, dedupCoolants(coolantRecipes, coolantSortKey));
+        if (machineEnabled(KERBlocks.MACHINE_COOLER)) {
+            registration.addRecipes(COOLER_COOLANT, dedupCoolants(coolantRecipes, coolantSortKey));
+        }
 
         // 虚拟采掘：来自客户端同步的数据包配方缓存
         List<VirtualMiningRecipe> virtualMiningRecipes = KERClientRecipeCache.getVirtualMiningRecipes();
-        if (!virtualMiningRecipes.isEmpty()) {
+        if (machineEnabled(KERBlocks.MACHINE_QUARRY) && !virtualMiningRecipes.isEmpty()) {
             registration.addRecipes(VIRTUAL_MINING, virtualMiningRecipes);
         }
 
-        // 物质结晶器催化剂页：按物品自身标签分组（如 c:dusts/iron），超过 27 组自动换页
-        registerCondenserCatalysts(registration, allStacks);
-
-        registerCondenserInfo(registration);
+        if (machineEnabled(KERBlocks.MACHINE_CONDENSER)) {
+            // 物质结晶器催化剂页：按物品自身标签分组（如 c:dusts/iron），超过 27 组自动换页
+            registerCondenserCatalysts(registration, allStacks);
+            registerCondenserInfo(registration);
+        }
     }
 
     private record CatalystSlot(String sortKey, Ingredient ingredient) {}
@@ -388,6 +430,7 @@ public class KERJeiPlugin implements IModPlugin {
      * 说明挂在机器方块、奇异物质、液态奇异物质桶与流体本体上。
      */
     private static void registerCondenserInfo(IRecipeRegistration registration) {
+        if (!machineEnabled(KERBlocks.MACHINE_CONDENSER)) return;
         Component[] lines = CondenserBlockEntity.infoPages().toArray(Component[]::new);
         if (lines.length == 0) return;
         registration.addIngredientInfo(new ItemStack(KERBlocks.MACHINE_CONDENSER.get()), VanillaTypes.ITEM_STACK, lines);
@@ -408,6 +451,18 @@ public class KERJeiPlugin implements IModPlugin {
     public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
         if (!KER.Mods.isJEILoaded()) return;
         IRecipeManager recipeManager = jeiRuntime.getRecipeManager();
+
+        // 禁用机器从 JEI 物品列表移除，连带隐藏它们的合成配方、催化剂与信息页入口。
+        List<ItemStack> disabledMachines = new ArrayList<>();
+        for (var holder : KERBlocks.getAllFunctional()) {
+            Block block = holder.get();
+            if (!MachineAvailability.isEnabled(block)) {
+                disabledMachines.add(new ItemStack(block));
+            }
+        }
+        if (!disabledMachines.isEmpty()) {
+            jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK, disabledMachines);
+        }
 
         // Detect runtime change: a different IRecipeManager identity means
         // the previous JEI runtime is gone. deactivateRuntime() cleans up
@@ -484,6 +539,7 @@ public class KERJeiPlugin implements IModPlugin {
         if (manager == null) return;
 
         for (var def : MACHINE_TYPES) {
+            if (!MachineAvailability.isEnabled(def.block.get())) continue;
             var recipeType = def.kerType.get();
             if (recipeType == null) {
                 KER.LOGGER.warn("Skipping machine {} — RecipeType not yet registered",
@@ -499,6 +555,7 @@ public class KERJeiPlugin implements IModPlugin {
         state.markMachinesInjected();
 
         int totalRecipes = MACHINE_TYPES.stream()
+                .filter(def -> MachineAvailability.isEnabled(def.block.get()))
                 .mapToInt(def -> KERClientRecipeCache.getMachineRecipes(def.kerType.get()).size())
                 .sum();
         KER.LOGGER.info("KER JEI machine recipes injected — generation: {}, total recipes: {}",
@@ -510,6 +567,7 @@ public class KERJeiPlugin implements IModPlugin {
     // ═══════════════════════════════════════════════════════════════════
 
     private static void injectSmelterRecipes(IRecipeManager recipeManager) {
+        if (!machineEnabled(KERBlocks.MACHINE_SMELTER)) return;
         var smelting = collectFromBuiltin(recipeManager,
                 IRecipeHolderType.create(net.minecraft.world.item.crafting.RecipeType.SMELTING));
         var blasting = collectFromBuiltin(recipeManager,
@@ -581,20 +639,34 @@ public class KERJeiPlugin implements IModPlugin {
         if (!KER.Mods.isJEILoaded()) return;
 
         for (var data : buildCategories()) {
+            if (!machineEnabled(data.block)) continue;
             var type = new mezz.jei.api.recipe.RecipeType<FormsCombinedRecipe>(data.id, FormsCombinedRecipe.class);
             registration.addRecipeCatalyst(data.icon, type);
         }
 
-        registration.addRecipeCatalyst(smelterIcon(), SMELTER_SMELTING);
-        registration.addRecipeCatalyst(smelterIcon(), SMELTER_BLASTING);
-        registration.addRecipeCatalyst(smelterIcon(), SMELTER_SMOKING);
-
-        registration.addRecipeCatalyst(engineIcon("extraction"), EXTRACTOR_FUEL);
-        registration.addRecipeCatalyst(engineIcon("metal"), METALIZER_FUEL);
-        registration.addRecipeCatalyst(engineIcon("biomass"), BIOMASS_FUEL);
-        registration.addRecipeCatalyst(icon("machine_cooler"), COOLER_COOLANT);
-        registration.addRecipeCatalyst(icon("machine_quarry"), VIRTUAL_MINING);
-        registration.addRecipeCatalyst(icon("machine_matter_condenser"), MATTER_CONDENSER_CATALYSTS);
+        if (machineEnabled(KERBlocks.MACHINE_SMELTER)) {
+            registration.addRecipeCatalyst(smelterIcon(), SMELTER_SMELTING);
+            registration.addRecipeCatalyst(smelterIcon(), SMELTER_BLASTING);
+            registration.addRecipeCatalyst(smelterIcon(), SMELTER_SMOKING);
+        }
+        if (machineEnabled(KERBlocks.ENGINE_EXTRACTION)) {
+            registration.addRecipeCatalyst(engineIcon("extraction"), EXTRACTOR_FUEL);
+        }
+        if (machineEnabled(KERBlocks.ENGINE_METAL)) {
+            registration.addRecipeCatalyst(engineIcon("metal"), METALIZER_FUEL);
+        }
+        if (machineEnabled(KERBlocks.ENGINE_BIOMASS)) {
+            registration.addRecipeCatalyst(engineIcon("biomass"), BIOMASS_FUEL);
+        }
+        if (machineEnabled(KERBlocks.MACHINE_COOLER)) {
+            registration.addRecipeCatalyst(icon("machine_cooler"), COOLER_COOLANT);
+        }
+        if (machineEnabled(KERBlocks.MACHINE_QUARRY)) {
+            registration.addRecipeCatalyst(icon("machine_quarry"), VIRTUAL_MINING);
+        }
+        if (machineEnabled(KERBlocks.MACHINE_CONDENSER)) {
+            registration.addRecipeCatalyst(icon("machine_matter_condenser"), MATTER_CONDENSER_CATALYSTS);
+        }
     }
 
     @Override

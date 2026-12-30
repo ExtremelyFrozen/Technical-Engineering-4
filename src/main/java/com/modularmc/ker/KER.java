@@ -2,6 +2,7 @@ package com.modularmc.ker;
 
 import com.modularmc.ker.api.data.KERDataMaps;
 import com.modularmc.ker.common.CommonProxy;
+import com.modularmc.ker.config.ConfigMigration;
 import com.modularmc.ker.config.ConfigValidator;
 import com.modularmc.ker.config.KERConfig;
 import com.modularmc.ker.network.OpenEnergyUnitPayload;
@@ -38,6 +39,9 @@ public class KER {
         // Register COMMON and CLIENT config specs with TOML persistence.
         // COMMON: te4-config.toml (machine, energyUnit, farm blocks)
         // CLIENT: te4-client.toml (client block)
+        // 旧键 baseEnergyCapacity 在配置规格读取前一次性换算并备份，避免旧值被当作倍率直接应用。
+        ConfigMigration.migrateLegacyBaseEnergyCapacityKey(
+                net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("te4-config.toml"));
         container.registerConfig(ModConfig.Type.COMMON, KERConfig.COMMON_SPEC, "te4-config.toml");
         container.registerConfig(ModConfig.Type.CLIENT, KERConfig.CLIENT_SPEC, "te4-client.toml");
 

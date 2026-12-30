@@ -42,12 +42,28 @@ class VirtualMiningSchemaContractTest {
     @Test
     void machineSchemas_declarePerMachineSlotBounds() throws Exception {
         String schemas = Files.readString(KJS_DIR.resolve("KERRecipeSchemas.java"));
-        assertTrue(schemas.contains("event.register(KER.id(\"pulverizer\"), machineSchema(1, 4))"));
-        assertTrue(schemas.contains("event.register(KER.id(\"compressor\"), machineSchema(2, 1))"));
-        assertTrue(schemas.contains("event.register(KER.id(\"psionicant\"), machineSchema(2, 1))"));
-        assertTrue(schemas.contains("event.register(KER.id(\"induction_furnace\"), machineSchema(3, 1))"));
-        assertTrue(schemas.contains("event.register(KER.id(\"refiner\"), machineSchema(2, 2))"));
-        assertTrue(schemas.contains("INPUTS.withBounds(IntBounds.of(1, maxInputs)).inputKey(\"inputs\")"));
-        assertTrue(schemas.contains("OUTPUTS.withBounds(IntBounds.of(1, maxOutputs)).outputKey(\"outputs\")"));
+        assertTrue(schemas.contains("event.register(KER.id(\"pulverizer\"), machineSchema(1, 1, 1, 4))"));
+        assertTrue(schemas.contains("event.register(KER.id(\"compressor\"), machineSchema(2, 2, 1, 1))"));
+        assertTrue(schemas.contains("event.register(KER.id(\"psionicant\"), machineSchema(2, 2, 1, 1))"));
+        assertTrue(schemas.contains("event.register(KER.id(\"induction_furnace\"), machineSchema(1, 3, 1, 1))"));
+        assertTrue(schemas.contains("event.register(KER.id(\"refiner\"), machineSchema(1, 2, 1, 2))"));
+        assertTrue(schemas.contains("INPUTS.withBounds(IntBounds.of(minInputs, maxInputs)).inputKey(\"inputs\")"));
+        assertTrue(schemas.contains("OUTPUTS.withBounds(IntBounds.of(minOutputs, maxOutputs)).outputKey(\"outputs\")"));
+    }
+
+    @Test
+    void virtualMiningTiesAreResolvedByRecipeIdWithConflictWarning() throws Exception {
+        String lookup = Files.readString(Path.of(
+                "src/main/java/com/modularmc/ker/common/blockentity/VirtualMiningRecipes.java"));
+        assertTrue(lookup.contains("thenComparing(e -> e.id.identifier().toString())"),
+                "same priority/exactness must tie-break by recipe id");
+        assertTrue(lookup.contains("entry.recipe.priority() == winner.recipe.priority()"),
+                "conflict detection must check equal priority");
+        assertTrue(lookup.contains("entry.recipe.upgrade().items().count() == winner.recipe.upgrade().items().count()"),
+                "conflict detection must check equal exactness");
+        assertTrue(lookup.contains("KER.LOGGER.warn("),
+                "same priority/exactness conflict must log a warning");
+        assertTrue(lookup.contains("WARNED"),
+                "conflict warning must be deduplicated per manager");
     }
 }

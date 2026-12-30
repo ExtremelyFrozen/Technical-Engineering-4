@@ -59,7 +59,7 @@ public final class ConfigValidator {
     /**
      * 旧键 {@code machine.baseEnergyCapacity}（整数、默认 10000）已改名为
      * {@code machine.baseEnergyCapacityMultiplier}（倍率、默认 1.0）。
-     * 不自动改写玩家文件，只在检测到旧键时提示迁移，避免把 10000 误当倍率应用。
+     * 正常迁移由 {@link ConfigMigration} 在配置加载前完成；此处只在迁移失败、旧键仍残留时告警。
      */
     private static void warnLegacyBaseEnergyCapacityKey() {
         Path configFile = FMLPaths.CONFIGDIR.get().resolve("te4-config.toml");

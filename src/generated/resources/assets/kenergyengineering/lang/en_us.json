@@ -811,7 +811,7 @@
   "kenergyengineering.upgrade_tip.storage.energy": "Energy capacity %s",
   "kenergyengineering.upgrade_tip.storage.fluid": "Fluid capacity %s",
   "kenergyengineering.upgrade_tip.unknown.0": "Unknown upgrade",
-  "kenergyengineering.machine_disabled": "This machine is disabled in the server config",
+  "kenergyengineering.machine_disabled": "This machine is disabled by the server config or data pack",
   "key.categories.kenergyengineering": "Kenergy Engineering Retechnicalized",
   "key.kenergyengineering.open_unit": "Open Portable Device Config",
   "key.kenergyengineering.toggle_charge": "Toggle Portable Energy Unit Charging",

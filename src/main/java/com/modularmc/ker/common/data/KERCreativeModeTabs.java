@@ -1,6 +1,7 @@
 package com.modularmc.ker.common.data;
 
 import com.modularmc.ker.KER;
+import com.modularmc.ker.api.data.MachineAvailability;
 
 import net.mcexpanded.fancytabsections.FancyTabSections;
 import net.mcexpanded.fancytabsections.Section.SectionColored;
@@ -39,7 +40,9 @@ public class KERCreativeModeTabs {
     private static final long ICON_ROTATE_INTERVAL_MS = 2000L;
 
     private static ItemStack rotatingMachineIcon() {
-        List<DeferredHolder<Block, ?>> machines = KERBlocks.getAllFunctional();
+        List<DeferredHolder<Block, ?>> machines = KERBlocks.getAllFunctional().stream()
+                .filter(holder -> MachineAvailability.isEnabled(holder.get().defaultBlockState()))
+                .toList();
         if (machines.isEmpty()) return ItemStack.EMPTY;
         int index = (int) ((System.currentTimeMillis() / ICON_ROTATE_INTERVAL_MS) % machines.size());
         return new ItemStack(machines.get(index).get());
@@ -57,6 +60,16 @@ public class KERCreativeModeTabs {
 
     private static SectionColored addBlock(SectionColored section, DeferredHolder<Block, ? extends Block> block) {
         return section.add(() -> new ItemStack(block.get()));
+    }
+
+    /**
+     * 创造标签页内容生成完成后移除被禁用的机器；挂在 LOWEST 优先级，保证在
+     * FancyTabSections 填充完预设分区之后执行。
+     */
+    public static void onBuildTabContents(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent event) {
+        if (!MAIN_TAB_ID.equals(event.getTabKey().identifier())) return;
+        event.removeIf(stack -> !MachineAvailability.isEnabled(stack),
+                CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
     }
 
     /** Adds one collapsible group using Fancy Tab Sections' native {@link ExpandableSlot}. */

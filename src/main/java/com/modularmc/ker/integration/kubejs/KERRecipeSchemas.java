@@ -19,8 +19,9 @@ import java.util.List;
 /**
  * 七个数据包配方的 KubeJS schema。
  * <p>
- * 五台配方机器的 JSON 结构同构（{@code inputs} / {@code outputs} / {@code time}），但各自槽位上限不同：
- * pulverizer 1→4、compressor 2→1、psionicant 2→1、induction_furnace 3→1、refiner 2→2。
+ * 五台配方机器的 JSON 结构同构（{@code inputs} / {@code outputs} / {@code time}），
+ * 每台机器的输入/输出上下限逐一声明：pulverizer 1..1→1..4、compressor 2..2→1..1、
+ * psionicant 2..2→1..1、induction_furnace 1..3→1..1、refiner 1..2→1..2。
  * schema 通过列表 {@link IntBounds} 提前校验条目数，避免超出槽位的配方等到运行时才出问题。
  * 第六个是生产端的 {@code engine_fuel}，第七个是虚空采掘 {@code virtual_mining}，
  * 结构各自另算，见 {@link #engineFuelSchema()} 与 {@link #virtualMiningSchema()}。
@@ -44,22 +45,23 @@ public final class KERRecipeSchemas {
             VIRTUAL_MINING_FLUID_OUTPUTS.otherKey("fluids").optional(List.of());
 
     public static void register(RecipeSchemaRegistry event) {
-        event.register(KER.id("pulverizer"), machineSchema(1, 4));
-        event.register(KER.id("compressor"), machineSchema(2, 1));
-        event.register(KER.id("psionicant"), machineSchema(2, 1));
-        event.register(KER.id("induction_furnace"), machineSchema(3, 1));
-        event.register(KER.id("refiner"), machineSchema(2, 2));
+        event.register(KER.id("pulverizer"), machineSchema(1, 1, 1, 4));
+        event.register(KER.id("compressor"), machineSchema(2, 2, 1, 1));
+        event.register(KER.id("psionicant"), machineSchema(2, 2, 1, 1));
+        event.register(KER.id("induction_furnace"), machineSchema(1, 3, 1, 1));
+        event.register(KER.id("refiner"), machineSchema(1, 2, 1, 2));
         event.register(KER.id("engine_fuel"), engineFuelSchema());
         event.register(KER.id("virtual_mining"), virtualMiningSchema());
     }
 
     /**
-     * 五台配方机器共用结构，但各自声明输入/输出列表的最大条目数；至少需要 1 条输入与 1 条输出。
+     * 五台配方机器共用结构，每台机器显式声明输入/输出列表的上下限（均来自现有默认配方与槽位数）：
+     * 输入、输出各至少 1 条，避免只声明最大值导致下限被隐式固定。
      */
-    private static RecipeSchema machineSchema(int maxInputs, int maxOutputs) {
+    private static RecipeSchema machineSchema(int minInputs, int maxInputs, int minOutputs, int maxOutputs) {
         return new RecipeSchema(
-                INPUTS.withBounds(IntBounds.of(1, maxInputs)).inputKey("inputs"),
-                OUTPUTS.withBounds(IntBounds.of(1, maxOutputs)).outputKey("outputs"),
+                INPUTS.withBounds(IntBounds.of(minInputs, maxInputs)).inputKey("inputs"),
+                OUTPUTS.withBounds(IntBounds.of(minOutputs, maxOutputs)).outputKey("outputs"),
                 NumberComponent.INT.otherKey("time"));
     }
 
@@ -100,7 +102,8 @@ public final class KERRecipeSchemas {
      * 单条产出的字段范围（物品数量 1..99、流体数量 &gt; 0、概率在 (0, 1]）由
      * {@link VirtualMiningRecipe} 的记录构造器在解析时校验。
      * 多个配方同时匹配同一张升级卡时先比较 {@code priority}（默认 0，越大越优），
-     * 再按“精确物品触发优先于标签触发”排序。
+     * 再按“精确物品触发优先于标签触发”排序；仍相同则按配方 id 字典序决胜，
+     * 并在实际发生同优先级、同精确度冲突时记录一次日志警告。
      *
      * <pre>{@code
      * event.custom({
