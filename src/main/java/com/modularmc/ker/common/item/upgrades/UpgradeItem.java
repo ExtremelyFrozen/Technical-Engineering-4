@@ -125,7 +125,7 @@ public abstract class UpgradeItem extends KERBaseItem {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
             Consumer<Component> tooltip, TooltipFlag flag) {
-        for (Component line : UpgradeTooltipFormatter.format(this)) {
+        for (Component line : UpgradeTooltipFormatter.format(stack, this)) {
             tooltip.accept(line);
         }
     }

@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "category": "modifier",
+  "family": "parallel",
+  "tier": 2,
+  "max_per_machine": 6,
+  "effect": {
+    "batch": 2
+  },
+  "only_machines": [],
+  "exclude_machines": [],
+  "behaviors": []
+}

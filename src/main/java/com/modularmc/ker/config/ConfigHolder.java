@@ -1,6 +1,6 @@
 package com.modularmc.ker.config;
 
-import com.modularmc.ker.api.option.MachineType;
+import com.modularmc.ker.api.machine.KERMachines;
 
 import java.util.List;
 
@@ -37,26 +37,20 @@ public final class ConfigHolder {
     }
 
     /**
-     * 按机器类型读取 {@code machine.enable*} 开关。未配置独立开关的机器默认启用。
-     * 供 {@link com.modularmc.ker.api.blockentity.CmMachineBlockEntity} 在服务端 tick 入口判定。
+     * 按旧机器整数类型读取禁用列表（兼容旧调用方）。未注册的旧类型默认启用。
      */
     public static boolean enableMachine(int machineType) {
-        var machine = KERConfig.MACHINE;
-        return switch (machineType) {
-            case MachineType.FURNACE -> machine.enableSmelter();
-            case MachineType.PULVERIZER -> machine.enablePulverizer();
-            case MachineType.COMPRESSOR -> machine.enableCompressor();
-            case MachineType.REFINER -> machine.enableRefiner();
-            case MachineType.INDUCTION_FURNACE -> machine.enableInductionFurnace();
-            case MachineType.PSIONICANT -> machine.enablePsionicant();
-            case MachineType.BEACON -> machine.enableBeacon();
-            case MachineType.MOB_RIPPER -> machine.enableMobRipper();
-            case MachineType.QUARRY -> machine.enableQuarry();
-            case MachineType.ENCHANTMENT_FLUSHER -> machine.enableEnchantmentFlusher();
-            case MachineType.MATTER_CONDENSER -> machine.enableCondenser();
-            case MachineType.FARM -> machine.enableFarmManager();
-            default -> true;
-        };
+        var def = com.modularmc.ker.api.machine.KERMachines.byLegacyType(machineType);
+        if (def == null) return true;
+        return enableMachine(def);
+    }
+
+    public static boolean enableMachine(com.modularmc.ker.api.machine.MachineDefinition def) {
+        if (def == null) return true;
+        if (!KERConfig.COMMON_SPEC.isLoaded()) return true;
+        var disabled = KERConfig.MACHINE.disabledMachines();
+        return !disabled.contains(def.id().toString())
+                && (def.blockId() == null || !disabled.contains(def.blockId().toString()));
     }
 
     // ── Energy Unit config ────────────────────────────────────────────
@@ -73,6 +67,10 @@ public final class ConfigHolder {
 
     public static List<String> bushCrops() {
         return KERConfig.FARM.bushCrops();
+    }
+
+    public static KERConfig.CompatConfig compat() {
+        return KERConfig.COMPAT;
     }
 
     // ── Client config ─────────────────────────────────────────────────

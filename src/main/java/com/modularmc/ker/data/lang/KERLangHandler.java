@@ -522,19 +522,10 @@ public final class KERLangHandler {
         addRaw("kenergyengineering.configuration.machine.baseEnergyCapacityMultiplier.tooltip",
                 "Global multiplier applied to machine base energy capacity and derived charge/discharge limits.",
                 "作用于机器基础能量容量及其派生充放速率的全局倍率。");
-        addMachineToggleConfig("enableSmelter", "Smelter", "熔炼机");
-        addMachineToggleConfig("enablePulverizer", "Pulverizer", "粉碎机");
-        addMachineToggleConfig("enableCompressor", "Compressor", "压缩机");
-        addMachineToggleConfig("enableRefiner", "Refiner", "精炼机");
-        addMachineToggleConfig("enableInductionFurnace", "Induction Furnace", "感应炉");
-        addMachineToggleConfig("enablePsionicant", "Psionicant", "灵能处理器");
-        addMachineToggleConfig("enableBeacon", "Beacon Simulator", "信标模拟机");
-        addMachineToggleConfig("enableMobRipper", "Mob Ripper", "生物啃噬者");
-        addMachineToggleConfig("enableQuarry", "Quarry", "采矿场");
-        addMachineToggleConfig("enableEnchantmentFlusher", "Enchantment Flusher", "祛魔机");
-        addMachineToggleConfig("enableCondenser", "Matter Condenser", "物质结晶器");
-        addMachineToggleConfig("enableFarmManager", "Farm Manager", "农场管理机");
-
+        addRaw("kenergyengineering.configuration.machine.disabledMachines", "Disabled machines", "禁用的机器");
+        addRaw("kenergyengineering.configuration.machine.disabledMachines.tooltip",
+                "Machine ids disabled globally, e.g. kenergyengineering:machine_smelter. Disabled machines stop running, hide from creative tabs and drop recipes/XEI entries.",
+                "全局禁用的机器 id，例如 kenergyengineering:machine_smelter。被禁用的机器停止运行，并从创造物品栏、配方与 XEI 中隐藏。");
         addRaw("kenergyengineering.configuration.energyUnit", "Portable Energy Unit", "便携式能量单元");
         addRaw("kenergyengineering.configuration.energyUnit.tooltip",
                 "Charging and output behaviour of Portable Energy Units.",
@@ -617,3 +608,4 @@ public final class KERLangHandler {
 
     private KERLangHandler() {}
 }
+

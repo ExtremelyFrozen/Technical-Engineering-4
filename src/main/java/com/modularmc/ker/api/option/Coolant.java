@@ -1,5 +1,8 @@
 package com.modularmc.ker.api.option;
 
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+
 /**
  * 冷却剂数据：定义一种冷却剂的三项行为参数。
  * <p>
@@ -12,6 +15,12 @@ package com.modularmc.ker.api.option;
  * @param uses            一份冷却剂可作用的次数。
  */
 public record Coolant(int intervalSeconds, int reductionTicks, int uses) {
+
+    public static final Codec<Coolant> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.INT.fieldOf("interval_seconds").forGetter(Coolant::intervalSeconds),
+            Codec.INT.fieldOf("reduction_ticks").forGetter(Coolant::reductionTicks),
+            Codec.INT.fieldOf("uses").forGetter(Coolant::uses))
+            .apply(instance, Coolant::new));
 
     public Coolant {
         if (intervalSeconds <= 0) {

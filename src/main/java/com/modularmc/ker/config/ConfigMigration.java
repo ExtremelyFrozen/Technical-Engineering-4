@@ -8,6 +8,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -30,7 +35,84 @@ public final class ConfigMigration {
     private static final Pattern ANY_LEGACY_LINE = Pattern.compile(
             "(?m)^\\s*" + LEGACY_KEY + "\\s*=\\s*[^\\r\\n]*(?:\\r?\\n)?");
 
+    private static final Map<String, String> LEGACY_MACHINE_ENABLE_KEYS = Map.ofEntries(
+            Map.entry("enableSmelter", "kenergyengineering:machine_smelter"),
+            Map.entry("enablePulverizer", "kenergyengineering:machine_pulverizer"),
+            Map.entry("enableCompressor", "kenergyengineering:machine_compressor"),
+            Map.entry("enableRefiner", "kenergyengineering:machine_refiner"),
+            Map.entry("enableInductionFurnace", "kenergyengineering:machine_induction_furnace"),
+            Map.entry("enablePsionicant", "kenergyengineering:machine_psionicant"),
+            Map.entry("enableBeacon", "kenergyengineering:machine_beacon_simulator"),
+            Map.entry("enableMobRipper", "kenergyengineering:machine_mob_ripper"),
+            Map.entry("enableQuarry", "kenergyengineering:machine_quarry"),
+            Map.entry("enableEnchantmentFlusher", "kenergyengineering:machine_enchantment_flusher"),
+            Map.entry("enableCondenser", "kenergyengineering:machine_matter_condenser"),
+            Map.entry("enableFarmManager", "kenergyengineering:machine_farm_manager"));
+
     private ConfigMigration() {}
+
+    /**
+     * 旧 {@code machine.enableXxx} 布尔开关迁移为统一 {@code machine.disabledMachines} 列表。
+     * false 的机器写入列表；所有旧键从文件中删除；写回前备份原文件。
+     */
+    public static boolean migrateLegacyMachineEnableKeys(Path configFile) {
+        if (configFile == null || !Files.isRegularFile(configFile)) return false;
+        try {
+            String original = Files.readString(configFile);
+            List<String> lines = new ArrayList<>(List.of(original.split("\\R", -1)));
+            List<String> output = new ArrayList<>();
+            Set<String> disabled = new LinkedHashSet<>();
+            boolean inMachine = false;
+            boolean sawLegacy = false;
+            int insertAt = -1;
+            for (String line : lines) {
+                String trimmed = line.trim();
+                if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+                    inMachine = "[machine]".equals(trimmed);
+                    output.add(line);
+                    if (inMachine) insertAt = output.size();
+                    continue;
+                }
+                if (inMachine) {
+                    Matcher m = Pattern.compile("^\\s*(enable[A-Za-z]+)\\s*=\\s*(true|false)\\s*(?:#.*)?$").matcher(line);
+                    if (m.matches() && LEGACY_MACHINE_ENABLE_KEYS.containsKey(m.group(1))) {
+                        sawLegacy = true;
+                        if ("false".equals(m.group(2))) {
+                            disabled.add(LEGACY_MACHINE_ENABLE_KEYS.get(m.group(1)));
+                        }
+                        continue;
+                    }
+                    Matcher existing = Pattern.compile("^\\s*disabledMachines\\s*=\\s*\\[(.*?)]\\s*(?:#.*)?$").matcher(line);
+                    if (existing.matches()) {
+                        Matcher value = Pattern.compile("\"([^\"]+)\"").matcher(existing.group(1));
+                        while (value.find()) disabled.add(value.group(1));
+                        output.add("disabledMachines = " + formatStringList(disabled));
+                        insertAt = -1; // already written in place
+                        continue;
+                    }
+                }
+                output.add(line);
+            }
+            if (!sawLegacy) return false;
+            if (insertAt >= 0) {
+                output.add(insertAt, "disabledMachines = " + formatStringList(disabled));
+            }
+            String updated = String.join("\n", output);
+            Path backup = backupPath(configFile);
+            Files.copy(configFile, backup, StandardCopyOption.REPLACE_EXISTING);
+            Files.writeString(configFile, updated);
+            KER.LOGGER.info("Migrated legacy machine.enable* keys to machine.disabledMachines {}; backup: {}", disabled, backup);
+            return true;
+        } catch (Exception e) {
+            KER.LOGGER.warn("Failed to migrate legacy machine.enable* keys in {}", configFile, e);
+            return false;
+        }
+    }
+
+    private static String formatStringList(Set<String> values) {
+        if (values.isEmpty()) return "[]";
+        return "[" + String.join(", ", values.stream().map(v -> "\"" + v + "\"").toList()) + "]";
+    }
 
     /**
      * 检测并迁移旧键。返回 {@code true} 表示执行了写回。

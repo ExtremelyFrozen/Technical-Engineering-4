@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -19,13 +20,18 @@ class MachineConfigWiringContractTest {
     @Test
     void machineEnableToggles_areMappedForAllConfiguredTypes() throws Exception {
         String holder = read("config/ConfigHolder.java");
-        assertTrue(holder.contains("enableMachine(int machineType)"));
-        for (String method : new String[]{
+        assertTrue(holder.contains("enableMachine(com.modularmc.ker.api.machine.MachineDefinition def)"),
+                "ConfigHolder must map machine definitions to disabledMachines");
+        assertTrue(holder.contains("disabledMachines()"), "ConfigHolder must consume machine.disabledMachines");
+        String config = read("config/KERConfig.java");
+        for (String oldKey : new String[]{
                 "enableSmelter", "enablePulverizer", "enableCompressor", "enableRefiner",
                 "enableInductionFurnace", "enablePsionicant", "enableBeacon", "enableMobRipper",
                 "enableQuarry", "enableEnchantmentFlusher", "enableCondenser", "enableFarmManager"}) {
-            assertTrue(holder.contains("machine." + method + "()"), "missing ConfigHolder mapping: " + method);
+            assertFalse(config.contains("public final ModConfigSpec.BooleanValue " + oldKey),
+                    "legacy individual machine toggle must be removed: " + oldKey);
         }
+        assertTrue(config.contains("disabledMachines"), "Config must define disabledMachines list");
     }
 
     @Test
@@ -34,8 +40,8 @@ class MachineConfigWiringContractTest {
         assertTrue(machine.contains("MachineAvailability.isEnabled(getBlockState())"),
                 "serverTick must check unified machine availability (config + data pack)");
         String availability = read("api/data/MachineAvailability.java");
-        assertTrue(availability.contains("ConfigHolder.enableMachine(machineType)"),
-                "MachineAvailability must consume machine.enable* toggles");
+        assertTrue(availability.contains("ConfigHolder.enableMachine(def)"),
+                "MachineAvailability must consume machine.disabledMachines via machine definitions");
         assertTrue(availability.contains("KERDataMaps.tuning(state).enabled()"),
                 "MachineAvailability must consume data pack enabled flag");
         assertTrue(machine.contains("ConfigHolder.energyMultiplier()"),

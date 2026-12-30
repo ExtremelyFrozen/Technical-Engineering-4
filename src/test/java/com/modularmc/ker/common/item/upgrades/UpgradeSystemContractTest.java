@@ -371,7 +371,7 @@ class UpgradeSystemContractTest {
                     slotCheckLine = i;
                 }
                 // Detect canApply call (the instanceof + canApply chain)
-                if (line.contains("canApply(this)") && canApplyLine < 0) {
+                if ((line.contains("acceptsUpgrade(") || line.contains("canApply(this)")) && canApplyLine < 0) {
                     canApplyLine = i;
                 }
             }
@@ -419,7 +419,7 @@ class UpgradeSystemContractTest {
                 if (braceDepth <= 0) break;
 
                 // The pattern: "return upgradeItem.canApply(this);"
-                if (line.contains("canApply(this)")) {
+                if (line.contains("canApply(this)") || line.contains("acceptsUpgrade(")) {
                     foundCanApply = true;
                     break;
                 }

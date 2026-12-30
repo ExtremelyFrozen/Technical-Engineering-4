@@ -1,11 +1,10 @@
 package com.modularmc.ker.component;
 
+import com.modularmc.ker.api.upgrade.UpgradeDefinition;
+import com.modularmc.ker.api.upgrade.UpgradeDefinitions;
 import com.modularmc.ker.common.data.KERDataComponents;
 import com.modularmc.ker.common.data.KERDataComponents.EnergyUnitComponent;
 import com.modularmc.ker.common.item.EnergyUnitItem;
-import com.modularmc.ker.common.item.upgrades.LevelupEnergyStorage;
-import com.modularmc.ker.common.item.upgrades.UpgradeCategory;
-import com.modularmc.ker.common.item.upgrades.UpgradeItem;
 
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -89,9 +88,10 @@ public class EnergyUnitData {
 
     /** 该卡能不能进这个单元的升级槽：整合组件（全局倍率）与储能扩充两族。 */
     public boolean acceptsUpgrade(ItemStack stack) {
-        if (!(stack.getItem() instanceof UpgradeItem up)) return false;
-        if (up.category() == UpgradeCategory.TIER) return true;
-        return up instanceof LevelupEnergyStorage;
+        UpgradeDefinition def = UpgradeDefinitions.definition(stack);
+        if (def == null) return false;
+        if (def.category() == com.modularmc.ker.common.item.upgrades.UpgradeCategory.TIER) return true;
+        return def.effect().energyCapacity() > 1.0;
     }
 
     /**
@@ -103,11 +103,12 @@ public class EnergyUnitData {
         double k = 1.0;
         double expand = 0.0;
         for (ItemStack stack : upgrades) {
-            if (!(stack.getItem() instanceof UpgradeItem up)) continue;
-            if (up.category() == UpgradeCategory.TIER) {
-                k = Math.max(k, up.modifiers().power());
-            } else if (up instanceof LevelupEnergyStorage) {
-                expand += up.modifiers().energyCapacity();
+            UpgradeDefinition def = UpgradeDefinitions.definition(stack);
+            if (def == null) continue;
+            if (def.category() == com.modularmc.ker.common.item.upgrades.UpgradeCategory.TIER) {
+                k = Math.max(k, def.effect().power());
+            } else if (def.effect().energyCapacity() > 1.0) {
+                expand += def.effect().energyCapacity();
             }
         }
         long total = Math.round(EnergyUnitItem.maxEnergy() * k * Math.max(1.0, expand));

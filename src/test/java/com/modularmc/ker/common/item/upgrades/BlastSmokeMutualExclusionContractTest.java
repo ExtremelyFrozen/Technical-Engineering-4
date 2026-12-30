@@ -83,7 +83,8 @@ class BlastSmokeMutualExclusionContractTest {
 
             // 26.1.2 三类别模型：Blast / Smoke 同属独特组件（SPECIALIZATION），
             // validUpgrade 按类别只放第一张，互斥由通用规则保证而不是点名判断。
-            assertTrue(content.contains("upgradeItem.category() == UpgradeCategory.SPECIALIZATION && specializations > 0"),
+            assertTrue(content.contains("def.category() == UpgradeCategory.SPECIALIZATION && specializations > 0")
+                    || content.contains("installed.category() == UpgradeCategory.SPECIALIZATION"),
                     "validUpgrade must reject a second SPECIALIZATION card (Blast ↔ Smoke exclusion)");
             assertTrue(content.contains("activeSpecialization"),
                     "hasUpgrade must only match the active SPECIALIZATION card");

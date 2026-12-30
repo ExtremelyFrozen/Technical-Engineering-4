@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "category": "modifier",
+  "family": "range",
+  "tier": 1,
+  "max_per_machine": 6,
+  "effect": {},
+  "only_machines": [],
+  "exclude_machines": [],
+  "behaviors": [
+    {
+      "params": {
+        "multiplier": 2
+      },
+      "type": "kenergyengineering:range_cap_multiplier"
+    }
+  ]
+}

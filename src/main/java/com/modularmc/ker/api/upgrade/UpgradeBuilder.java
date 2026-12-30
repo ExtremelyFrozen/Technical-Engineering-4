@@ -1,5 +1,6 @@
 package com.modularmc.ker.api.upgrade;
 
+import com.google.gson.JsonObject;
 import com.modularmc.ker.common.item.upgrades.CustomUpgradeItem;
 import com.modularmc.ker.common.item.upgrades.CustomUpgradeSpec;
 import com.modularmc.ker.common.item.upgrades.UpgradeCategory;
@@ -11,7 +12,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
@@ -44,10 +47,7 @@ public final class UpgradeBuilder {
     private UpgradeEffect effect = UpgradeEffect.NONE;
     private final Set<String> onlyMachines = new LinkedHashSet<>();
     private final Set<String> excludeMachines = new LinkedHashSet<>();
-    private boolean photosyn = false;
-    private boolean unlimitedEnergyTransfer = false;
-    private int recipeMode = -1;
-    private int rangeCapMultiplier = 0;
+    private final List<UpgradeBehaviorInstance> behaviors = new ArrayList<>();
 
     public UpgradeBuilder() {}
 
@@ -183,36 +183,71 @@ public final class UpgradeBuilder {
         return this;
     }
 
-    public UpgradeBuilder photosyn() {
-        this.photosyn = true;
+    /** 追加一条已注册行为（id 可以是完整资源位置或 kenergyengineering 短路径）。 */
+    public UpgradeBuilder behavior(String behaviorId, JsonObject params) {
+        if (behaviorId != null && !behaviorId.isBlank()) {
+            String full = behaviorId.contains(":") ? behaviorId : "kenergyengineering:" + behaviorId;
+            Identifier id = Identifier.tryParse(full);
+            if (id == null) throw new IllegalArgumentException("Invalid upgrade behavior id: " + behaviorId);
+            UpgradeBehaviorHandler handler = UpgradeBehaviors.require(id);
+            handler.validate(params == null ? new JsonObject() : params);
+            behaviors.add(new UpgradeBehaviorInstance(id, params == null ? new JsonObject() : params));
+        }
         return this;
+    }
+
+    public UpgradeBuilder behavior(String behaviorId) {
+        return behavior(behaviorId, new JsonObject());
+    }
+
+    public UpgradeBuilder photosyn() {
+        return photosyn(true);
     }
 
     public UpgradeBuilder photosyn(boolean enabled) {
-        this.photosyn = enabled;
-        return this;
+        return setSingleBehavior(UpgradeBehaviors.PHOTOSYN, enabled, null);
     }
 
     public UpgradeBuilder unlimitedEnergyTransfer() {
-        this.unlimitedEnergyTransfer = true;
-        return this;
+        return unlimitedEnergyTransfer(true);
     }
 
     public UpgradeBuilder unlimitedEnergyTransfer(boolean enabled) {
-        this.unlimitedEnergyTransfer = enabled;
-        return this;
+        return setSingleBehavior(UpgradeBehaviors.UNLIMITED_ENERGY_TRANSFER, enabled, null);
     }
 
-    /** 熔炉模式 0=熔炼 1=高炉 2=烟熏；默认不设置（-1）。 */
+    /** 熔炉模式 1=高炉 2=烟熏；旧 0=熔炼 视为移除行为。 */
     public UpgradeBuilder recipeMode(int mode) {
-        this.recipeMode = mode;
-        return this;
+        if (mode <= 0) {
+            behaviors.removeIf(b -> b.type().equals(KER_ID(UpgradeBehaviors.RECIPE_MODE)));
+            return this;
+        }
+        JsonObject params = new JsonObject();
+        params.addProperty("mode", mode);
+        behaviors.removeIf(b -> b.type().equals(KER_ID(UpgradeBehaviors.RECIPE_MODE)));
+        return behavior(UpgradeBehaviors.RECIPE_MODE, params);
     }
 
     /** 范围调节面板上限倍率（仅 supportsRangeAdjust 机型生效）。 */
     public UpgradeBuilder rangeCapMultiplier(int factor) {
-        this.rangeCapMultiplier = Math.max(0, factor);
+        behaviors.removeIf(b -> b.type().equals(KER_ID(UpgradeBehaviors.RANGE_CAP_MULTIPLIER)));
+        if (factor <= 0) return this;
+        JsonObject params = new JsonObject();
+        params.addProperty("multiplier", factor);
+        return behavior(UpgradeBehaviors.RANGE_CAP_MULTIPLIER, params);
+    }
+
+    private UpgradeBuilder setSingleBehavior(String path, boolean enabled, JsonObject params) {
+        Identifier id = KER_ID(path);
+        behaviors.removeIf(b -> b.type().equals(id));
+        if (enabled) {
+            behaviors.add(new UpgradeBehaviorInstance(id, params == null ? new JsonObject() : params));
+        }
         return this;
+    }
+
+    private static Identifier KER_ID(String path) {
+        return Identifier.fromNamespaceAndPath("kenergyengineering", path);
     }
 
     /** 生成当前参数快照；结果不可变。独特组件声明数值通道会直接报错，不再静默忽略。 */
@@ -233,10 +268,11 @@ public final class UpgradeBuilder {
                 effect,
                 onlyMachines,
                 excludeMachines,
-                photosyn,
-                unlimitedEnergyTransfer,
-                recipeMode,
-                rangeCapMultiplier);
+                false,
+                false,
+                -1,
+                0,
+                List.copyOf(behaviors));
     }
 
     private static boolean isNoneEffect(UpgradeEffect effect) {

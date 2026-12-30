@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "category": "modifier",
+  "family": "speed",
+  "tier": 2,
+  "max_per_machine": 6,
+  "effect": {
+    "speed": 2
+  },
+  "only_machines": [],
+  "exclude_machines": [],
+  "behaviors": []
+}

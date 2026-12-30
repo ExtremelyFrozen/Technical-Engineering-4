@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "category": "modifier",
+  "family": "efficiency",
+  "tier": 1,
+  "max_per_machine": 6,
+  "effect": {
+    "power": 0.9
+  },
+  "only_machines": [],
+  "exclude_machines": [],
+  "behaviors": []
+}

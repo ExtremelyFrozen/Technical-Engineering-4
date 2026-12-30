@@ -4,6 +4,8 @@ import com.modularmc.ker.KER;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.registries.datamaps.DataMapType;
@@ -23,10 +25,33 @@ public final class KERDataMaps {
             .synced(MachineTuning.CODEC, false)
             .build();
 
+    /** 物品 → 数据包升级定义 id（{@code data_maps/item/upgrade.json}），同步客户端用于 tooltip/装槽。 */
+    public static final DataMapType<Item, Identifier> UPGRADE_ID = DataMapType
+            .<Identifier, Item>builder(KER.id("upgrade"), Registries.ITEM, Identifier.CODEC)
+            .synced(Identifier.CODEC, false)
+            .build();
+
+    /** 方块 → 机器逻辑元数据覆盖（类别、配方槽位范围、显示名、创造栏分区）。 */
+    public static final DataMapType<Block, com.modularmc.ker.api.machine.MachineMetadata> MACHINE_METADATA = DataMapType
+            .<com.modularmc.ker.api.machine.MachineMetadata, Block>builder(KER.id("machine_metadata"), Registries.BLOCK,
+                    com.modularmc.ker.api.machine.MachineMetadata.CODEC)
+            .synced(com.modularmc.ker.api.machine.MachineMetadata.CODEC, false)
+            .build();
+
+    /** 物品 → 冷却剂数值覆盖（{@code data_maps/item/coolant.json}）；仍需在 c:coolants 标签内。 */
+    public static final DataMapType<Item, com.modularmc.ker.api.option.Coolant> COOLANT = DataMapType
+            .<com.modularmc.ker.api.option.Coolant, Item>builder(KER.id("coolant"), Registries.ITEM,
+                    com.modularmc.ker.api.option.Coolant.CODEC)
+            .synced(com.modularmc.ker.api.option.Coolant.CODEC, false)
+            .build();
+
     private KERDataMaps() {}
 
     public static void register(RegisterDataMapTypesEvent event) {
         event.register(MACHINE_TUNING);
+        event.register(UPGRADE_ID);
+        event.register(MACHINE_METADATA);
+        event.register(COOLANT);
     }
 
     /** 读取方块状态对应的数据包调优；没有条目时返回 {@link MachineTuning#DEFAULT}。 */

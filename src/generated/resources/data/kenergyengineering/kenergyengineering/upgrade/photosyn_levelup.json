@@ -1,0 +1,23 @@
+{
+  "enabled": true,
+  "category": "modifier",
+  "family": "photosyn",
+  "tier": 1,
+  "max_per_machine": 1,
+  "effect": {
+    "power": 0.8
+  },
+  "only_machines": [
+    "MACHINE_PROCESS",
+    "MACHINE_EFFECT"
+  ],
+  "exclude_machines": [],
+  "behaviors": [
+    {
+      "params": {
+        "fe": 10
+      },
+      "type": "kenergyengineering:photosyn"
+    }
+  ]
+}

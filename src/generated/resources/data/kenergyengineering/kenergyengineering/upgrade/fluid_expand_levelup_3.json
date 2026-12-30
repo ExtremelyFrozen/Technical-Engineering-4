@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "category": "modifier",
+  "family": "fluid_expand",
+  "tier": 3,
+  "max_per_machine": 6,
+  "effect": {
+    "fluid_capacity": 8.0
+  },
+  "only_machines": [],
+  "exclude_machines": [],
+  "behaviors": []
+}

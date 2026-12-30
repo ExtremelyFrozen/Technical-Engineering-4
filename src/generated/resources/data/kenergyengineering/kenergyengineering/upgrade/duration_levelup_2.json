@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "category": "modifier",
+  "family": "duration",
+  "tier": 2,
+  "max_per_machine": 6,
+  "effect": {
+    "duration": 0.8
+  },
+  "only_machines": [],
+  "exclude_machines": [],
+  "behaviors": []
+}

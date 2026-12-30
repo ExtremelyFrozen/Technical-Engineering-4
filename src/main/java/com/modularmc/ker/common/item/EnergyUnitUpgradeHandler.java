@@ -1,7 +1,8 @@
 package com.modularmc.ker.common.item;
 
+import com.modularmc.ker.api.upgrade.UpgradeDefinition;
+import com.modularmc.ker.api.upgrade.UpgradeDefinitions;
 import com.modularmc.ker.common.item.upgrades.UpgradeCategory;
-import com.modularmc.ker.common.item.upgrades.UpgradeItem;
 import com.modularmc.ker.component.EnergyUnitData;
 
 import net.minecraft.world.item.ItemStack;
@@ -107,12 +108,13 @@ public class EnergyUnitUpgradeHandler implements IItemHandlerModifiable {
      */
     private boolean canAcceptAt(EnergyUnitData data, int slot, ItemStack stack) {
         if (!data.acceptsUpgrade(stack)) return false;
-        if (!(stack.getItem() instanceof UpgradeItem up)) return false;
-        if (up.category() != UpgradeCategory.TIER) return true;
+        UpgradeDefinition def = UpgradeDefinitions.definition(stack);
+        if (def == null) return false;
+        if (def.category() != UpgradeCategory.TIER) return true;
         for (int i = 0; i < EnergyUnitData.UPGRADE_SLOTS; i++) {
             if (i == slot) continue;
-            ItemStack other = data.getUpgrade(i);
-            if (other.getItem() instanceof UpgradeItem installed && installed.category() == UpgradeCategory.TIER) {
+            UpgradeDefinition installed = UpgradeDefinitions.definition(data.getUpgrade(i));
+            if (installed != null && installed.category() == UpgradeCategory.TIER) {
                 return false;
             }
         }

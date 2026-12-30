@@ -688,7 +688,8 @@ class UpgradeTooltipAndFeatureContractTest {
             var sourceFile = new File(
                 "src/main/java/com/modularmc/ker/common/blockentity/machine/FurnaceBlockEntity.java");
             var content = Files.readString(sourceFile.toPath());
-            assertTrue(content.contains("hasUpgrade(LevelupKnow.class)") ||
+            assertTrue(content.contains("hasBehavior(\"knowledge\")") ||
+                      content.contains("hasUpgrade(LevelupKnow.class)") ||
                       content.contains("hasKnowInstalled") ||
                       content.contains("knowInstalled"),
                 "FurnaceBlockEntity must check for Knowledge upgrade in conditionStart");

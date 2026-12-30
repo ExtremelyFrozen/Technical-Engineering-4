@@ -1,0 +1,20 @@
+{
+  "enabled": true,
+  "category": "specialization",
+  "family": "potion",
+  "tier": 1,
+  "max_per_machine": 1,
+  "effect": {},
+  "only_machines": [
+    "BEACON"
+  ],
+  "exclude_machines": [],
+  "behaviors": [
+    {
+      "params": {
+        "amplifier": 1
+      },
+      "type": "kenergyengineering:potion_amplifier"
+    }
+  ]
+}

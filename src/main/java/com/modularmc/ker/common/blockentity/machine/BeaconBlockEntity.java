@@ -122,7 +122,9 @@ public class BeaconBlockEntity extends RadiusMachineBlockEntity {
         var effects = potion.getAllEffects();
         if (!effects.iterator().hasNext()) return;
 
-        int amplifier = hasUpgrade(LevelupPotion.class) ? UpgradeConstants.POTION_AMPLIFIER : 0;
+        int amplifier = hasBehavior("potion_amplifier")
+                ? behaviorInt("potion_amplifier", "amplifier", UpgradeConstants.POTION_AMPLIFIER)
+                : 0;
         int B = getLockedBatchSize();
 
         for (Player player : players) {

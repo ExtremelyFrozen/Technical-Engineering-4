@@ -241,7 +241,7 @@ class XpFluidRefactorContractTest {
             String condBody = content.substring(condStart,
                     content.indexOf("private boolean cooking(int lane)", condStart));
 
-            assertTrue(condBody.contains("hasUpgrade(LevelupKnow.class)"),
+            assertTrue(condBody.contains("hasUpgrade(LevelupKnow.class)") || condBody.contains("hasBehavior(\"knowledge\")"),
                     "conditionStart(int lane) must check Knowledge for XP B-constraint");
         }
 

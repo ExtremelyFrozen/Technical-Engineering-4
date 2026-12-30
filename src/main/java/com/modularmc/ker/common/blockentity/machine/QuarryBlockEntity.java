@@ -323,15 +323,15 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
             mode = 0;
             return;
         }
-        if (hasUpgrade(LevelupIce.class)) {
+        if (hasBehavior("quarry_ice")) {
             mode = 1;
             return;
         }
-        if (hasUpgrade(LevelupMagma.class)) {
+        if (hasBehavior("quarry_magma")) {
             mode = 2;
             return;
         }
-        if (hasUpgrade(LevelupMineral.class)) {
+        if (hasBehavior("quarry_mineral")) {
             mode = 3;
             return;
         }
@@ -768,13 +768,11 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
      * 这里只放行硬度门禁，等级仍走 {@code isCorrectToolForDrops}。
      * 用字符串 id 判定方块，避免让可选模组类型进入总是加载的类。
      */
-    private static final Set<String> ATM_ORES = Set.of(
-            "allthemodium_ore", "allthemodium_slate_ore",
-            "unobtainium_ore", "vibranium_ore", "other_vibranium_ore");
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> ATM_ORES_TAG =
+            TagHelper.keyBlock("kenergyengineering:quarry/atm_ores");
 
     private boolean isAtmOre(BlockState state) {
-        var id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
-        return "allthemodium".equals(id.getNamespace()) && ATM_ORES.contains(id.getPath());
+        return state.is(ATM_ORES_TAG);
     }
 
     /**

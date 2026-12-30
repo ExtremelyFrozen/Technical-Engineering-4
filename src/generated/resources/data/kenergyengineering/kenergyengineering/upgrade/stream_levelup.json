@@ -1,0 +1,15 @@
+{
+  "enabled": true,
+  "category": "modifier",
+  "family": "stream",
+  "tier": 1,
+  "max_per_machine": 6,
+  "effect": {},
+  "only_machines": [],
+  "exclude_machines": [],
+  "behaviors": [
+    {
+      "type": "kenergyengineering:unlimited_energy_transfer"
+    }
+  ]
+}

@@ -42,6 +42,8 @@ public class KER {
         // 旧键 baseEnergyCapacity 在配置规格读取前一次性换算并备份，避免旧值被当作倍率直接应用。
         ConfigMigration.migrateLegacyBaseEnergyCapacityKey(
                 net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("te4-config.toml"));
+        ConfigMigration.migrateLegacyMachineEnableKeys(
+                net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("te4-config.toml"));
         container.registerConfig(ModConfig.Type.COMMON, KERConfig.COMMON_SPEC, "te4-config.toml");
         container.registerConfig(ModConfig.Type.CLIENT, KERConfig.CLIENT_SPEC, "te4-client.toml");
 
@@ -49,6 +51,8 @@ public class KER {
         modBus.addListener(KER::onCommonSetup);
         modBus.addListener(KER::onClientSetup);
         modBus.addListener(KERDataMaps::register);
+        modBus.addListener(com.modularmc.ker.api.upgrade.UpgradeDefinitions::registerDataPackRegistry);
+        modBus.addListener(com.modularmc.ker.api.data.CompatSources::registerDataPackRegistry);
 
         CommonProxy.init(modBus);
 

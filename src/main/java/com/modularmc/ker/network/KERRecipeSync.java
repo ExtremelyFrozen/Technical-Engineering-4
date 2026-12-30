@@ -55,6 +55,12 @@ public final class KERRecipeSync {
     private static final int TOTAL_TYPE_COUNT = KER_TYPE_COUNT + VANILLA_TYPE_COUNT;
 
     private static void onDatapackSync(OnDatapackSyncEvent event) {
+        // 数据包升级定义快照刷新（服务端权威，供同步到客户端的注册表解析）。
+        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server != null) {
+            com.modularmc.ker.api.upgrade.UpgradeDefinitions.rebuild(server.registryAccess());
+            com.modularmc.ker.api.data.CompatSources.rebuild(server.registryAccess());
+        }
         // ── KER data-pack recipe types ────────────────────────────────
         // Machine recipe types + engine fuel + virtual mining are sent so
         // JEI/client recipe caches can display them without an integrated server.

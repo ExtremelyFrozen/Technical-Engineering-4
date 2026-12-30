@@ -1,0 +1,19 @@
+{
+  "enabled": true,
+  "category": "specialization",
+  "family": "oddgrowth",
+  "tier": 1,
+  "max_per_machine": 1,
+  "effect": {},
+  "only_machines": [],
+  "exclude_machines": [],
+  "behaviors": [
+    {
+      "params": {
+        "age_steps": 1,
+        "targets": 1
+      },
+      "type": "kenergyengineering:farm_odd_growth"
+    }
+  ]
+}

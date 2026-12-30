@@ -51,5 +51,6 @@ public class KERKubeJSPlugin implements KubeJSPlugin {
     @Override
     public void registerBindings(BindingRegistry event) {
         event.add("KERUpgrades", new KERUpgradeScriptApi());
+        event.add("KERData", new KERDataScriptApi());
     }
 }

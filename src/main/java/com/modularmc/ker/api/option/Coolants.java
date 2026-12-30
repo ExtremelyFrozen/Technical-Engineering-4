@@ -54,6 +54,11 @@ public final class Coolants {
         if (!stack.is(COOLANTS)) {
             return null;
         }
+        Coolant dataDriven = net.minecraft.core.registries.BuiltInRegistries.ITEM
+                .wrapAsHolder(stack.getItem()).getData(com.modularmc.ker.api.data.KERDataMaps.COOLANT);
+        if (dataDriven != null) {
+            return dataDriven;
+        }
         for (var tier : TIERS) {
             if (stack.is(tier.getKey())) {
                 return tier.getValue();

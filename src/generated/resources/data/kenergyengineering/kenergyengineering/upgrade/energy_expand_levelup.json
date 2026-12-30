@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "category": "modifier",
+  "family": "energy_expand",
+  "tier": 1,
+  "max_per_machine": 6,
+  "effect": {
+    "energy_capacity": 2.0
+  },
+  "only_machines": [],
+  "exclude_machines": [],
+  "behaviors": []
+}

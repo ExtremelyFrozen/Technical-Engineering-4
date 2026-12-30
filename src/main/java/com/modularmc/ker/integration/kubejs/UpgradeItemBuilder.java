@@ -1,6 +1,7 @@
 package com.modularmc.ker.integration.kubejs;
 
 import com.modularmc.ker.api.upgrade.UpgradeBuilder;
+import com.google.gson.JsonObject;
 import com.modularmc.ker.common.item.upgrades.CustomUpgradeItem;
 import com.modularmc.ker.common.item.upgrades.UpgradeCategory;
 import com.modularmc.ker.common.item.upgrades.UpgradeEffect;
@@ -164,6 +165,16 @@ public class UpgradeItemBuilder extends ItemBuilder {
 
     public UpgradeItemBuilder excludeMachines(String... machineTypes) {
         delegate.excludeMachines(machineTypes);
+        return this;
+    }
+
+    public UpgradeItemBuilder behavior(String behaviorId, JsonObject params) {
+        delegate.behavior(behaviorId, params);
+        return this;
+    }
+
+    public UpgradeItemBuilder behavior(String behaviorId) {
+        delegate.behavior(behaviorId);
         return this;
     }
 

@@ -689,14 +689,20 @@ public abstract class RecipeMachineBlockEntity extends ProcessingMachineBlockEnt
      * 标记每 tick 由 {@code hasUpgrade(Class)} 查询，不需要持久化或复位字段。
      */
     private double byproductChanceMultiplier() {
-        if (hasUpgrade(LevelupPress.class)) return UpgradeConstants.BYPRODUCT_PRESS_CHANCE;
-        if (hasUpgrade(LevelupFilter.class)) return UpgradeConstants.BYPRODUCT_FILTER_CHANCE;
+        if (hasBehavior("byproduct_press")) {
+            return behaviorDouble("byproduct_press", "chance", UpgradeConstants.BYPRODUCT_PRESS_CHANCE);
+        }
+        if (hasBehavior("byproduct_filter")) {
+            return behaviorDouble("byproduct_filter", "chance", UpgradeConstants.BYPRODUCT_FILTER_CHANCE);
+        }
         return 1.0;
     }
 
     /** 副产物产出量倍率，只有副产物压榨放大；预检与收集必须取同一个值。 */
     private int byproductCountMultiplier() {
-        return hasUpgrade(LevelupPress.class) ? UpgradeConstants.BYPRODUCT_PRESS_COUNT : 1;
+        return hasBehavior("byproduct_press")
+                ? behaviorInt("byproduct_press", "count", UpgradeConstants.BYPRODUCT_PRESS_COUNT)
+                : 1;
     }
 
     protected boolean collectBatchOutputs(List<ItemStack> itemCollector, List<FluidStack> fluidCollector, int B) {

@@ -1,9 +1,9 @@
 package com.modularmc.ker.api.data;
 
 import com.modularmc.ker.KER;
-import com.modularmc.ker.api.option.MachineType;
+import com.modularmc.ker.api.machine.KERMachines;
+import com.modularmc.ker.api.machine.MachineDefinition;
 import com.modularmc.ker.config.ConfigHolder;
-import com.modularmc.ker.common.data.KERBlocks;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -23,10 +23,10 @@ public final class MachineAvailability {
 
     private MachineAvailability() {}
 
-    /** 全局开关是否启用该方块对应的机器；没有独立配置开关的方块返回 {@code true}。 */
+    /** 全局开关是否启用该方块对应的机器；没有注册为机器的方块返回 {@code true}。 */
     public static boolean isConfigEnabled(Block block) {
-        int machineType = machineType(block);
-        return machineType < 0 || ConfigHolder.enableMachine(machineType);
+        MachineDefinition def = KERMachines.byBlock(block);
+        return def == null || ConfigHolder.enableMachine(def);
     }
 
     /** 方块状态是否启用：配置开关打开且数据包未设置 {@code enabled=false}。 */
@@ -45,22 +45,4 @@ public final class MachineAvailability {
         return !(stack.getItem() instanceof BlockItem blockItem) || isEnabled(blockItem.getBlock());
     }
 
-    private static int machineType(Block block) {
-        if (block == null) return -1;
-        Identifier id = BuiltInRegistries.BLOCK.getKey(block);
-        if (!KER.MOD_ID.equals(id.getNamespace())) return -1;
-        if (block == KERBlocks.MACHINE_SMELTER.get()) return MachineType.FURNACE;
-        if (block == KERBlocks.MACHINE_PULVERIZER.get()) return MachineType.PULVERIZER;
-        if (block == KERBlocks.MACHINE_COMPRESSOR.get()) return MachineType.COMPRESSOR;
-        if (block == KERBlocks.MACHINE_REFINER.get()) return MachineType.REFINER;
-        if (block == KERBlocks.MACHINE_INDUCTION_FURNACE.get()) return MachineType.INDUCTION_FURNACE;
-        if (block == KERBlocks.MACHINE_PSIONICANT.get()) return MachineType.PSIONICANT;
-        if (block == KERBlocks.MACHINE_BEACON.get()) return MachineType.BEACON;
-        if (block == KERBlocks.MACHINE_MOB_RIPPER.get()) return MachineType.MOB_RIPPER;
-        if (block == KERBlocks.MACHINE_QUARRY.get()) return MachineType.QUARRY;
-        if (block == KERBlocks.MACHINE_ENCHFLU.get()) return MachineType.ENCHANTMENT_FLUSHER;
-        if (block == KERBlocks.MACHINE_CONDENSER.get()) return MachineType.MATTER_CONDENSER;
-        if (block == KERBlocks.MACHINE_FARM.get()) return MachineType.FARM;
-        return -1;
     }
-}

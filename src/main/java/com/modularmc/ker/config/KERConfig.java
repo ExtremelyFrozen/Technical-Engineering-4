@@ -67,18 +67,8 @@ public final class KERConfig {
         public final ModConfigSpec.DoubleValue energyMultiplier;
         public final ModConfigSpec.DoubleValue generationMultiplier;
         public final ModConfigSpec.DoubleValue baseEnergyCapacityMultiplier;
-        public final ModConfigSpec.BooleanValue enableSmelter;
-        public final ModConfigSpec.BooleanValue enablePulverizer;
-        public final ModConfigSpec.BooleanValue enableCompressor;
-        public final ModConfigSpec.BooleanValue enableRefiner;
-        public final ModConfigSpec.BooleanValue enableInductionFurnace;
-        public final ModConfigSpec.BooleanValue enablePsionicant;
-        public final ModConfigSpec.BooleanValue enableBeacon;
-        public final ModConfigSpec.BooleanValue enableMobRipper;
-        public final ModConfigSpec.BooleanValue enableQuarry;
-        public final ModConfigSpec.BooleanValue enableEnchantmentFlusher;
-        public final ModConfigSpec.BooleanValue enableCondenser;
-        public final ModConfigSpec.BooleanValue enableFarmManager;
+        /** 统一机器禁用列表：值可以是机器类型 id 或旧方块 id（如 kenergyengineering:machine_pulverizer）。 */
+        public final ModConfigSpec.ConfigValue<List<? extends String>> disabledMachines;
 
         MachineConfig(ModConfigSpec.Builder builder) {
             builder.push("machine")
@@ -100,65 +90,12 @@ public final class KERConfig {
                     .translation(key("machine.baseEnergyCapacityMultiplier"))
                     .defineInRange("baseEnergyCapacityMultiplier", 1.0, 0.01, 100.0);
 
-            enableSmelter = builder
-                    .comment("Enable the Smelter machine")
-                    .translation(key("machine.enableSmelter"))
-                    .define("enableSmelter", true);
-
-            enablePulverizer = builder
-                    .comment("Enable the Pulverizer machine")
-                    .translation(key("machine.enablePulverizer"))
-                    .define("enablePulverizer", true);
-
-            enableCompressor = builder
-                    .comment("Enable the Compressor machine")
-                    .translation(key("machine.enableCompressor"))
-                    .define("enableCompressor", true);
-
-            enableRefiner = builder
-                    .comment("Enable the Refiner machine")
-                    .translation(key("machine.enableRefiner"))
-                    .define("enableRefiner", true);
-
-            enableInductionFurnace = builder
-                    .comment("Enable the Induction Furnace machine")
-                    .translation(key("machine.enableInductionFurnace"))
-                    .define("enableInductionFurnace", true);
-
-            enablePsionicant = builder
-                    .comment("Enable the Psionicant machine")
-                    .translation(key("machine.enablePsionicant"))
-                    .define("enablePsionicant", true);
-
-            enableBeacon = builder
-                    .comment("Enable the Beacon machine")
-                    .translation(key("machine.enableBeacon"))
-                    .define("enableBeacon", true);
-
-            enableMobRipper = builder
-                    .comment("Enable the Mob Ripper machine")
-                    .translation(key("machine.enableMobRipper"))
-                    .define("enableMobRipper", true);
-
-            enableQuarry = builder
-                    .comment("Enable the Quarry machine")
-                    .translation(key("machine.enableQuarry"))
-                    .define("enableQuarry", true);
-
-            enableEnchantmentFlusher = builder
-                    .comment("Enable the Enchantment Flusher machine")
-                    .translation(key("machine.enableEnchantmentFlusher"))
-                    .define("enableEnchantmentFlusher", true);
-
-            enableCondenser = builder
-                    .comment("Enable the Condenser machine")
-                    .translation(key("machine.enableCondenser"))
-                    .define("enableCondenser", true);
-
-            enableFarmManager = builder
-                    .comment("Enable the Farm Manager machine")
-                    .translation(key("machine.enableFarmManager"))
-                    .define("enableFarmManager", true);
+            disabledMachines = builder
+                    .comment("Machine type ids disabled globally. Either the machine id or its block id is accepted.",
+                            "Example: kenergyengineering:machine_pulverizer or kenergyengineering:pulverizer.")
+                    .translation(key("machine.disabledMachines"))
+                    .defineListAllowEmpty("disabledMachines", List.of(), () -> "",
+                            s -> s instanceof String str && str.contains(":"));
 
             builder.pop();
         }
@@ -175,52 +112,13 @@ public final class KERConfig {
             return baseEnergyCapacityMultiplier.get();
         }
 
-        public boolean enableSmelter() {
-            return enableSmelter.get();
+        public List<String> disabledMachines() {
+            return disabledMachines.get().stream().map(String::valueOf).toList();
         }
 
-        public boolean enablePulverizer() {
-            return enablePulverizer.get();
-        }
-
-        public boolean enableCompressor() {
-            return enableCompressor.get();
-        }
-
-        public boolean enableRefiner() {
-            return enableRefiner.get();
-        }
-
-        public boolean enableInductionFurnace() {
-            return enableInductionFurnace.get();
-        }
-
-        public boolean enablePsionicant() {
-            return enablePsionicant.get();
-        }
-
-        public boolean enableBeacon() {
-            return enableBeacon.get();
-        }
-
-        public boolean enableMobRipper() {
-            return enableMobRipper.get();
-        }
-
-        public boolean enableQuarry() {
-            return enableQuarry.get();
-        }
-
-        public boolean enableEnchantmentFlusher() {
-            return enableEnchantmentFlusher.get();
-        }
-
-        public boolean enableCondenser() {
-            return enableCondenser.get();
-        }
-
-        public boolean enableFarmManager() {
-            return enableFarmManager.get();
+        public boolean isMachineDisabled(String machineId) {
+            var disabled = disabledMachines();
+            return disabled.contains(machineId);
         }
     }
 
@@ -432,7 +330,7 @@ public final class KERConfig {
                     .translation(key("compat.disabledSources"))
                     // defineListAllowEmpty 必须提供 newElementSupplier，配置界面才能新增条目。
                     .defineListAllowEmpty("disabledSources", List.of(), () -> "",
-                            s -> s instanceof String str && KNOWN_SOURCES.contains(str));
+                            s -> s instanceof String str && !str.isBlank());
             providerPriority = builder
                     .comment("Which mod owns an item when several mods ship the same material,",
                             "best first. Only consulted where the data ships one variant per provider,",
@@ -450,7 +348,9 @@ public final class KERConfig {
         public boolean enabled(String source) {
             var disabled = read(disabledSources, () -> List.<String>of());
             for (String s : source.split(",")) {
-                if (disabled.contains(s)) return false;
+                String trimmed = s.trim();
+                if (disabled.contains(trimmed)) return false;
+                if (!com.modularmc.ker.api.data.CompatSources.isEnabled(trimmed)) return false;
             }
             return true;
         }
@@ -461,8 +361,18 @@ public final class KERConfig {
          */
         public String firstProvider(List<String> candidates) {
             var order = read(providerPriority, () -> DEFAULT_PROVIDER_PRIORITY);
+            boolean configCustomized = !order.equals(DEFAULT_PROVIDER_PRIORITY);
             List<String> sorted = new ArrayList<>(candidates);
-            sorted.sort(Comparator.comparingInt(mod -> providerRank(order, mod)));
+            sorted.sort(Comparator.comparingInt((String mod) -> {
+                if (configCustomized) {
+                    int index = order.indexOf(mod);
+                    if (index >= 0) return index;
+                }
+                return com.modularmc.ker.api.data.CompatSources.priorityOf(mod, 1000);
+            }).thenComparingInt(mod -> {
+                int index = order.indexOf(mod);
+                return index < 0 ? Integer.MAX_VALUE : index;
+            }));
             for (var mod : sorted) {
                 // 关掉的来源不贡献 compat 配方，也不参与共享材料归属，两个开关语义一致
                 if (enabled(mod) && ModList.get().isLoaded(mod)) return mod;

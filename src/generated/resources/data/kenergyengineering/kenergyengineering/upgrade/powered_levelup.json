@@ -1,0 +1,15 @@
+{
+  "enabled": true,
+  "category": "tier",
+  "family": "core",
+  "tier": 2,
+  "max_per_machine": 1,
+  "effect": {
+    "power": 3.0
+  },
+  "only_machines": [],
+  "exclude_machines": [
+    "BEACON"
+  ],
+  "behaviors": []
+}

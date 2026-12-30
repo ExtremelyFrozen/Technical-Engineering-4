@@ -42,26 +42,23 @@ public class CustomUpgradeItem extends UpgradeItem {
 
     @Override
     public boolean canApply(IUpgradableMachine machine) {
-        if (!spec.onlyMachines().isEmpty() && spec.onlyMachines().stream().noneMatch(machine::isType)) {
+        if (!spec.onlyMachines().isEmpty()
+                && spec.onlyMachines().stream().noneMatch(ref -> machine.isType(ref) || matchesMachineRef(machine, ref))) {
             return false;
         }
-        return spec.excludeMachines().stream().noneMatch(machine::isType);
+        return spec.excludeMachines().stream().noneMatch(ref -> machine.isType(ref) || matchesMachineRef(machine, ref));
+    }
+
+    private static boolean matchesMachineRef(IUpgradableMachine machine, String ref) {
+        if (machine instanceof com.modularmc.ker.api.blockentity.CmMachineBlockEntity cm) {
+            return com.modularmc.ker.api.machine.KERMachines.matchesRef(cm.getBlockState(), ref);
+        }
+        return false;
     }
 
     @Override
     public boolean effect(IUpgradableMachine machine) {
-        if (spec.photosyn()) {
-            machine.applyPhotosyn();
-        }
-        if (spec.unlimitedEnergyTransfer()) {
-            machine.setUnlimitedEnergyTransfer(true);
-        }
-        if (spec.recipeMode() >= 0) {
-            machine.setRecipeMode(spec.recipeMode());
-        }
-        if (spec.rangeCapMultiplier() > 0 && machine.supportsRangeAdjust()) {
-            machine.applyAdjustRangeCapMultiplier(spec.rangeCapMultiplier());
-        }
+        // 行为统一由 UpgradeDefinitions 的 behaviors 列表驱动；这里只保留旧二进制调用兼容。
         return true;
     }
 }

@@ -68,6 +68,16 @@ public class KERCreativeModeTabs {
      */
     public static void onBuildTabContents(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent event) {
         if (!MAIN_TAB_ID.equals(event.getTabKey().identifier())) return;
+        for (var def : com.modularmc.ker.api.machine.KERMachines.all()) {
+            if (def.builtIn() || def.blockId() == null) continue;
+            var blockHolder = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(def.blockId());
+            if (blockHolder.isEmpty()) continue;
+            Block block = blockHolder.get().value();
+            if (block == net.minecraft.world.level.block.Blocks.AIR) continue;
+            if (!MachineAvailability.isEnabled(block.defaultBlockState())) continue;
+            ItemStack stack = new ItemStack(block);
+            if (!stack.isEmpty()) event.accept(stack, CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
+        }
         event.removeIf(stack -> !MachineAvailability.isEnabled(stack),
                 CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
     }

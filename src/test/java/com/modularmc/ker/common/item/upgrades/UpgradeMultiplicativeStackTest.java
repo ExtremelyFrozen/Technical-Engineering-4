@@ -339,11 +339,13 @@ class UpgradeMultiplicativeStackTest {
         @Test
         void cmMachine_upgradeUniquenessRules() throws Exception {
             String cm = read("api/blockentity/CmMachineBlockEntity.java");
-            assertTrue(cm.contains("upgradeItem.category() == UpgradeCategory.TIER && tiers > 0"),
+            assertTrue(cm.contains("def.category() == UpgradeCategory.TIER && tiers > 0")
+                    || cm.contains("installed.category() == UpgradeCategory.TIER"),
                     "second TIER card is rejected");
-            assertTrue(cm.contains("upgradeItem.category() == UpgradeCategory.SPECIALIZATION && specializations > 0"),
+            assertTrue(cm.contains("def.category() == UpgradeCategory.SPECIALIZATION && specializations > 0")
+                    || cm.contains("installed.category() == UpgradeCategory.SPECIALIZATION"),
                     "second SPECIALIZATION card is rejected");
-            assertTrue(cm.contains("sameKind >= upgradeItem.maxPerMachine()"),
+            assertTrue(cm.contains("sameKind >= def.maxPerMachine()"),
                     "per-card machine limit is honoured");
         }
 

@@ -13,6 +13,7 @@ import dev.latvian.mods.kubejs.recipe.component.StringComponent;
 import dev.latvian.mods.kubejs.recipe.schema.RecipeSchema;
 import dev.latvian.mods.kubejs.recipe.schema.RecipeSchemaRegistry;
 import dev.latvian.mods.kubejs.util.IntBounds;
+import net.minecraft.resources.Identifier;
 
 import java.util.List;
 
@@ -44,7 +45,25 @@ public final class KERRecipeSchemas {
     public static final RecipeKey<List<VirtualMiningRecipe.FluidOutput>> VIRTUAL_MINING_FLUID_OUTPUTS_KEY =
             VIRTUAL_MINING_FLUID_OUTPUTS.otherKey("fluids").optional(List.of());
 
+    private static final java.util.Map<Identifier, RecipeSchema> EXTRA_SCHEMAS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * 附属模组注册自定义配方类型的 KubeJS schema（在 KubeJS 初始化前调用）。
+     * 重复注册同一 id 会抛错，避免静默覆盖。
+     */
+    public static void registerSchema(Identifier id, RecipeSchema schema) {
+        if (id == null || schema == null) throw new IllegalArgumentException("schema id and schema must not be null");
+        if (EXTRA_SCHEMAS.putIfAbsent(id, schema) != null) {
+            throw new IllegalArgumentException("Duplicate KubeJS recipe schema registration: " + id);
+        }
+    }
+
+    public static java.util.Map<Identifier, RecipeSchema> extraSchemas() {
+        return java.util.Map.copyOf(EXTRA_SCHEMAS);
+    }
+
     public static void register(RecipeSchemaRegistry event) {
+        EXTRA_SCHEMAS.forEach(event::register);
         event.register(KER.id("pulverizer"), machineSchema(1, 1, 1, 4));
         event.register(KER.id("compressor"), machineSchema(2, 2, 1, 1));
         event.register(KER.id("psionicant"), machineSchema(2, 2, 1, 1));
