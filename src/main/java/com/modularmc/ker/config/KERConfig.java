@@ -65,7 +65,8 @@ public final class KERConfig {
     public static final class MachineConfig {
 
         public final ModConfigSpec.DoubleValue energyMultiplier;
-        public final ModConfigSpec.IntValue baseEnergyCapacity;
+        public final ModConfigSpec.DoubleValue generationMultiplier;
+        public final ModConfigSpec.DoubleValue baseEnergyCapacityMultiplier;
         public final ModConfigSpec.BooleanValue enableSmelter;
         public final ModConfigSpec.BooleanValue enablePulverizer;
         public final ModConfigSpec.BooleanValue enableCompressor;
@@ -85,14 +86,19 @@ public final class KERConfig {
                     .translation(key("machine"));
 
             energyMultiplier = builder
-                    .comment("Global energy consumption multiplier for consuming machines (engines and energy cells are not scaled)")
+                    .comment("Global FE/t consumption multiplier for consuming machines; engines and energy cells are not scaled")
                     .translation(key("machine.energyMultiplier"))
                     .defineInRange("energyMultiplier", 1.0, 0.01, 100.0);
 
-            baseEnergyCapacity = builder
-                    .comment("Base energy capacity reference for machines; 10000 keeps existing machine capacities unchanged")
-                    .translation(key("machine.baseEnergyCapacity"))
-                    .defineInRange("baseEnergyCapacity", 10000, 1000, 1_000_000_000);
+            generationMultiplier = builder
+                    .comment("Global FE output multiplier for engines; scales both output FE/t and total energy per fuel; energy cells are not scaled")
+                    .translation(key("machine.generationMultiplier"))
+                    .defineInRange("generationMultiplier", 1.0, 0.01, 100.0);
+
+            baseEnergyCapacityMultiplier = builder
+                    .comment("Global multiplier applied to machine base energy capacity and derived charge/discharge limits; 1.0 keeps existing capacities unchanged")
+                    .translation(key("machine.baseEnergyCapacityMultiplier"))
+                    .defineInRange("baseEnergyCapacityMultiplier", 1.0, 0.01, 100.0);
 
             enableSmelter = builder
                     .comment("Enable the Smelter machine")
@@ -161,8 +167,12 @@ public final class KERConfig {
             return energyMultiplier.get();
         }
 
-        public int baseEnergyCapacity() {
-            return baseEnergyCapacity.get();
+        public double generationMultiplier() {
+            return generationMultiplier.get();
+        }
+
+        public double baseEnergyCapacityMultiplier() {
+            return baseEnergyCapacityMultiplier.get();
         }
 
         public boolean enableSmelter() {

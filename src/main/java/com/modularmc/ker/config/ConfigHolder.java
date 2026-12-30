@@ -28,8 +28,12 @@ public final class ConfigHolder {
         return KERConfig.MACHINE.energyMultiplier();
     }
 
-    public static int baseEnergyCapacity() {
-        return KERConfig.MACHINE.baseEnergyCapacity();
+    public static double generationMultiplier() {
+        return KERConfig.MACHINE.generationMultiplier();
+    }
+
+    public static double baseEnergyCapacityMultiplier() {
+        return KERConfig.MACHINE.baseEnergyCapacityMultiplier();
     }
 
     /**

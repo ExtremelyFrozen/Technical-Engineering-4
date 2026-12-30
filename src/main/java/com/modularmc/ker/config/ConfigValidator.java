@@ -1,9 +1,14 @@
 package com.modularmc.ker.config;
 
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.fml.loading.FMLPaths;
 
 import com.mojang.logging.LogUtils;
 import org.slf4j.Logger;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.regex.Pattern;
 
 /**
  * Runtime config value validator.
@@ -33,7 +38,8 @@ public final class ConfigValidator {
 
         // ── machine block ──────────────────────────────────────────
         checkDecimalRange("energyMultiplier", machine.energyMultiplier(), 0.01, 100.0);
-        checkIntRange("baseEnergyCapacity", machine.baseEnergyCapacity(), 1000, 1_000_000_000);
+        checkDecimalRange("generationMultiplier", machine.generationMultiplier(), 0.01, 100.0);
+        checkDecimalRange("baseEnergyCapacityMultiplier", machine.baseEnergyCapacityMultiplier(), 0.01, 100.0);
 
         // ── energyUnit block ───────────────────────────────────────
         checkIntRange("maxEnergy", energyUnit.maxEnergy(), 1000, 100_000_000);
@@ -47,6 +53,28 @@ public final class ConfigValidator {
         }
 
         LOGGER.info("ConfigValidator: all config values validated successfully");
+        warnLegacyBaseEnergyCapacityKey();
+    }
+
+    /**
+     * 旧键 {@code machine.baseEnergyCapacity}（整数、默认 10000）已改名为
+     * {@code machine.baseEnergyCapacityMultiplier}（倍率、默认 1.0）。
+     * 不自动改写玩家文件，只在检测到旧键时提示迁移，避免把 10000 误当倍率应用。
+     */
+    private static void warnLegacyBaseEnergyCapacityKey() {
+        Path configFile = FMLPaths.CONFIGDIR.get().resolve("te4-config.toml");
+        if (!Files.isRegularFile(configFile)) return;
+        try {
+            String text = Files.readString(configFile);
+            if (Pattern.compile("(?m)^\\s*baseEnergyCapacity\\s*=").matcher(text).find()) {
+                LOGGER.warn(
+                        "ConfigValidator: legacy key 'machine.baseEnergyCapacity' found in {}; rename it to "
+                                + "'machine.baseEnergyCapacityMultiplier' (default 1.0, multiplier semantics).",
+                        configFile);
+            }
+        } catch (Exception e) {
+            LOGGER.debug("ConfigValidator: could not inspect legacy config keys in {}", configFile, e);
+        }
     }
 
     private static void checkDecimalRange(String key, double value, double min, double max) {

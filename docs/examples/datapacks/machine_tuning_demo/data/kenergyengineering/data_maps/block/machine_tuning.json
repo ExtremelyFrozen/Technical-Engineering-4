@@ -1,0 +1,13 @@
+{
+  "values": {
+    "kenergyengineering:machine_pulverizer": {
+      "energy_multiplier": 0.75
+    },
+    "kenergyengineering:engine_metal": {
+      "generation_multiplier": 1.25
+    },
+    "kenergyengineering:machine_compressor": {
+      "capacity_multiplier": 2.0
+    }
+  }
+}

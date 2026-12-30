@@ -510,12 +510,18 @@ public final class KERLangHandler {
         addRaw("kenergyengineering.configuration.machine.tooltip",
                 "Defaults shared by every machine of the same type.",
                 "同一类机器共享的默认参数。");
-        addRaw("kenergyengineering.configuration.machine.energyMultiplier", "Energy multiplier", "能量倍率");
+        addRaw("kenergyengineering.configuration.machine.energyMultiplier", "Energy consumption multiplier", "耗能倍率");
         addRaw("kenergyengineering.configuration.machine.energyMultiplier.tooltip",
-                "Global energy multiplier applied to every machine.", "作用于所有机器的全局能量倍率。");
-        addRaw("kenergyengineering.configuration.machine.baseEnergyCapacity", "Base energy capacity", "基础能量容量");
-        addRaw("kenergyengineering.configuration.machine.baseEnergyCapacity.tooltip",
-                "Base FE buffer of a machine before upgrades.", "升级前机器自身的能量缓冲上限（FE）。");
+                "Global FE/t consumption multiplier for consuming machines; engines and energy cells are not scaled.",
+                "作用于耗能机器的全局 FE/t 耗能倍率；引擎与能量单元不受影响。");
+        addRaw("kenergyengineering.configuration.machine.generationMultiplier", "Generation multiplier", "产能倍率");
+        addRaw("kenergyengineering.configuration.machine.generationMultiplier.tooltip",
+                "Global FE output multiplier for engines; scales both output FE/t and total energy per fuel.",
+                "作用于引擎的全局产能倍率；同时缩放输出 FE/t 与每份燃料的总产能。");
+        addRaw("kenergyengineering.configuration.machine.baseEnergyCapacityMultiplier", "Base energy capacity multiplier", "基础能量容量倍率");
+        addRaw("kenergyengineering.configuration.machine.baseEnergyCapacityMultiplier.tooltip",
+                "Global multiplier applied to machine base energy capacity and derived charge/discharge limits.",
+                "作用于机器基础能量容量及其派生充放速率的全局倍率。");
         addMachineToggleConfig("enableSmelter", "Smelter", "熔炼机");
         addMachineToggleConfig("enablePulverizer", "Pulverizer", "粉碎机");
         addMachineToggleConfig("enableCompressor", "Compressor", "压缩机");

@@ -4,6 +4,7 @@ import com.modularmc.ker.KER;
 import com.modularmc.ker.api.recipe.FormsCombinedIngredient;
 import com.modularmc.ker.api.recipe.VirtualMiningRecipe;
 
+import dev.latvian.mods.kubejs.recipe.RecipeKey;
 import dev.latvian.mods.kubejs.recipe.component.IngredientComponent;
 import dev.latvian.mods.kubejs.recipe.component.ListRecipeComponent;
 import dev.latvian.mods.kubejs.recipe.component.NumberComponent;
@@ -11,18 +12,18 @@ import dev.latvian.mods.kubejs.recipe.component.RecipeComponent;
 import dev.latvian.mods.kubejs.recipe.component.StringComponent;
 import dev.latvian.mods.kubejs.recipe.schema.RecipeSchema;
 import dev.latvian.mods.kubejs.recipe.schema.RecipeSchemaRegistry;
+import dev.latvian.mods.kubejs.util.IntBounds;
 
 import java.util.List;
 
 /**
  * 七个数据包配方的 KubeJS schema。
  * <p>
- * 五台配方机器的 JSON 结构完全同构（{@code inputs} / {@code outputs} / {@code time}），差别只在
- * 序列化器接受的槽位数（pulverizer 1→4、compressor 2→1、psionicant 2→1、
- * induction_furnace 3→1、refiner 2→2），槽位补齐由 {@code FormsCombinedRecipeSerializer} 负责，
- * schema 不需要重复表达。第六个是生产端的 {@code engine_fuel}，第七个是虚空采掘
- * {@code virtual_mining}，结构各自另算，见 {@link #engineFuelSchema()} 与
- * {@link #virtualMiningSchema()}。
+ * 五台配方机器的 JSON 结构同构（{@code inputs} / {@code outputs} / {@code time}），但各自槽位上限不同：
+ * pulverizer 1→4、compressor 2→1、psionicant 2→1、induction_furnace 3→1、refiner 2→2。
+ * schema 通过列表 {@link IntBounds} 提前校验条目数，避免超出槽位的配方等到运行时才出问题。
+ * 第六个是生产端的 {@code engine_fuel}，第七个是虚空采掘 {@code virtual_mining}，
+ * 结构各自另算，见 {@link #engineFuelSchema()} 与 {@link #virtualMiningSchema()}。
  */
 public final class KERRecipeSchemas {
 
@@ -30,24 +31,35 @@ public final class KERRecipeSchemas {
     private static final ListRecipeComponent<FormsCombinedIngredient> INPUTS = INGREDIENT.asList();
     private static final ListRecipeComponent<FormsCombinedIngredient> OUTPUTS = INGREDIENT.asList();
     private static final ListRecipeComponent<VirtualMiningRecipe.ItemOutput> VIRTUAL_MINING_ITEM_OUTPUTS =
-            VirtualMiningItemOutputComponent.INSTANCE.asList();
+            VirtualMiningItemOutputComponent.INSTANCE.asList()
+                    .withBounds(IntBounds.of(0, VirtualMiningRecipe.MAX_ITEM_OUTPUTS));
     private static final ListRecipeComponent<VirtualMiningRecipe.FluidOutput> VIRTUAL_MINING_FLUID_OUTPUTS =
-            VirtualMiningFluidOutputComponent.INSTANCE.asList();
+            VirtualMiningFluidOutputComponent.INSTANCE.asList()
+                    .withBounds(IntBounds.of(0, VirtualMiningRecipe.MAX_FLUID_OUTPUTS));
+
+    /** 供 {@link VirtualMiningRecipeValidator} 读取跨字段约束，与 schema 注册使用同一组 key。 */
+    public static final RecipeKey<List<VirtualMiningRecipe.ItemOutput>> VIRTUAL_MINING_ITEM_OUTPUTS_KEY =
+            VIRTUAL_MINING_ITEM_OUTPUTS.otherKey("outputs").optional(List.of());
+    public static final RecipeKey<List<VirtualMiningRecipe.FluidOutput>> VIRTUAL_MINING_FLUID_OUTPUTS_KEY =
+            VIRTUAL_MINING_FLUID_OUTPUTS.otherKey("fluids").optional(List.of());
 
     public static void register(RecipeSchemaRegistry event) {
-        event.register(KER.id("pulverizer"), schema());
-        event.register(KER.id("compressor"), schema());
-        event.register(KER.id("psionicant"), schema());
-        event.register(KER.id("induction_furnace"), schema());
-        event.register(KER.id("refiner"), schema());
+        event.register(KER.id("pulverizer"), machineSchema(1, 4));
+        event.register(KER.id("compressor"), machineSchema(2, 1));
+        event.register(KER.id("psionicant"), machineSchema(2, 1));
+        event.register(KER.id("induction_furnace"), machineSchema(3, 1));
+        event.register(KER.id("refiner"), machineSchema(2, 2));
         event.register(KER.id("engine_fuel"), engineFuelSchema());
         event.register(KER.id("virtual_mining"), virtualMiningSchema());
     }
 
-    private static RecipeSchema schema() {
+    /**
+     * 五台配方机器共用结构，但各自声明输入/输出列表的最大条目数；至少需要 1 条输入与 1 条输出。
+     */
+    private static RecipeSchema machineSchema(int maxInputs, int maxOutputs) {
         return new RecipeSchema(
-                INPUTS.inputKey("inputs"),
-                OUTPUTS.outputKey("outputs"),
+                INPUTS.withBounds(IntBounds.of(1, maxInputs)).inputKey("inputs"),
+                OUTPUTS.withBounds(IntBounds.of(1, maxOutputs)).outputKey("outputs"),
                 NumberComponent.INT.otherKey("time"));
     }
 
@@ -81,9 +93,13 @@ public final class KERRecipeSchemas {
 
     /**
      * 虚空采掘：{@code upgrade} + 可选 {@code outputs} / {@code fluids} / {@code priority}。
-     * <p>约束由配方构造期校验：最多 9 条物品产出、2 条流体产出，至少一条产出；
-     * 物品数量 1..99，流体数量 &gt; 0，单条概率在 (0, 1]，所有条目概率之和不超过 1。
-     * 多个配方同时匹配同一张升级卡时先比较 {@code priority}（默认 0，越大越优先），
+     * <p>
+     * 列表上限由 schema 的列表 bounds 在解析时拦截：最多 9 条物品产出、2 条流体产出；
+     * 跨字段约束（至少一条产出、所有条目概率之和不超过 1）由
+     * {@link VirtualMiningRecipeValidator} 在加载期校验并抛出带配方 id 的明确错误。
+     * 单条产出的字段范围（物品数量 1..99、流体数量 &gt; 0、概率在 (0, 1]）由
+     * {@link VirtualMiningRecipe} 的记录构造器在解析时校验。
+     * 多个配方同时匹配同一张升级卡时先比较 {@code priority}（默认 0，越大越优），
      * 再按“精确物品触发优先于标签触发”排序。
      *
      * <pre>{@code
@@ -96,7 +112,8 @@ public final class KERRecipeSchemas {
      *   ],
      *   fluids: [
      *     { fluid: 'minecraft:water', amount: 1000, chance: 1.0 }
-     *   ]
+     *   ],
+     *   priority: 10
      * })
      * }</pre>
      *
@@ -106,9 +123,10 @@ public final class KERRecipeSchemas {
     private static RecipeSchema virtualMiningSchema() {
         return new RecipeSchema(
                 IngredientComponent.INGREDIENT.otherKey("upgrade"),
-                VIRTUAL_MINING_ITEM_OUTPUTS.otherKey("outputs").optional(List.of()),
-                VIRTUAL_MINING_FLUID_OUTPUTS.otherKey("fluids").optional(List.of()),
-                NumberComponent.INT.otherKey("priority").optional(0));
+                VIRTUAL_MINING_ITEM_OUTPUTS_KEY,
+                VIRTUAL_MINING_FLUID_OUTPUTS_KEY,
+                NumberComponent.INT.otherKey("priority").optional(0))
+                .postProcessor(VirtualMiningRecipeValidator.INSTANCE);
     }
 
     private KERRecipeSchemas() {}

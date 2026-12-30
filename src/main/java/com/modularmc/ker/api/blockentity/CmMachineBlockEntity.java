@@ -19,6 +19,8 @@ import com.modularmc.ker.common.item.upgrades.UpgradeCategory;
 import com.modularmc.ker.common.item.upgrades.UpgradeConstants;
 import com.modularmc.ker.common.item.upgrades.UpgradeEffect;
 import com.modularmc.ker.common.item.upgrades.UpgradeItem;
+import com.modularmc.ker.api.data.KERDataMaps;
+import com.modularmc.ker.api.data.MachineTuning;
 import com.modularmc.ker.config.ConfigHolder;
 import com.modularmc.ker.config.MachineConfigMath;
 import com.modularmc.ker.utils.SkyLightHelper;
@@ -466,7 +468,7 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         if (machineInitialised) return;
         machineInitialised = true;
 
-        if (initialEnergyStorage <= 0) initialEnergyStorage = MachineConfigMath.DEFAULT_BASE_ENERGY_CAPACITY;
+        if (initialEnergyStorage <= 0) initialEnergyStorage = MachineConfigMath.DEFAULT_ENERGY_CAPACITY;
         if (initialEnergyReceive <= 0) initialEnergyReceive = Math.max(initialEnergyStorage / 200, 1);
         if (initialEnergyExtract <= 0) initialEnergyExtract = Math.max(initialEnergyStorage / 200, 1);
         if (maxStorageEnergy <= 0) maxStorageEnergy = initialEnergyStorage;
@@ -591,6 +593,18 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
      * 引擎（发电端）与能量单元（充放电中转）的额定值属于产能/传输规格，不参与耗能倍率，
      * 否则同一份燃料或电池在倍率变化时会改变峰值功率或传输速率。
      */
+    /** 是否为引擎/发电类机器（产能倍率与产能接收上限适用于这些机器）。 */
+    public boolean isGenerationMachine() {
+        return switch (machineType()) {
+            case MachineType.GENERATOR,
+                 MachineType.ENGINE_SOLAR,
+                 MachineType.ENGINE_EXTRACTION,
+                 MachineType.ENGINE_METAL,
+                 MachineType.ENGINE_BIOMASS -> true;
+            default -> false;
+        };
+    }
+
     public boolean appliesGlobalEnergyMultiplier() {
         return switch (machineType()) {
             case MachineType.GENERATOR,
@@ -605,12 +619,39 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     }
 
     /**
-     * @return base FE/t with power multiplier and {@code machine.energyMultiplier} applied,
+     * 本机当前的数据包调优（{@code machine_tuning} DataMap）；没有条目时为全 1.0。
+     */
+    public MachineTuning machineTuning() {
+        if (level == null || isRemoved()) return MachineTuning.DEFAULT;
+        return KERDataMaps.tuning(getBlockState());
+    }
+
+    /** 全局容量倍率 × 本机 DataMap 容量倍率。 */
+    public double effectiveCapacityMultiplier() {
+        return MachineConfigMath.effectiveMultiplier(
+                ConfigHolder.baseEnergyCapacityMultiplier(), machineTuning().capacityMultiplier());
+    }
+
+    /** 全局耗能倍率 × 本机 DataMap 耗能倍率；引擎与能量单元不吃耗能倍率。 */
+    public double effectiveEnergyMultiplier() {
+        if (!appliesGlobalEnergyMultiplier()) return 1.0;
+        return MachineConfigMath.effectiveMultiplier(
+                ConfigHolder.energyMultiplier(), machineTuning().energyMultiplier());
+    }
+
+    /** 全局产能倍率 × 本机 DataMap 产能倍率；只对引擎有意义。 */
+    public double effectiveGenerationMultiplier() {
+        return MachineConfigMath.effectiveMultiplier(
+                ConfigHolder.generationMultiplier(), machineTuning().generationMultiplier());
+    }
+
+    /**
+     * @return base FE/t with power multiplier and effective consumption multiplier applied,
      *         WITHOUT batch/lockedB.
      */
     public int getActualEfficiency() {
         if (!appliesGlobalEnergyMultiplier()) return efficientIn;
-        return MachineConfigMath.scaleConsumption(efficientIn, ConfigHolder.energyMultiplier());
+        return MachineConfigMath.scaleConsumption(efficientIn, effectiveEnergyMultiplier());
     }
 
     public double getActualEfficiencyPercent() {
@@ -1181,8 +1222,9 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     /** heavy 段（升级/容量/面/范围重算）是否需要执行。 */
     private boolean baseDataDirty = true;
     /** 上次 heavy 段使用的 machine.* 配置值，用于感知配置热重载。 */
-    private int lastAppliedBaseEnergyCapacity = Integer.MIN_VALUE;
+    private double lastAppliedCapacityMultiplier = Double.NaN;
     private double lastAppliedEnergyMultiplier = Double.NaN;
+    private double lastAppliedGenerationMultiplier = Double.NaN;
     private int idleProbeCountdown = 0;
     /** 6 面是否存在物品主动面（IN 拉取 / OUT 推出）。 */
     private boolean hasActiveFace = false;
@@ -1331,14 +1373,18 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         refreshAutoYExtent();
         if (energyStorage == null) return;
 
-        // machine.* 配置热重载：baseEnergyCapacity 影响容量/速率，energyMultiplier 影响耗能，
-        // 任一变化都需要重算 heavy 段（容量、速率与镜像）。首次进入时也会触发一次。
-        int configuredBase = ConfigHolder.baseEnergyCapacity();
-        double configuredMultiplier = ConfigHolder.energyMultiplier();
-        if (configuredBase != lastAppliedBaseEnergyCapacity
-                || Double.compare(configuredMultiplier, lastAppliedEnergyMultiplier) != 0) {
-            lastAppliedBaseEnergyCapacity = configuredBase;
-            lastAppliedEnergyMultiplier = configuredMultiplier;
+        // machine.* 配置与数据包 machine_tuning 热重载：
+        // 容量倍率影响容量/速率，耗能倍率影响耗能端 FE/t，产能倍率影响引擎产出与燃料预算；
+        // 任一有效倍率变化都需要重算 heavy 段（容量、速率与镜像）。首次进入时也会触发一次。
+        double configuredCapacity = effectiveCapacityMultiplier();
+        double configuredEnergy = effectiveEnergyMultiplier();
+        double configuredGeneration = effectiveGenerationMultiplier();
+        if (Double.compare(configuredCapacity, lastAppliedCapacityMultiplier) != 0
+                || Double.compare(configuredEnergy, lastAppliedEnergyMultiplier) != 0
+                || Double.compare(configuredGeneration, lastAppliedGenerationMultiplier) != 0) {
+            lastAppliedCapacityMultiplier = configuredCapacity;
+            lastAppliedEnergyMultiplier = configuredEnergy;
+            lastAppliedGenerationMultiplier = configuredGeneration;
             wakeForConfig();
         }
 
@@ -1357,21 +1403,25 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
         applyUpgradeEffects();
 
         int theoreticalB = getTheoreticalBatchSize();
-        // 容量：base × 全局容量基准倍率 × 并行数 × 全局倍率 k × 扩充卡倍率
-        // 创造能量单元 initialEnergyStorage == Integer.MAX_VALUE，不参与 baseEnergyCapacity 缩放。
-        int configuredBaseCapacity = ConfigHolder.baseEnergyCapacity();
+        // 容量：base × 全局容量倍率 × 数据包本机倍率 × 并行数 × 全局倍率 k × 扩充卡倍率
+        // 创造能量单元 initialEnergyStorage == Integer.MAX_VALUE，不参与容量倍率缩放。
+        double configuredCapacityMultiplier = effectiveCapacityMultiplier();
         boolean scaleByBaseConfig = initialEnergyStorage != Integer.MAX_VALUE;
         int baseStorage = scaleByBaseConfig
-                ? MachineConfigMath.scaleCapacityFromBase(initialEnergyStorage, configuredBaseCapacity)
+                ? MachineConfigMath.scaleCapacity(initialEnergyStorage, configuredCapacityMultiplier)
                 : initialEnergyStorage;
         int baseReceive = scaleByBaseConfig
-                ? MachineConfigMath.scaleRateFromBase(initialEnergyReceive, configuredBaseCapacity)
+                ? MachineConfigMath.scaleRate(initialEnergyReceive, configuredCapacityMultiplier)
                 : initialEnergyReceive;
         int baseExtract = scaleByBaseConfig
-                ? MachineConfigMath.scaleRateFromBase(initialEnergyExtract, configuredBaseCapacity)
+                ? MachineConfigMath.scaleRate(initialEnergyExtract, configuredCapacityMultiplier)
                 : initialEnergyExtract;
         int effectiveStorage = scaledCapacity(baseStorage, energyCapacityMultiplier);
         int effectiveReceive = safeMultiply(baseReceive, theoreticalB);
+        if (isGenerationMachine()) {
+            // 产能倍率/功率升级提高单 tick 产出时，接收上限必须至少覆盖实际产出，否则产出会被储能入口截断。
+            effectiveReceive = Math.max(effectiveReceive, safeMultiply(getActualEfficiency(), theoreticalB));
+        }
         int effectiveExtract = Math.max(
                 safeMultiply(baseExtract, theoreticalB),
                 safeMultiply(efficientIn, theoreticalB));

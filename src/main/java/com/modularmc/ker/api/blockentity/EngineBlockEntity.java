@@ -5,6 +5,7 @@ import com.modularmc.ker.api.option.MachineType;
 import com.modularmc.ker.common.blockentity.EngineFuels;
 import com.modularmc.ker.common.blockentity.MatchFuel.FuelProfile;
 import com.modularmc.ker.common.gui.KERMachineBlockUIFactory;
+import com.modularmc.ker.config.MachineConfigMath;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -36,12 +37,14 @@ public abstract class EngineBlockEntity extends CmMachineBlockEntity {
     }
 
     /**
-     * 实际产出/耗能速率：引擎额定 × 升级功率倍率 × 配方 FE/t 修正。
+     * 实际产出/耗能速率：引擎额定 × 升级功率倍率 × 配方 FE/t 修正 × 产能倍率（全局配置 × 数据包本机调优）。
+     * 燃料总预算按同一产能倍率缩放，因此同一份燃料的总产能按倍率放大、燃烧时长保持不变。
      * 覆写给面板与产出共用同一口径，避免「面板 30、实际 20」的错位。
      */
     @Override
     public int getActualEfficiency() {
-        return Math.max(1, (int) Math.round(super.getActualEfficiency() * fuelRateMultiplier));
+        return Math.max(1, (int) Math.round(
+                super.getActualEfficiency() * fuelRateMultiplier * effectiveGenerationMultiplier()));
     }
 
     /** 当前燃料的 FE/t 修正倍率（1.0 = 按引擎额定）。 */
@@ -145,7 +148,9 @@ public abstract class EngineBlockEntity extends CmMachineBlockEntity {
             fuelStack.shrink(portions);
         }
         fuelRateMultiplier = profile.rateMultiplier();
-        fuel = safeMultiply(profile.budget(), portions);
+        // 燃料预算与产出功率按同一产能倍率缩放，总能量随倍率变化而燃烧时长不变。
+        fuel = MachineConfigMath.scaleGeneration(
+                safeMultiply(profile.budget(), portions), effectiveGenerationMultiplier());
         maxFuel = fuel;
         // 修正后的持续时间 = 本次装填的总能量 ÷ 实际产出率（已含升级功率倍率与并行运行数）。
         // 无升级时它就是配方的 durationTicks；装了倍率卡后按 Σpower 缩短。

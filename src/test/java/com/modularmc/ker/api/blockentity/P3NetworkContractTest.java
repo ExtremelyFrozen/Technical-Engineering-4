@@ -581,11 +581,11 @@ class P3NetworkContractTest {
         @Test
         void doBaseDataScalesStorageAndThroughputByTheoreticalB() throws Exception {
             var cmSrc = readMainSource(CM_SRC);
-            // 26.1.2 三类别模型：容量先按 machine.baseEnergyCapacity 的基准倍率缩放，
+            // 26.1.2 四类别模型：容量先按 machine.baseEnergyCapacityMultiplier 的全局倍率 × 数据包本机调优缩放，
             // 再走 scaledCapacity(..., 扩充倍率)（内部含并行数 × 全局倍率 k）；
-            // 吞吐（接收/抽取）按 baseEnergyCapacity 缩放后仍按 theoreticalB 放大。
-            assertTrue(cmSrc.contains("MachineConfigMath.scaleCapacityFromBase(initialEnergyStorage"),
-                    "P3-T6: doBaseData must apply machine.baseEnergyCapacity to storage");
+            // 吞吐（接收/抽取）按同一容量倍率缩放后仍按 theoreticalB 放大。
+            assertTrue(cmSrc.contains("MachineConfigMath.scaleCapacity(initialEnergyStorage, configuredCapacityMultiplier)"),
+                    "P3-T6: doBaseData must apply effective capacity multiplier to storage");
             assertTrue(cmSrc.contains("scaledCapacity(baseStorage, energyCapacityMultiplier)"),
                     "P3-T6: doBaseData must scale storage via scaledCapacity(baseStorage, energyCapacityMultiplier)");
             assertTrue(cmSrc.contains("safeMultiply(baseReceive, theoreticalB)"),

@@ -1,5 +1,6 @@
 package com.modularmc.ker;
 
+import com.modularmc.ker.api.data.KERDataMaps;
 import com.modularmc.ker.common.CommonProxy;
 import com.modularmc.ker.config.ConfigValidator;
 import com.modularmc.ker.config.KERConfig;
@@ -43,6 +44,7 @@ public class KER {
         // Validate loaded config values at common setup
         modBus.addListener(KER::onCommonSetup);
         modBus.addListener(KER::onClientSetup);
+        modBus.addListener(KERDataMaps::register);
 
         CommonProxy.init(modBus);
 
