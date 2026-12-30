@@ -46,6 +46,17 @@ public final class KERXeiApi {
         return category;
     }
 
+    /** 内置类别登记（由 KER 自身 XEI 集成调用，外部附属请用 {@link #registerCategory}）。 */
+    public static Category registerBuiltInCategory(String path, Identifier machineBlockId) {
+        Identifier id = KER.id(path);
+        Category existing = CATEGORIES.get(id);
+        if (existing != null && existing.builtIn()) return existing;
+        Category category = new Category(id, Component.translatable("kenergyengineering.jei.category." + path),
+                new net.minecraft.world.item.ItemStack(Items.FURNACE), machineBlockId, true);
+        CATEGORIES.put(id, category);
+        return category;
+    }
+
     public static Category registerCategory(Identifier id, Component title, net.minecraft.world.item.ItemStack icon) {
         return registerCategory(id, title, icon, null);
     }

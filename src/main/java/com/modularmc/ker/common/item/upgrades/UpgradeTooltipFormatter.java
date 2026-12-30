@@ -34,7 +34,22 @@ public final class UpgradeTooltipFormatter {
     private UpgradeTooltipFormatter() {}
 
     public static List<Component> format(UpgradeItem item) {
-        return format(item.getDefaultInstance(), item);
+        if (item == null) return List.of();
+        List<Component> lines = new ArrayList<>();
+        String path = regPathFor(item);
+        Component customTitle = item.customTitle();
+        if (customTitle != null) {
+            lines.add(customTitle.copy().withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        } else {
+            addTitle(lines, path);
+        }
+        if (item.category() == UpgradeCategory.TIER) {
+            addTier(lines, item.modifiers());
+        } else if (item.category() == UpgradeCategory.MODIFIER) {
+            addModifier(lines, item.modifiers());
+        }
+        addCardText(lines, item, path);
+        return lines;
     }
 
     /**

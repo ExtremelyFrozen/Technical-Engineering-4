@@ -212,14 +212,15 @@ public class KERJeiPlugin implements IModPlugin {
         if (!KER.Mods.isJEILoaded()) return;
 
         IGuiHelper helper = registration.getJeiHelpers().getGuiHelper();
+        com.modularmc.ker.integration.xei.KERXeiCategories.ensureRegistered();
 
         for (var data : buildCategories()) {
-            if (!machineEnabled(data.block)) continue;
+            if (!com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(data.id)) continue;
             var type = new mezz.jei.api.recipe.RecipeType<FormsCombinedRecipe>(data.id, FormsCombinedRecipe.class);
             registration.addRecipeCategories(new KERJeiCategory(helper, data.id, type, data.icon));
         }
 
-        if (machineEnabled(KERBlocks.MACHINE_SMELTER)) {
+        if (com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(SMELTER_SMELTING.getUid())) {
             registration.addRecipeCategories(
                     new SmelterJeiCategory(helper, KER.id("smelter_smelting"), SMELTER_SMELTING, smelterIcon()),
                     new SmelterJeiCategory(helper, KER.id("smelter_blasting"), SMELTER_BLASTING, smelterIcon()),
@@ -227,26 +228,26 @@ public class KERJeiPlugin implements IModPlugin {
             );
         }
 
-        if (machineEnabled(KERBlocks.ENGINE_EXTRACTION)) {
+        if (com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(EXTRACTOR_FUEL.getUid())) {
             registration.addRecipeCategories(
                     new EngineFuelCategory(helper, KER.id("extractor_fuel"), EXTRACTOR_FUEL,
                             engineIcon("extraction"),
                             KERBlocks.ENGINE_EXTRACTION.get().getName()));
         }
-        if (machineEnabled(KERBlocks.ENGINE_METAL)) {
+        if (com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(METALIZER_FUEL.getUid())) {
             registration.addRecipeCategories(
                     new EngineFuelCategory(helper, KER.id("metalizer_fuel"), METALIZER_FUEL,
                             engineIcon("metal"),
                             KERBlocks.ENGINE_METAL.get().getName()));
         }
-        if (machineEnabled(KERBlocks.ENGINE_BIOMASS)) {
+        if (com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(BIOMASS_FUEL.getUid())) {
             registration.addRecipeCategories(
                     new EngineFuelCategory(helper, KER.id("biomass_fuel"), BIOMASS_FUEL,
                             engineIcon("biomass"),
                             KERBlocks.ENGINE_BIOMASS.get().getName()));
         }
 
-        if (machineEnabled(KERBlocks.MACHINE_COOLER)) {
+        if (com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(COOLER_COOLANT.getUid())) {
             registration.addRecipeCategories(
                     new CoolantJeiCategory(helper, KER.id("cooler_coolant"), COOLER_COOLANT,
                             icon("machine_cooler"),
@@ -254,12 +255,12 @@ public class KERJeiPlugin implements IModPlugin {
             );
         }
 
-        if (machineEnabled(KERBlocks.MACHINE_QUARRY)) {
+        if (com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(VIRTUAL_MINING.getUid())) {
             registration.addRecipeCategories(
                     new VirtualMiningJeiCategory(helper, icon("machine_quarry"))
             );
         }
-        if (machineEnabled(KERBlocks.MACHINE_CONDENSER)) {
+        if (com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(MATTER_CONDENSER_CATALYSTS.getUid())) {
             registration.addRecipeCategories(
                     new MatterCondenserCatalystJeiCategory(helper, icon("machine_matter_condenser"))
             );
@@ -327,16 +328,16 @@ public class KERJeiPlugin implements IModPlugin {
         if (machineEnabled(KERBlocks.ENGINE_EXTRACTION)) {
             registration.addRecipes(EXTRACTOR_FUEL, dedupSorted(extractorRecipes, byItemIdThenComponents));
         }
-        if (machineEnabled(KERBlocks.ENGINE_METAL)) {
+        if (com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(METALIZER_FUEL.getUid())) {
             registration.addRecipes(METALIZER_FUEL, dedupSorted(metalizerRecipes, byItemIdThenComponents));
         }
-        if (machineEnabled(KERBlocks.ENGINE_BIOMASS)) {
+        if (com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(BIOMASS_FUEL.getUid())) {
             registration.addRecipes(BIOMASS_FUEL, dedupSorted(biomassRecipes, byItemIdThenComponents));
         }
 
         Comparator<CoolantRecipe> coolantSortKey = Comparator.comparing(
                 (CoolantRecipe r) -> r.ingredients().get(0).getItem().toString());
-        if (machineEnabled(KERBlocks.MACHINE_COOLER)) {
+        if (com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(COOLER_COOLANT.getUid())) {
             registration.addRecipes(COOLER_COOLANT, dedupCoolants(coolantRecipes, coolantSortKey));
         }
 
@@ -652,13 +653,13 @@ public class KERJeiPlugin implements IModPlugin {
         if (machineEnabled(KERBlocks.ENGINE_EXTRACTION)) {
             registration.addRecipeCatalyst(engineIcon("extraction"), EXTRACTOR_FUEL);
         }
-        if (machineEnabled(KERBlocks.ENGINE_METAL)) {
+        if (com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(METALIZER_FUEL.getUid())) {
             registration.addRecipeCatalyst(engineIcon("metal"), METALIZER_FUEL);
         }
-        if (machineEnabled(KERBlocks.ENGINE_BIOMASS)) {
+        if (com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(BIOMASS_FUEL.getUid())) {
             registration.addRecipeCatalyst(engineIcon("biomass"), BIOMASS_FUEL);
         }
-        if (machineEnabled(KERBlocks.MACHINE_COOLER)) {
+        if (com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(COOLER_COOLANT.getUid())) {
             registration.addRecipeCatalyst(icon("machine_cooler"), COOLER_COOLANT);
         }
         if (machineEnabled(KERBlocks.MACHINE_QUARRY)) {

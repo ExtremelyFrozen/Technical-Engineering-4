@@ -1,9 +1,24 @@
 {
   "values": [
-    "allthemodium:allthemodium_ore",
-    "allthemodium:allthemodium_slate_ore",
-    "allthemodium:unobtainium_ore",
-    "allthemodium:vibranium_ore",
-    "allthemodium:other_vibranium_ore"
+    {
+      "id": "allthemodium:allthemodium_ore",
+      "required": false
+    },
+    {
+      "id": "allthemodium:allthemodium_slate_ore",
+      "required": false
+    },
+    {
+      "id": "allthemodium:unobtainium_ore",
+      "required": false
+    },
+    {
+      "id": "allthemodium:vibranium_ore",
+      "required": false
+    },
+    {
+      "id": "allthemodium:other_vibranium_ore",
+      "required": false
+    }
   ]
 }

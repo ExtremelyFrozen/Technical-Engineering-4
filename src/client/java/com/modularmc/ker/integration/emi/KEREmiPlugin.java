@@ -102,6 +102,7 @@ public class KEREmiPlugin implements EmiPlugin {
 
     @Override
     public void register(EmiRegistry registry) {
+        com.modularmc.ker.integration.xei.KERXeiCategories.ensureRegistered();
         // 进度条按「显示用途」键或直接点击都能打开本机器配方页：把机器方块物品交给 EMI 的 stack 查询。
         MachineProgressShortcut.register(PROGRESS_USES_BINDER, EmiProgressShortcutBinder::openUses);
         // 管道黑白名单等元素可接收 EMI 拖入物品，桥本身不含 EMI 类型。
@@ -138,7 +139,7 @@ public class KEREmiPlugin implements EmiPlugin {
                     KER.MOD_ID);
         }
         // 熔炼机使用原版 RecipeType.SMELTING。
-        if (machineEnabled(KERBlocks.MACHINE_SMELTER)) {
+        if (com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(KER.id("smelter_smelting"))) {
             registry.addWorkstation(dev.emi.emi.api.recipe.VanillaEmiRecipeCategories.SMELTING,
                     dev.emi.emi.api.stack.EmiStack.of(new ItemStack(KERBlocks.MACHINE_SMELTER.get())));
         }
@@ -154,7 +155,7 @@ public class KEREmiPlugin implements EmiPlugin {
 
     /** 冷却器冷却剂页：与 JEI 相同，扫描所有物品的 c:coolants 标签。 */
     private void registerCoolantCategories(EmiRegistry registry) {
-        if (!machineEnabled(KERBlocks.MACHINE_COOLER)) return;
+        if (!com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(KER.id("cooler_coolant"))) return;
         var iconStack = new ItemStack(KERBlocks.MACHINE_COOLER.get());
         var icon = icon(iconStack);
         var category = new KEREmiCategory(KER.id("cooler_coolant"), icon,
@@ -181,7 +182,7 @@ public class KEREmiPlugin implements EmiPlugin {
 
     /** 虚拟采掘页：读取数据包 virtual_mining 配方，供 EMI 继承 JEI 同源页面。 */
     private void registerVirtualMiningCategories(EmiRegistry registry) {
-        if (!machineEnabled(KERBlocks.MACHINE_QUARRY)) return;
+        if (!com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(KER.id("virtual_mining"))) return;
         var iconStack = new ItemStack(KERBlocks.MACHINE_QUARRY.get());
         var icon = icon(iconStack);
         var category = new KEREmiCategory(KER.id("virtual_mining"), icon,
@@ -203,7 +204,7 @@ public class KEREmiPlugin implements EmiPlugin {
      * 超过 27 组自动拆分多页，与 JEI 页面保持一致。
      */
     private void registerMatterCondenserCatalystCategories(EmiRegistry registry) {
-        if (!machineEnabled(KERBlocks.MACHINE_CONDENSER)) return;
+        if (!com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(KER.id("matter_condenser_catalysts"))) return;
         var iconStack = new ItemStack(KERBlocks.MACHINE_CONDENSER.get());
         var icon = icon(iconStack);
         var category = new KEREmiCategory(KER.id("matter_condenser_catalysts"), icon,
@@ -287,7 +288,7 @@ public class KEREmiPlugin implements EmiPlugin {
      * 为物质结晶器注册信息页：机器方块、奇异物质与液态奇异物质桶共用催化剂 + 能量换流体的链路说明。
      */
     private static void registerCondenserInfo(EmiRegistry registry) {
-        if (!machineEnabled(KERBlocks.MACHINE_CONDENSER)) return;
+        if (!com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(KER.id("matter_condenser_catalysts"))) return;
         List<Component> lines = CondenserBlockEntity.infoPages();
         if (lines.isEmpty()) return;
         List<EmiIngredient> targets = new java.util.ArrayList<>();
@@ -304,7 +305,7 @@ public class KEREmiPlugin implements EmiPlugin {
     private void registerMachineCategories(EmiRegistry registry) {
         KER.LOGGER.debug("[EMI] Registering KER EMI plugin with {} categories", CATEGORIES.size());
         for (var def : CATEGORIES) {
-            if (!machineEnabled(def.block())) continue;
+            if (!com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(def.id())) continue;
             var iconStack = def.iconStack().get();
             var icon = icon(iconStack);
             var category = new KEREmiCategory(def.id(), icon);
@@ -345,7 +346,7 @@ public class KEREmiPlugin implements EmiPlugin {
     }
 
     private void registerSmelterCategories(EmiRegistry registry, net.minecraft.world.item.crafting.RecipeMap recipeMap) {
-        if (!machineEnabled(KERBlocks.MACHINE_SMELTER)) return;
+        if (!com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(KER.id("smelter_smelting"))) return;
         record SmelterDef(Identifier id,
                           net.minecraft.world.item.crafting.RecipeType<? extends net.minecraft.world.item.crafting.AbstractCookingRecipe> builtinType) {}
 

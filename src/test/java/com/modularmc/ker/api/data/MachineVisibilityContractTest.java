@@ -57,11 +57,12 @@ class MachineVisibilityContractTest {
     @Test
     void emiHidesDisabledMachineCategoriesRecipesAndItems() throws Exception {
         String plugin = read("src/client/java/com/modularmc/ker/integration/emi/KEREmiPlugin.java");
-        assertTrue(plugin.contains("if (!machineEnabled(def.block())) continue;"));
+        assertTrue(plugin.contains("KERXeiCategories.ensureRegistered()"));
+        assertTrue(plugin.contains("if (!com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(def.id())) continue;"));
         assertTrue(plugin.contains("registry.removeEmiStacks(EmiStack.of(new ItemStack(block)))"));
-        assertTrue(plugin.contains("if (!machineEnabled(KERBlocks.MACHINE_COOLER)) return;"));
-        assertTrue(plugin.contains("if (!machineEnabled(KERBlocks.MACHINE_QUARRY)) return;"));
-        assertTrue(plugin.contains("if (!machineEnabled(KERBlocks.MACHINE_CONDENSER)) return;"));
+        assertTrue(plugin.contains("if (!com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(KER.id(\"cooler_coolant\"))) return;"));
+        assertTrue(plugin.contains("if (!com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(KER.id(\"virtual_mining\"))) return;"));
+        assertTrue(plugin.contains("if (!com.modularmc.ker.api.xei.KERXeiApi.isCategoryVisible(KER.id(\"matter_condenser_catalysts\"))) return;"));
         assertTrue(plugin.contains("machineEnabled(KERBlocks.ENGINE_EXTRACTION)"));
     }
 }
