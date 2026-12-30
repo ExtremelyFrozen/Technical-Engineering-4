@@ -19,7 +19,7 @@ dependencies {
 }
 ```
 
-外部独立附属工程可将构建好的主模组 jar 放入 `libs/` 后以 `compileOnly files('libs/kenergyengineering-1.21.1-21.4.1.5.jar')` 引入（当前项目未发布公共 Maven 坐标，以实际构建产物文件名为准），并保留自己的 NeoForge / Mixin 开发依赖。
+外部独立附属工程可将构建好的主模组 jar 放入 `libs/` 后以 `compileOnly files('libs/kenergyengineering-1.21.1-21.4.2.0.jar')` 引入（当前项目未发布公共 Maven 坐标，以实际构建产物文件名为准），并保留自己的 NeoForge / Mixin 开发依赖。
 
 ## API 入口清单
 

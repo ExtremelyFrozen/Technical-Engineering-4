@@ -10,7 +10,7 @@
 
 ## 示例包
 
-仓库的 [`examples/README.md`](https://github.com/ExtremelyFrozen/Technical-Engineering-4/blob/xingluo_dev_1.21.1/examples/README.md) 对应三套可直接使用的示例：
+仓库的 [`examples/README.md`](https://github.com/ExtremelyFrozen/Technical-Engineering-4/blob/1.21/examples/README.md) 对应三套可直接使用的示例：
 
 - `examples/player-config-datapack/`：机器数值与档位数据包覆写示例
 - `examples/kubejs/`：KubeJS start/server 脚本示例
@@ -18,6 +18,6 @@
 
 ## 快速排错
 
-1. 先确认主模组版本与 Minecraft / NeoForge 版本匹配（1.21.1 / NeoForge 21.1.243，当前模组版本 21.4.1.5）。
+1. 先确认主模组版本与 Minecraft / NeoForge 版本匹配（1.21.1 / NeoForge 21.1.243，当前模组版本 21.4.2.0）。
 2. 机器异常时先看 `config/te4-config.toml`：`machine.disabledMachines` 是否列出了该机器 id 或方块 id，倍率配置是否越界。
 3. 数据包改机器数值后执行 `/reload`；改线缆/频道/冷却剂档位定义后需退出世界重进或重启服务器。加载失败时查看日志里 `machine_stats` / 档位相关异常，修好非法字段后重新加载。
