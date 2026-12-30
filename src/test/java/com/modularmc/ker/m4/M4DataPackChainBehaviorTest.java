@@ -85,6 +85,8 @@ class M4DataPackChainBehaviorTest {
     void examplePackMetadataAndCoolantTagArePresent() throws IOException {
         JsonObject meta = readJson(PACK.resolve("pack.mcmeta"));
         assertEquals(81, meta.getAsJsonObject("pack").get("pack_format").getAsInt());
+        assertTrue(meta.getAsJsonObject("pack").has("supported_formats"),
+                "format-81 packs need supported_formats to avoid a pack metadata warning");
         JsonObject tag = readJson(PACK.resolve("data/c/tags/item/coolants.json"));
         boolean hasIce = false;
         for (JsonElement e : tag.getAsJsonArray("values")) {

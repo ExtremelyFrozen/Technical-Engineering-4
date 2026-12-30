@@ -6,7 +6,7 @@
 
 | 目录 | 用途 | 使用方式 |
 |---|---|---|
-| `player-config-datapack/` | 玩家配置/整合包调参数据包示例 | 复制到存档 `datapacks/` 并在游戏内 `/reload` 或 `/datapack enable` |
+| `player-config-datapack/` | 玩家配置/整合包调参数据包示例 | 复制到存档 `datapacks/` 并启用；机器数值 `/reload` 即可，档位定义需退出重进世界/重启服务器（`/reload` 不刷新档位注册表） |
 | `kubejs/` | KubeJS 轻度魔改示例 | 将 `startup_scripts/` 与 `server_scripts/` 复制到 `kubejs/` 对应目录 |
 | `addon/` | 附属模组最小可编译示例工程 | 在仓库根执行 `./gradlew :examples:addon:compileJava` |
 

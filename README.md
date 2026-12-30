@@ -17,3 +17,12 @@ cd Technical-Engineering-4-1.21.1
 cd Technical-Engineering-4-26.1.2
 ./gradlew build
 ```
+
+## 文档与示例（26.1.2）
+
+- GitHub Wiki：<https://github.com/ExtremelyFrozen/Technical-Engineering-4/wiki>（未初始化时可直接阅读仓库内的 wiki 源稿）
+- Wiki 源稿：[`wiki/Home.md`](wiki/Home.md)
+  - [玩家配置](wiki/Player-Config.md)
+  - [KubeJS 轻度魔改](wiki/KubeJS-Modding.md)
+  - [附属模组开发](wiki/Addon-Development.md)
+- 三链路示例包：[`examples/README.md`](examples/README.md)（玩家配置数据包、KubeJS 脚本、可编译附属示例子工程）
