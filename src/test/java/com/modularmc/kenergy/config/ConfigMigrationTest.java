@@ -56,6 +56,43 @@ class ConfigMigrationTest {
     }
 
     @Test
+    void legacyEnableKeysMergeIntoExistingDisabledList() throws Exception {
+        Path config = dir.resolve("te4-config.toml");
+        String original = "[machine]\n" + "\tdisabledMachines = [\"existing:machine\"]\n" + "\tenergyMultiplier = 1.0\n" + "\tenableRefiner = false\n" + "\tenablePulverizer = true\n" + "\tenableCompressor = false\n";
+        Files.writeString(config, original);
+
+        assertTrue(ConfigMigration.migrateLegacyMachineEnableKeys(config));
+
+        String migrated = Files.readString(config);
+        assertTrue(migrated.contains(
+                "\tdisabledMachines = [\"existing:machine\", \"kenergyengineering:machine_refiner\", \"kenergyengineering:machine_compressor\"]"),
+                migrated);
+        assertFalse(migrated.contains("enableRefiner"), migrated);
+        assertFalse(migrated.contains("enablePulverizer"), migrated);
+        assertFalse(migrated.contains("enableCompressor"), migrated);
+        assertEquals(original, Files.readString(dir.resolve("te4-config.toml.bak")));
+
+        String stable = Files.readString(config);
+        assertFalse(ConfigMigration.migrateLegacyMachineEnableKeys(config));
+        assertEquals(stable, Files.readString(config));
+    }
+
+    @Test
+    void legacyEnableKeysInsertDisabledListWhenAbsent() throws Exception {
+        Path config = dir.resolve("te4-config.toml");
+        Files.writeString(config, "[machine]\n" + "\tenablePulverizer = false\n" + "\tenergyMultiplier = 1.0\n");
+
+        assertTrue(ConfigMigration.migrateLegacyMachineEnableKeys(config));
+
+        String migrated = Files.readString(config);
+        assertTrue(migrated.contains(
+                "\tdisabledMachines = [\"kenergyengineering:machine_pulverizer\"]\n" + "\tenergyMultiplier = 1.0\n"),
+                migrated);
+        assertFalse(migrated.contains("enablePulverizer"), migrated);
+        assertFalse(ConfigMigration.migrateLegacyMachineEnableKeys(config));
+    }
+
+    @Test
     void conversionClampsToNewRangeAndFormatsWithDecimal() throws Exception {
         Path config = dir.resolve("te4-config.toml");
         Files.writeString(config, "[machine]\nbaseEnergyCapacity = 1_000_000_000\n");

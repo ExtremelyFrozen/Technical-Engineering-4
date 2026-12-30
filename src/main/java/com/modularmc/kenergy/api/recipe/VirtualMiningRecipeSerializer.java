@@ -1,10 +1,12 @@
 package com.modularmc.kenergy.api.recipe;
 
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 
@@ -36,12 +38,25 @@ import java.util.List;
  */
 public final class VirtualMiningRecipeSerializer implements RecipeSerializer<VirtualMiningRecipe> {
 
-    /** 1.21.1 的 Ingredient.CODEC 只接受对象/数组；这里同时接受与 26.1.2 相同的字符串写法。 */
-    private static final Codec<Ingredient> FLEXIBLE_INGREDIENT = Codec.either(ResourceLocation.CODEC, Ingredient.CODEC)
+    /**
+     * 1.21.1 的 Ingredient.CODEC 只接受对象/数组；这里同时接受与 26.1.2 相同的字符串写法，
+     * 并允许 {@code "#namespace:path"} 形式的物品标签字符串。
+     */
+    public static final Codec<Ingredient> FLEXIBLE_INGREDIENT = Codec.either(Codec.STRING, Ingredient.CODEC)
             .xmap(either -> either.map(
-                    id -> BuiltInRegistries.ITEM.getOptional(id).map(Ingredient::of).orElse(Ingredient.EMPTY),
+                    VirtualMiningRecipeSerializer::parseIngredientString,
                     ingredient -> ingredient),
                     Either::right);
+
+    private static Ingredient parseIngredientString(String raw) {
+        String text = raw.trim();
+        if (text.startsWith("#")) {
+            ResourceLocation tagId = ResourceLocation.tryParse(text.substring(1));
+            return tagId == null ? Ingredient.EMPTY : Ingredient.of(TagKey.create(Registries.ITEM, tagId));
+        }
+        ResourceLocation id = ResourceLocation.tryParse(text);
+        return id == null ? Ingredient.EMPTY : BuiltInRegistries.ITEM.getOptional(id).map(Ingredient::of).orElse(Ingredient.EMPTY);
+    }
 
     public static final MapCodec<VirtualMiningRecipe.ItemOutput> ITEM_OUTPUT_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             FLEXIBLE_INGREDIENT.fieldOf("item").forGetter(VirtualMiningRecipe.ItemOutput::ingredient),

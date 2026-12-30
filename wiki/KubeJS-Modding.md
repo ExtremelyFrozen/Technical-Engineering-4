@@ -81,6 +81,27 @@ StartupEvents.registry('item', event => {
 - `virtual_mining` 候选匹配优先级：`priority` 数值越大越先匹配；同优先级下精确物品优先于标签；再相同保持数据包顺序。
 - 升级定义引用未注册通道、非法数值等属于严格加载错误，会在 `/reload` 时直接失败并打印升级 id/通道；修好数据包后重新 `/reload`。
 
+### 虚拟采掘配方示例
+
+```js
+ServerEvents.recipes(event => {
+  event.custom({
+    type: 'kenergyengineering:virtual_mining',
+    upgrade: 'kenergyengineering:ice_levelup', // 也可写 { item: '...' }、{ tag: '...' } 或数组
+    outputs: [
+      { item: 'minecraft:ice', count: 2, chance: 0.5 },
+      { item: '#c:gems/diamond', count: 1, chance: 0.0625 }
+    ],
+    fluids: [
+      { fluid: 'minecraft:water', amount: 250, chance: 0.25 }
+    ],
+    priority: 10
+  }).id('ker_example:virtual_ice')
+})
+```
+
+`outputs` 最多 9 条、`fluids` 最多 2 条，所有 `chance` 之和不能超过 1；`priority` 越大越先匹配。
+
 完整可加载示例见仓库：
 
 - `examples/kubejs/startup_scripts/ker_examples_startup.js`

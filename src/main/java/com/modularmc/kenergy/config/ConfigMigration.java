@@ -65,6 +65,8 @@ public final class ConfigMigration {
             boolean inMachine = false;
             boolean sawLegacy = false;
             int insertAt = -1;
+            int existingDisabledAt = -1;
+            String machineIndent = "";
             for (String line : lines) {
                 String trimmed = line.trim();
                 if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
@@ -74,28 +76,33 @@ public final class ConfigMigration {
                     continue;
                 }
                 if (inMachine) {
-                    Matcher m = Pattern.compile("^\\s*(enable[A-Za-z]+)\\s*=\\s*(true|false)\\s*(?:#.*)?$").matcher(line);
-                    if (m.matches() && LEGACY_MACHINE_ENABLE_KEYS.containsKey(m.group(1))) {
+                    Matcher m = Pattern.compile("^(\\s*)(enable[A-Za-z]+)\\s*=\\s*(true|false)\\s*(?:#.*)?$").matcher(line);
+                    if (m.matches() && LEGACY_MACHINE_ENABLE_KEYS.containsKey(m.group(2))) {
                         sawLegacy = true;
-                        if ("false".equals(m.group(2))) {
-                            disabled.add(LEGACY_MACHINE_ENABLE_KEYS.get(m.group(1)));
+                        machineIndent = m.group(1);
+                        if ("false".equals(m.group(3))) {
+                            disabled.add(LEGACY_MACHINE_ENABLE_KEYS.get(m.group(2)));
                         }
                         continue;
                     }
-                    Matcher existing = Pattern.compile("^\\s*disabledMachines\\s*=\\s*\\[(.*?)]\\s*(?:#.*)?$").matcher(line);
+                    Matcher existing = Pattern.compile("^(\\s*)disabledMachines\\s*=\\s*\\[(.*?)]\\s*(?:#.*)?$").matcher(line);
                     if (existing.matches()) {
-                        Matcher value = Pattern.compile("\"([^\"]+)\"").matcher(existing.group(1));
+                        machineIndent = existing.group(1);
+                        Matcher value = Pattern.compile("\"([^\"]+)\"").matcher(existing.group(2));
                         while (value.find()) disabled.add(value.group(1));
-                        output.add("disabledMachines = " + formatStringList(disabled));
-                        insertAt = -1; // already written in place
+                        existingDisabledAt = output.size();
+                        output.add(line);
                         continue;
                     }
                 }
                 output.add(line);
             }
             if (!sawLegacy) return false;
-            if (insertAt >= 0) {
-                output.add(insertAt, "disabledMachines = " + formatStringList(disabled));
+            String disabledLine = machineIndent + "disabledMachines = " + formatStringList(disabled);
+            if (existingDisabledAt >= 0) {
+                output.set(existingDisabledAt, disabledLine);
+            } else if (insertAt >= 0) {
+                output.add(insertAt, disabledLine);
             }
             String updated = String.join("\n", output);
             Path backup = backupPath(configFile);

@@ -142,7 +142,7 @@ public final class KERRecipeSchemas {
      */
     private static RecipeSchema virtualMiningSchema() {
         return new RecipeSchema(
-                IngredientComponent.INGREDIENT.instance().otherKey("upgrade"),
+                VirtualMiningUpgradeComponent.INSTANCE.otherKey("upgrade"),
                 VIRTUAL_MINING_ITEM_OUTPUTS_KEY,
                 VIRTUAL_MINING_FLUID_OUTPUTS_KEY,
                 NumberComponent.INT.otherKey("priority").optional(0))

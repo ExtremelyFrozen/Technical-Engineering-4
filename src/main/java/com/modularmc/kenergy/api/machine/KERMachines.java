@@ -2,6 +2,7 @@ package com.modularmc.kenergy.api.machine;
 
 import com.modularmc.kenergy.KER;
 import com.modularmc.kenergy.api.data.KERDataMaps;
+import com.modularmc.kenergy.api.data.MachineAvailability;
 import com.modularmc.kenergy.api.option.MachineType;
 
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -9,6 +10,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Collection;
@@ -132,9 +134,19 @@ public final class KERMachines {
         return ref.equalsIgnoreCase(legacyCategory);
     }
 
-    /** 统一启停判定：内置/附属机器均走配置 disabledMachines。 */
+    /**
+     * 统一启停判定：配置 {@code machine.disabledMachines} 与数据包
+     * {@code machine_tuning.enabled} 任一关闭都视为禁用。
+     */
     public static boolean isMachineEnabled(MachineDefinition definition) {
-        return definition != null && com.modularmc.kenergy.config.ConfigHolder.enableMachine(definition);
+        if (definition == null) return false;
+        if (definition.blockId() != null) {
+            Block block = BuiltInRegistries.BLOCK.get(definition.blockId());
+            if (block != null && block != Blocks.AIR) {
+                return MachineAvailability.isEnabled(block);
+            }
+        }
+        return com.modularmc.kenergy.config.ConfigHolder.enableMachine(definition);
     }
 
     public static MachineMetadata metadataOverride(Block block) {

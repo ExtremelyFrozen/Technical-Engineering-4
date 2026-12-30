@@ -18,7 +18,7 @@ class VirtualMiningSchemaContractTest {
     void virtualMiningSchema_isRegisteredAndComponentsWired() throws Exception {
         String schemas = Files.readString(KJS_DIR.resolve("KERRecipeSchemas.java"));
         assertTrue(schemas.contains("event.register(KER.id(\"virtual_mining\"), virtualMiningSchema())"));
-        assertTrue(schemas.contains("IngredientComponent.INGREDIENT.instance().otherKey(\"upgrade\")"));
+        assertTrue(schemas.contains("VirtualMiningUpgradeComponent.INSTANCE.otherKey(\"upgrade\")"));
         assertTrue(schemas.contains("VIRTUAL_MINING_ITEM_OUTPUTS_KEY"));
         assertTrue(schemas.contains("VIRTUAL_MINING_FLUID_OUTPUTS_KEY"));
         assertTrue(schemas.contains("NumberComponent.INT.otherKey(\"priority\").optional(0)"));
@@ -28,12 +28,18 @@ class VirtualMiningSchemaContractTest {
 
         String plugin = Files.readString(KJS_DIR.resolve("KERKubeJSPlugin.java"));
         // 1.21.1 KubeJS 的组件注册事件只有 register(RecipeComponentType)，没有 unit(...) 重载。
+        assertTrue(plugin.contains("event.register(VirtualMiningUpgradeComponent.TYPE)"));
         assertTrue(plugin.contains("event.register(VirtualMiningItemOutputComponent.TYPE)"));
         assertTrue(plugin.contains("event.register(VirtualMiningFluidOutputComponent.TYPE)"));
         assertTrue(plugin.contains("registry.register(VirtualMiningRecipeValidator.TYPE)"));
 
+        assertTrue(Files.exists(KJS_DIR.resolve("VirtualMiningUpgradeComponent.java")));
         assertTrue(Files.exists(KJS_DIR.resolve("VirtualMiningItemOutputComponent.java")));
         assertTrue(Files.exists(KJS_DIR.resolve("VirtualMiningFluidOutputComponent.java")));
+        String serializer = Files.readString(Path.of(
+                "src/main/java/com/modularmc/kenergy/api/recipe/VirtualMiningRecipeSerializer.java"));
+        assertTrue(serializer.contains("Codec.STRING"), "upgrade/output item must also accept plain id strings");
+        assertTrue(serializer.contains("startsWith(\"#\")"), "string ingredients must accept #tag syntax");
         String validator = Files.readString(KJS_DIR.resolve("VirtualMiningRecipeValidator.java"));
         assertTrue(validator.contains("at least one output is required"));
         assertTrue(validator.contains("chance sum must be <= 1.0"));
