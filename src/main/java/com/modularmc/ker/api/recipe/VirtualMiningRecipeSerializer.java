@@ -49,7 +49,8 @@ public final class VirtualMiningRecipeSerializer {
     public static final MapCodec<VirtualMiningRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Ingredient.CODEC.fieldOf("upgrade").forGetter(VirtualMiningRecipe::upgrade),
             ITEM_OUTPUT_CODEC.codec().listOf().optionalFieldOf("outputs", List.of()).forGetter(VirtualMiningRecipe::itemOutputs),
-            FLUID_OUTPUT_CODEC.codec().listOf().optionalFieldOf("fluids", List.of()).forGetter(VirtualMiningRecipe::fluidOutputs))
+            FLUID_OUTPUT_CODEC.codec().listOf().optionalFieldOf("fluids", List.of()).forGetter(VirtualMiningRecipe::fluidOutputs),
+            Codec.INT.optionalFieldOf("priority", 0).forGetter(VirtualMiningRecipe::priority))
             .apply(instance, VirtualMiningRecipe::new));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, VirtualMiningRecipe.ItemOutput> ITEM_OUTPUT_STREAM = StreamCodec.composite(
@@ -73,6 +74,7 @@ public final class VirtualMiningRecipeSerializer {
             Ingredient.CONTENTS_STREAM_CODEC, VirtualMiningRecipe::upgrade,
             ByteBufCodecs.collection(ArrayList::new, ITEM_OUTPUT_STREAM), VirtualMiningRecipe::itemOutputs,
             ByteBufCodecs.collection(ArrayList::new, FLUID_OUTPUT_STREAM), VirtualMiningRecipe::fluidOutputs,
+            ByteBufCodecs.VAR_INT, VirtualMiningRecipe::priority,
             VirtualMiningRecipe::new);
 
     private VirtualMiningRecipeSerializer() {}

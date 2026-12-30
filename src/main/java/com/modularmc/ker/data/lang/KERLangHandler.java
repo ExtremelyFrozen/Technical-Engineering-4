@@ -167,6 +167,7 @@ public final class KERLangHandler {
         // 术语口径：卡面只写真正被声明的量——运行速度（+N）、运行耗时（±n%）、
         // 运行功率（FE/t）、并行运行数。没有变化的维度不生成整行。
         add("upgrade_tip.batch.add", "Parallel runs %s", "并行运行 %s");
+        add("machine_disabled", "This machine is disabled in the server config", "这台机器已在服务端配置中禁用");
         add("upgrade_tip.photosyn.fe", "Photosynthetic power %s FE/t", "光合供能 %s FE/t");
         add("upgrade_tip.range.mult", "Working radius x%s", "工作范围半径 x%s");
         add("upgrade_tip.potion.amplifier", "Potion effect level %s", "药水效果等级 %s");

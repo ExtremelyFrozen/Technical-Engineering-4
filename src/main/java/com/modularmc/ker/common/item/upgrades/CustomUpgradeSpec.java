@@ -25,7 +25,28 @@ public record CustomUpgradeSpec(
         family = family == null ? "kubejs" : family;
         tier = Math.max(1, tier);
         effect = effect == null ? UpgradeEffect.NONE : effect;
+        if (category == UpgradeCategory.SPECIALIZATION) {
+            if (!isNoneEffect(effect)) {
+                throw new IllegalArgumentException(
+                        "SPECIALIZATION upgrades cannot declare numerical effect channels; use MODIFIER/TIER instead");
+            }
+            if (maxPerMachine > 1) {
+                throw new IllegalArgumentException("SPECIALIZATION upgrades are unique per machine; maxPerMachine must be 0 or 1");
+            }
+            maxPerMachine = 1;
+        } else if (maxPerMachine < 0) {
+            throw new IllegalArgumentException("maxPerMachine must be >= 0 (0 = category default), got " + maxPerMachine);
+        }
         onlyMachines = onlyMachines == null ? Set.of() : Set.copyOf(onlyMachines);
         excludeMachines = excludeMachines == null ? Set.of() : Set.copyOf(excludeMachines);
+    }
+
+    private static boolean isNoneEffect(UpgradeEffect effect) {
+        return effect.power() == 1.0
+                && effect.speed() == 0
+                && effect.duration() == 1.0
+                && effect.batch() == 0
+                && effect.energyCapacity() == 1.0
+                && effect.fluidCapacity() == 1.0;
     }
 }

@@ -46,8 +46,10 @@ public final class VirtualMiningRecipes {
                     list.add(recipe);
                 }
             }
-            // 精确物品触发优先于标签触发
-            list.sort(Comparator.comparingLong(r -> r.upgrade().items().count()));
+            // 先按显式优先级降序；同优先级时精确物品触发优先于标签触发，再相同则保持数据包加载顺序。
+            list.sort(Comparator
+                    .<VirtualMiningRecipe>comparingInt(VirtualMiningRecipe::priority).reversed()
+                    .thenComparingLong(r -> r.upgrade().items().count()));
             return List.copyOf(list);
         });
     }

@@ -2,6 +2,7 @@ package com.modularmc.ker.common.block.machine;
 
 import com.modularmc.ker.api.blockentity.CmBlockEntity;
 import com.modularmc.ker.api.blockentity.CmMachineBlockEntity;
+import com.modularmc.ker.KER;
 import com.modularmc.ker.common.blockentity.CableBlockEntity;
 import com.modularmc.ker.common.blockentity.PipeBlockEntity;
 import com.modularmc.ker.common.gui.KERMachineBlockUIFactory;
@@ -12,6 +13,7 @@ import com.modularmc.ker.common.item.upgrades.UpgradeItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -96,6 +98,13 @@ public class BaseMachineBlock extends Block implements EntityBlock, BlockUIMenuT
             }
         }
         BlockEntity be = level.getBlockEntity(pos);
+        if (be instanceof CmMachineBlockEntity machine && !machine.isMachineEnabled()) {
+            if (player instanceof ServerPlayer serverPlayer) {
+                serverPlayer.sendSystemMessage(
+                        Component.translatable(KER.MOD_ID + ".machine_disabled"), true);
+            }
+            return InteractionResult.CONSUME;
+        }
         // 管道配置 GUI 仅在潜行右键时打开（pipe_white/pipe_black）；
         // Spanner 潜行=拆卸已在 mainHand.useOn 中 CONSUME，不落入此分支。
         if (be instanceof PipeBlockEntity pipe && (!pipe.hasUi() || !player.isShiftKeyDown())) {
@@ -124,6 +133,13 @@ public class BaseMachineBlock extends Block implements EntityBlock, BlockUIMenuT
             return itemResult;
         }
         BlockEntity be = level.getBlockEntity(pos);
+        if (be instanceof CmMachineBlockEntity machine && !machine.isMachineEnabled()) {
+            if (player instanceof ServerPlayer serverPlayer) {
+                serverPlayer.sendSystemMessage(
+                        Component.translatable(KER.MOD_ID + ".machine_disabled"), true);
+            }
+            return InteractionResult.CONSUME;
+        }
 
         // ── Quick-install: shift-right-click with an UpgradeItem on an upgradable machine ──
         if (player.isShiftKeyDown() && be instanceof CmMachineBlockEntity machine && stack.getItem() instanceof UpgradeItem) {

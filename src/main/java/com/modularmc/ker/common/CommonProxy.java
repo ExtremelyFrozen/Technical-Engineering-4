@@ -65,6 +65,7 @@ public class CommonProxy {
                         return CapabilityAdapters.asEnergyHandler(cable.getEnergy(side));
                     }
                     if (blockEntity instanceof com.modularmc.ker.api.blockentity.CmMachineBlockEntity machine) {
+                        if (!machine.isMachineEnabled()) return null;
                         return CapabilityAdapters.asEnergyHandler(machine.getEnergyStorage(side));
                     }
                     return null;
@@ -78,6 +79,7 @@ public class CommonProxy {
                         return new ItemHandlerResourceAdapter(pipe.getTransportHandler(side));
                     }
                     if (blockEntity instanceof com.modularmc.ker.api.blockentity.CmMachineBlockEntity machine) {
+                        if (!machine.isMachineEnabled()) return null;
                         var itemHandler = machine.getItemHandler(side);
                         return itemHandler != null ? new ItemHandlerResourceAdapter(itemHandler) : null;
                     }
@@ -88,6 +90,7 @@ public class CommonProxy {
                 event.registerBlock(Capabilities.Fluid.BLOCK, (level, pos, state, blockEntity, ctx) -> {
                     Direction side = ctx instanceof Direction d ? d : null;
                     if (blockEntity instanceof com.modularmc.ker.api.blockentity.CmMachineBlockEntity machine) {
+                        if (!machine.isMachineEnabled()) return null;
                         return machine.getFluidResourceHandler(side);
                     }
                     return null;

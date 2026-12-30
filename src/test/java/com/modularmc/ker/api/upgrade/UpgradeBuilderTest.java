@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UpgradeBuilderTest {
@@ -62,5 +63,21 @@ class UpgradeBuilderTest {
         assertFalse(spec.photosyn());
         assertFalse(spec.unlimitedEnergyTransfer());
         assertEquals(-1, spec.recipeMode());
+        assertEquals(0, spec.maxPerMachine());
+    }
+
+    @Test
+    void maxPerMachine_zeroMeansCategoryDefault_negativeRejected() {
+        assertEquals(0, KERUpgrades.builder().maxPerMachine(0).buildSpec().maxPerMachine());
+        assertThrows(IllegalArgumentException.class, () -> KERUpgrades.builder().maxPerMachine(-1));
+    }
+
+    @Test
+    void specialization_rejectsNumericalChannelsInsteadOfSilentlyDroppingThem() {
+        assertThrows(IllegalArgumentException.class,
+                () -> KERUpgrades.builder().category(UpgradeCategory.SPECIALIZATION).speed(2).buildSpec());
+        assertThrows(IllegalArgumentException.class,
+                () -> KERUpgrades.builder().category(UpgradeCategory.SPECIALIZATION).maxPerMachine(2).buildSpec());
+        assertEquals(1, KERUpgrades.builder().category(UpgradeCategory.SPECIALIZATION).buildSpec().maxPerMachine());
     }
 }

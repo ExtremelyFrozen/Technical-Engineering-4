@@ -80,7 +80,11 @@ public final class KERRecipeSchemas {
     }
 
     /**
-     * 虚空采掘：{@code upgrade} + 可选 {@code outputs} + 可选 {@code fluids}。
+     * 虚空采掘：{@code upgrade} + 可选 {@code outputs} / {@code fluids} / {@code priority}。
+     * <p>约束由配方构造期校验：最多 9 条物品产出、2 条流体产出，至少一条产出；
+     * 物品数量 1..99，流体数量 &gt; 0，单条概率在 (0, 1]，所有条目概率之和不超过 1。
+     * 多个配方同时匹配同一张升级卡时先比较 {@code priority}（默认 0，越大越优先），
+     * 再按“精确物品触发优先于标签触发”排序。
      *
      * <pre>{@code
      * event.custom({
@@ -96,14 +100,15 @@ public final class KERRecipeSchemas {
      * })
      * }</pre>
      *
-     * <p>键顺序：必填 {@code upgrade} 必须在两个可选键之前，原因同
+     * <p>键顺序：必填 {@code upgrade} 必须在各可选键之前，原因同
      * {@link #engineFuelSchema()}。
      */
     private static RecipeSchema virtualMiningSchema() {
         return new RecipeSchema(
                 IngredientComponent.INGREDIENT.otherKey("upgrade"),
                 VIRTUAL_MINING_ITEM_OUTPUTS.otherKey("outputs").optional(List.of()),
-                VIRTUAL_MINING_FLUID_OUTPUTS.otherKey("fluids").optional(List.of()));
+                VIRTUAL_MINING_FLUID_OUTPUTS.otherKey("fluids").optional(List.of()),
+                NumberComponent.INT.otherKey("priority").optional(0));
     }
 
     private KERRecipeSchemas() {}

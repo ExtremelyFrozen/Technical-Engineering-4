@@ -17,13 +17,10 @@ public class CustomUpgradeItem extends UpgradeItem {
         this.title = title;
         switch (spec.category()) {
             case TIER -> asTier(spec.family(), spec.tier(), spec.effect());
-            case SPECIALIZATION -> {
-                asSpecialization();
-                // 独特组件走 marker/effect，若脚本仍填了数值通道则忽略，避免与整机唯一语义冲突。
-            }
+            case SPECIALIZATION -> asSpecialization();
             case MODIFIER -> asModifier(spec.effect());
         }
-        if (spec.maxPerMachine() > 0) {
+        if (spec.category() != UpgradeCategory.SPECIALIZATION && spec.maxPerMachine() > 0) {
             limitedTo(spec.maxPerMachine());
         }
     }

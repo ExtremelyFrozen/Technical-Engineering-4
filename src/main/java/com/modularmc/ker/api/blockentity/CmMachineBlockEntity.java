@@ -422,13 +422,21 @@ public abstract class CmMachineBlockEntity extends CmBlockEntity implements IUpg
     public abstract int machineType();
 
     /**
+     * 该机器类型是否被服务端配置 {@code machine.enable*} 启用。
+     * 未配置独立开关的机器（能量单元、创造单元等）恒为启用。
+     */
+    public boolean isMachineEnabled() {
+        return ConfigHolder.enableMachine(machineType());
+    }
+
+    /**
      * 服务端 tick 入口：{@code machine.enable*} 关闭的机器直接停止 tick，
      * 不再处理配方、不主动 IO，并把发光状态收回；重新启用后正常恢复。
      * 客户端仍走默认路径（只处理 onClientTick），避免客户端表现冻结。
      */
     @Override
     public void serverTick() {
-        if (level != null && !level.isClientSide() && !ConfigHolder.enableMachine(machineType())) {
+        if (level != null && !level.isClientSide() && !isMachineEnabled()) {
             if (active) setActive(false);
             return;
         }

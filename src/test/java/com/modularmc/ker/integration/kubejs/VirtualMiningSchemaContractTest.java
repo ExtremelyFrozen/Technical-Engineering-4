@@ -21,6 +21,7 @@ class VirtualMiningSchemaContractTest {
         assertTrue(schemas.contains("IngredientComponent.INGREDIENT.otherKey(\"upgrade\")"));
         assertTrue(schemas.contains("VIRTUAL_MINING_ITEM_OUTPUTS.otherKey(\"outputs\")"));
         assertTrue(schemas.contains("VIRTUAL_MINING_FLUID_OUTPUTS.otherKey(\"fluids\")"));
+        assertTrue(schemas.contains("NumberComponent.INT.otherKey(\"priority\").optional(0)"));
 
         String plugin = Files.readString(KJS_DIR.resolve("KERKubeJSPlugin.java"));
         assertTrue(plugin.contains("event.unit(VirtualMiningItemOutputComponent.INSTANCE)"));

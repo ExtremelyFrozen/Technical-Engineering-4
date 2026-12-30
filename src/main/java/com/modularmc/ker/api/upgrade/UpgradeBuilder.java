@@ -80,8 +80,15 @@ public final class UpgradeBuilder {
         return this;
     }
 
+    /**
+     * 每台机器最多可安装张数。{@code 0} 表示沿用类别默认值
+     * （普通/整合组件为机器升级槽总数 6，独特组件为 1）；负数非法。
+     */
     public UpgradeBuilder maxPerMachine(int max) {
-        this.maxPerMachine = Math.max(1, max);
+        if (max < 0) {
+            throw new IllegalArgumentException("maxPerMachine must be >= 0 (0 = category default), got " + max);
+        }
+        this.maxPerMachine = max;
         return this;
     }
 
@@ -208,8 +215,16 @@ public final class UpgradeBuilder {
         return this;
     }
 
-    /** 生成当前参数快照；结果不可变。 */
+    /** 生成当前参数快照；结果不可变。独特组件声明数值通道会直接报错，不再静默忽略。 */
     public CustomUpgradeSpec buildSpec() {
+        if (category == UpgradeCategory.SPECIALIZATION && !isNoneEffect(effect)) {
+            throw new IllegalArgumentException(
+                    "SPECIALIZATION upgrades cannot declare numerical effect channels; use MODIFIER/TIER for power/speed/duration/batch/capacity");
+        }
+        if (category == UpgradeCategory.SPECIALIZATION && maxPerMachine > 1) {
+            throw new IllegalArgumentException(
+                    "SPECIALIZATION upgrades are unique per machine; maxPerMachine must be 0 or 1");
+        }
         return new CustomUpgradeSpec(
                 category,
                 family,
@@ -222,6 +237,15 @@ public final class UpgradeBuilder {
                 unlimitedEnergyTransfer,
                 recipeMode,
                 rangeCapMultiplier);
+    }
+
+    private static boolean isNoneEffect(UpgradeEffect effect) {
+        return effect.power() == 1.0
+                && effect.speed() == 0
+                && effect.duration() == 1.0
+                && effect.batch() == 0
+                && effect.energyCapacity() == 1.0
+                && effect.fluidCapacity() == 1.0;
     }
 
     /**

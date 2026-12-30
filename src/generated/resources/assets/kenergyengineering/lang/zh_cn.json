@@ -809,6 +809,7 @@
   "kenergyengineering.upgrade_tip.storage.energy": "储能容量 %s",
   "kenergyengineering.upgrade_tip.storage.fluid": "储液容量 %s",
   "kenergyengineering.upgrade_tip.unknown.0": "未知升级组件",
+  "kenergyengineering.machine_disabled": "这台机器已在服务端配置中禁用",
   "key.categories.kenergyengineering": "科能工程:再技术化",
   "key.kenergyengineering.open_unit": "打开便携式设备配置界面",
   "key.kenergyengineering.toggle_charge": "切换便携式能量单元充能",

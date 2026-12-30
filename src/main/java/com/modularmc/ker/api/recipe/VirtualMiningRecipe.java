@@ -76,8 +76,17 @@ public class VirtualMiningRecipe implements Recipe<SingleRecipeInput> {
     private final List<ItemOutput> itemOutputs;
     private final List<FluidOutput> fluidOutputs;
     private final double totalChance;
+    private final int priority;
 
     public VirtualMiningRecipe(Ingredient upgrade, List<ItemOutput> itemOutputs, List<FluidOutput> fluidOutputs) {
+        this(upgrade, itemOutputs, fluidOutputs, 0);
+    }
+
+    /**
+     * @param priority 同匹配条件下的优先级，数值越大越先命中；默认 0。
+     *                 用于在多个配方都匹配同一张升级卡（例如物品与标签重叠）时显式指定生效者。
+     */
+    public VirtualMiningRecipe(Ingredient upgrade, List<ItemOutput> itemOutputs, List<FluidOutput> fluidOutputs, int priority) {
         if (upgrade == null) {
             throw new IllegalArgumentException("virtual mining upgrade ingredient must not be null");
         }
@@ -104,6 +113,7 @@ public class VirtualMiningRecipe implements Recipe<SingleRecipeInput> {
         this.itemOutputs = List.copyOf(itemOutputs);
         this.fluidOutputs = List.copyOf(fluidOutputs);
         this.totalChance = total;
+        this.priority = priority;
     }
 
     private static void validateChance(double chance) {
@@ -126,6 +136,11 @@ public class VirtualMiningRecipe implements Recipe<SingleRecipeInput> {
 
     public double totalChance() {
         return totalChance;
+    }
+
+    /** 同匹配条件下的优先级，数值越大越先命中。 */
+    public int priority() {
+        return priority;
     }
 
     /** 该配方是否由给定的升级组件物品启用。 */

@@ -58,6 +58,10 @@ public final class KERUpgrades {
         Objects.requireNonNull(namespace, "namespace");
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(title, "title");
+        if (!items.getNamespace().equals(namespace)) {
+            throw new IllegalArgumentException(
+                    "namespace '" + namespace + "' does not match DeferredRegister namespace '" + items.getNamespace() + "'");
+        }
         Identifier itemId = Identifier.fromNamespaceAndPath(namespace, name);
         return items.register(name, () -> {
             UpgradeBuilder builder = new UpgradeBuilder();
@@ -78,5 +82,28 @@ public final class KERUpgrades {
             Consumer<UpgradeBuilder> configurer) {
         return register(items, namespace, name,
                 Component.translatable("item." + namespace + "." + name), configurer);
+    }
+
+    /**
+     * 省略 namespace 的推荐重载：直接沿用 {@code items} 自身的命名空间，避免两者不一致。
+     */
+    public static DeferredHolder<Item, CustomUpgradeItem> register(
+            DeferredRegister.Items items,
+            String name,
+            Component title,
+            Consumer<UpgradeBuilder> configurer) {
+        Objects.requireNonNull(items, "items");
+        return register(items, items.getNamespace(), name, title, configurer);
+    }
+
+    /**
+     * 省略 namespace 与 title 的推荐重载：命名空间取自 {@code items}，标题用默认翻译键。
+     */
+    public static DeferredHolder<Item, CustomUpgradeItem> register(
+            DeferredRegister.Items items,
+            String name,
+            Consumer<UpgradeBuilder> configurer) {
+        Objects.requireNonNull(items, "items");
+        return register(items, items.getNamespace(), name, configurer);
     }
 }
