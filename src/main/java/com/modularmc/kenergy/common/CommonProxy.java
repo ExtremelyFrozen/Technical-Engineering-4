@@ -3,8 +3,8 @@ package com.modularmc.kenergy.common;
 import com.modularmc.kenergy.common.block.machine.BaseMachineBlock;
 import com.modularmc.kenergy.common.data.*;
 import com.modularmc.kenergy.common.item.EnergyUnitItem;
-import com.modularmc.kenergy.config.ConfigHolder;
 import com.modularmc.kenergy.data.KERDataGen;
+import com.modularmc.kenergy.network.KERRecipeSync;
 
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -23,17 +23,19 @@ public class CommonProxy {
     public static void init(final IEventBus modBus) {
         CommonProxy.modBus = modBus;
 
-        ConfigHolder.init();
         KERDataGen.init();
 
         REGISTRATE.registerEventListeners(modBus);
         KERCreativeModeTabs.init();
+        modBus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, KERCreativeModeTabs::onBuildTabContents);
 
         KERRecipeTypes.SERIALIZERS.register(modBus);
         KERRecipeTypes.TYPES.register(modBus);
         KERRecipeConditions.CONDITIONS.register(modBus);
         KERDataComponents.DATA_COMPONENTS.register(modBus);
+        MachineRecipeFilter.init();
         modBus.register(CommonProxy.class);
+        KERRecipeSync.init();
 
         if (ModList.get().isLoaded("guideme")) {
             KERGuideItems.init(modBus);
@@ -58,6 +60,7 @@ public class CommonProxy {
                         return cable.getEnergy(side);
                     }
                     if (blockEntity instanceof com.modularmc.kenergy.api.blockentity.CmMachineBlockEntity machine) {
+                        if (!machine.isMachineEnabled()) return null;
                         return machine.getEnergyStorage(side);
                     }
                     return null;
@@ -68,6 +71,7 @@ public class CommonProxy {
                         return pipe.getTransportHandler(side);
                     }
                     if (blockEntity instanceof com.modularmc.kenergy.api.blockentity.CmMachineBlockEntity machine) {
+                        if (!machine.isMachineEnabled()) return null;
                         return machine.getItemHandler(side);
                     }
                     return null;
@@ -75,6 +79,7 @@ public class CommonProxy {
 
                 event.registerBlock(Capabilities.FluidHandler.BLOCK, (level, pos, state, blockEntity, side) -> {
                     if (blockEntity instanceof com.modularmc.kenergy.api.blockentity.CmMachineBlockEntity machine) {
+                        if (!machine.isMachineEnabled()) return null;
                         return machine.getFluidHandler(side);
                     }
                     return null;

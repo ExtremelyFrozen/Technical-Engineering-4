@@ -1,6 +1,7 @@
 package com.modularmc.kenergy.common.data;
 
 import com.modularmc.kenergy.KER;
+import com.modularmc.kenergy.api.data.MachineAvailability;
 
 import net.mcexpanded.fancytabsections.FancyTabSections;
 import net.mcexpanded.fancytabsections.Section.SectionColored;
@@ -49,7 +50,11 @@ public class KERCreativeModeTabs {
         var tag = BuiltInRegistries.BLOCK.getTag(KERTags.MACHINES);
         if (tag.isEmpty()) return ItemStack.EMPTY;
         List<Block> blocks = new ArrayList<>();
-        tag.get().forEach(holder -> blocks.add(holder.value()));
+        tag.get().forEach(holder -> {
+            if (MachineAvailability.isEnabled(holder.value().defaultBlockState())) {
+                blocks.add(holder.value());
+            }
+        });
         if (blocks.isEmpty()) return ItemStack.EMPTY;
         int index = (int) ((System.currentTimeMillis() / ICON_ROTATE_INTERVAL_MS) % blocks.size());
         return new ItemStack(blocks.get(index));
@@ -67,6 +72,32 @@ public class KERCreativeModeTabs {
 
     private static void addBlock(SectionColored section, BlockEntry<? extends Block> block) {
         section.add(() -> new ItemStack(block.get()));
+    }
+
+    /**
+     * 创造标签页内容生成完成后移除被禁用的机器；挂在 LOWEST 优先级，保证在
+     * FancyTabSections 填充完预设分区之后执行。
+     */
+    public static void onBuildTabContents(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent event) {
+        if (!MAIN_TAB_ID.equals(event.getTabKey().location())) return;
+        for (var def : com.modularmc.kenergy.api.machine.KERMachines.all()) {
+            if (def.builtIn() || def.blockId() == null) continue;
+            Block block = BuiltInRegistries.BLOCK.get(def.blockId());
+            if (block == null || block == net.minecraft.world.level.block.Blocks.AIR) continue;
+            if (!MachineAvailability.isEnabled(block.defaultBlockState())) continue;
+            ItemStack stack = new ItemStack(block);
+            if (!stack.isEmpty()) event.accept(stack, CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
+        }
+        List<ItemStack> disabled = new ArrayList<>();
+        for (ItemStack stack : event.getParentEntries()) {
+            if (!MachineAvailability.isEnabled(stack)) disabled.add(stack);
+        }
+        for (ItemStack stack : event.getSearchEntries()) {
+            if (!MachineAvailability.isEnabled(stack)) disabled.add(stack);
+        }
+        for (ItemStack stack : disabled) {
+            event.remove(stack, CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
+        }
     }
 
     /** Adds one collapsible group using Fancy Tab Sections' native {@link ExpandableSlot}. */

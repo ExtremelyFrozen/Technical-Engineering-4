@@ -1,0 +1,17 @@
+plugins {
+    id 'java-library'
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+dependencies {
+    // 只依赖主工程编译输出与编译类路径；不打包进主模组 jar，也不带入运行期。
+    compileOnly files(rootProject.sourceSets.main.output)
+    compileOnly files(rootProject.sourceSets.main.compileClasspath)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}

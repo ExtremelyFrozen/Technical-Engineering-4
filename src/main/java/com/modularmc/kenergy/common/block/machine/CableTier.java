@@ -1,28 +1,31 @@
 package com.modularmc.kenergy.common.block.machine;
 
-import net.minecraft.resources.ResourceKey;
+import com.modularmc.kenergy.api.transmission.TransmissionTiers;
+
 import net.minecraft.world.level.block.Block;
 
-import java.util.HashMap;
-import java.util.Map;
-
 /**
- * 线缆的传输规格：能量缓冲（FE）与传输速率（FE/t），供方块实体与物品提示共用。
- * 管道不登记，{@link #of} 返回 null。
- * <p>
- * 键用 {@link ResourceKey} 而不是 {@link Block} 实例：登记发生在 {@code KERBlocks} 的静态初始化里，
- * 那时 {@code BlockEntry.get()} 还没有绑定注册表，取值会抛「Trying to access unbound value」。
+ * 线缆规格兼容门面。实际数值来自 {@link TransmissionTiers}（代码默认 + 数据包覆写）。
+ * 玻璃 1,000 缓冲 / 200 吞吐；石英 20,000 / 1,000；蔚蓝 50,000 / 4,000；
+ * 星辉 Integer.MAX_VALUE / 200,000。
  */
-public record CableTier(int capacity, int transfer) {
+public final class CableTier {
 
-    private static final Map<ResourceKey<?>, CableTier> BY_KEY = new HashMap<>();
+    public record Tier(long capacity, long throughput) {}
 
-    public static void register(ResourceKey<?> key, int capacity, int transfer) {
-        BY_KEY.put(key, new CableTier(capacity, transfer));
+    private CableTier() {}
+
+    /** @deprecated 使用 {@link TransmissionTiers#legacyTierFor(Block)}，保留此入口兼容旧附属。 */
+    @Deprecated
+    public static Tier of(Block block) {
+        return TransmissionTiers.legacyTierFor(block);
     }
 
-    /** 未登记的方块（管道等）返回 null。 */
-    public static CableTier of(Block block) {
-        return BY_KEY.get(block.builtInRegistryHolder().key());
+    public static long capacityFor(Block block) {
+        return of(block).capacity();
+    }
+
+    public static long throughputFor(Block block) {
+        return of(block).throughput();
     }
 }

@@ -5,11 +5,11 @@ import com.modularmc.kenergy.api.blockentity.CmBlockEntity;
 import com.modularmc.kenergy.api.transmission.CableRenderState;
 import com.modularmc.kenergy.api.transmission.ConnectionType;
 import com.modularmc.kenergy.api.transmission.ITransmitterProvider;
+import com.modularmc.kenergy.api.transmission.TransmissionTiers;
 import com.modularmc.kenergy.api.transmission.TransmitterNetworkRegistry;
 import com.modularmc.kenergy.api.transmission.energy.EnergyNetwork;
 import com.modularmc.kenergy.api.transmission.energy.EnergyTransmitter;
 import com.modularmc.kenergy.api.transmission.energy.TransmitterEnergyStorage;
-import com.modularmc.kenergy.common.block.machine.CableTier;
 import com.modularmc.kenergy.common.gui.KERMachineBlockUIFactory;
 import com.modularmc.kenergy.utils.CompactNumber;
 
@@ -69,9 +69,10 @@ public class CableBlockEntity extends CmBlockEntity implements ITransmitterProvi
 
     public CableBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
-        int capacity = capacityFor(state);
-        int transfer = transferFor(state);
-        this.transmitter = new EnergyTransmitter(this, capacity, transfer);
+        var tierDef = TransmissionTiers.forBlock(state.getBlock());
+        long capacity = tierDef != null ? tierDef.capacity() : 1_000L;
+        long throughput = tierDef != null ? tierDef.throughput() : 200L;
+        this.transmitter = new EnergyTransmitter(this, capacity, throughput);
     }
 
     @Override
@@ -96,6 +97,12 @@ public class CableBlockEntity extends CmBlockEntity implements ITransmitterProvi
             joinPending = false;
             transmitter.refreshConnections();
             TransmitterNetworkRegistry.join(transmitter);
+        }
+        // 数据包重载后档位可能被覆写；同步刷新本线缆节点的容量/吞吐字段。
+        var tierDef = TransmissionTiers.forBlock(getBlockState().getBlock());
+        if (tierDef != null && (transmitter.bufferCapacity != tierDef.capacity() || transmitter.throughput != tierDef.throughput())) {
+            transmitter.bufferCapacity = tierDef.capacity();
+            transmitter.throughput = tierDef.throughput();
         }
         // 网络传输由注册表驱动；此处仅同步活性状态（驱动 core/part/connect 的 active 模型）
         EnergyNetwork net = transmitter.getNetwork();
@@ -289,14 +296,14 @@ public class CableBlockEntity extends CmBlockEntity implements ITransmitterProvi
 
     // ───── 分级参数：数值登记在 KERBlocks.cable(...)，与物品 tooltip 共用一份 ─────
 
-    private static int capacityFor(BlockState state) {
-        CableTier tier = CableTier.of(state.getBlock());
+    private static long capacityFor(BlockState state) {
+        var tier = TransmissionTiers.forBlock(state.getBlock());
         return tier == null ? 0 : tier.capacity();
     }
 
-    private static int transferFor(BlockState state) {
-        CableTier tier = CableTier.of(state.getBlock());
-        return tier == null ? 0 : tier.transfer();
+    private static long transferFor(BlockState state) {
+        var tier = TransmissionTiers.forBlock(state.getBlock());
+        return tier == null ? 0 : tier.throughput();
     }
 
     private static Label label(int x, int y, String text) {

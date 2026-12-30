@@ -83,6 +83,8 @@ public class DataGenerators {
         generator.addProvider(event.includeServer(), new KERFuelGen(output));
         // 虚拟采掘配方（数据包 virtual_mining，运行期事实源）。
         generator.addProvider(event.includeServer(), new KERVirtualMiningGen(output));
+        // M3: machine_stats / tier definitions / upgrade channels format
+        generator.addProvider(event.includeServer(), new KERM3DataGen(output));
         // 主世界锡与镍的矿石生成（configured/placed feature 与 biome modifier）。
         generator.addProvider(event.includeServer(), new DatapackBuiltinEntriesProvider(output, event.getLookupProvider(), KERWorldGenGen.BUILDER, Set.of(KER.MOD_ID)));
     }

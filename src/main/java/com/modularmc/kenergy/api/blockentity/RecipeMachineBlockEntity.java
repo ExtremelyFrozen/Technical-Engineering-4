@@ -5,8 +5,6 @@ import com.modularmc.kenergy.api.capability.MachineFluidTank;
 import com.modularmc.kenergy.api.capability.MachineItemHandler;
 import com.modularmc.kenergy.api.recipe.FormsCombinedIngredient;
 import com.modularmc.kenergy.api.recipe.FormsCombinedRecipe;
-import com.modularmc.kenergy.common.item.upgrades.LevelupFilter;
-import com.modularmc.kenergy.common.item.upgrades.LevelupPress;
 import com.modularmc.kenergy.common.item.upgrades.UpgradeConstants;
 
 import net.minecraft.core.BlockPos;
@@ -213,7 +211,7 @@ public abstract class RecipeMachineBlockEntity extends ProcessingMachineBlockEnt
         if (itemOutputs.isEmpty() && fluidOutputs.isEmpty()) return Integer.MAX_VALUE;
 
         int B_theory = getTheoreticalBatchSize();
-        int maxB = Math.min(B_theory, BatchMath.B_HARD_MAX);
+        int maxB = Math.min(B_theory, machineMaxBatch());
 
         // Enumerate descending: first (largest) B that fits is the answer
         for (int candidate = maxB; candidate >= 1; candidate--) {
@@ -634,7 +632,11 @@ public abstract class RecipeMachineBlockEntity extends ProcessingMachineBlockEnt
         }
 
         // ── Phase 7: Clear lock on successful completion ──
+        int completedBatch = lockedB;
+        net.minecraft.resources.ResourceLocation completedRecipe = currentRecipe.getId();
         clearLockedBatch();
+        // M3 钩子：只在产出成功提交后通知，失败/回滚不触发。
+        notifyRecipeCompleted(completedRecipe, completedBatch);
     }
 
     /**
@@ -670,14 +672,18 @@ public abstract class RecipeMachineBlockEntity extends ProcessingMachineBlockEnt
      * {@code hasUpgrade(Class)} 查询，不需要持久化或复位字段。
      */
     private double byproductChanceMultiplier() {
-        if (hasUpgrade(LevelupPress.class)) return UpgradeConstants.BYPRODUCT_PRESS_CHANCE;
-        if (hasUpgrade(LevelupFilter.class)) return UpgradeConstants.BYPRODUCT_FILTER_CHANCE;
+        if (hasBehavior("byproduct_press")) {
+            return behaviorDouble("byproduct_press", "chance", UpgradeConstants.BYPRODUCT_PRESS_CHANCE);
+        }
+        if (hasBehavior("byproduct_filter")) {
+            return behaviorDouble("byproduct_filter", "chance", UpgradeConstants.BYPRODUCT_FILTER_CHANCE);
+        }
         return 1.0;
     }
 
     /** 副产物产出量倍率，只有副产物压榨放大；预检与收集必须取同一个值。 */
     private int byproductCountMultiplier() {
-        return hasUpgrade(LevelupPress.class) ? UpgradeConstants.BYPRODUCT_PRESS_COUNT : 1;
+        return hasBehavior("byproduct_press") ? behaviorInt("byproduct_press", "count", UpgradeConstants.BYPRODUCT_PRESS_COUNT) : 1;
     }
 
     /**

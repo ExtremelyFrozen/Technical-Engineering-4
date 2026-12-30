@@ -1,0 +1,19 @@
+{
+  "behaviors": [
+    {
+      "type": "kenergyengineering:byproduct_press",
+      "params": {
+        "chance": 0.5,
+        "count": 3
+      }
+    }
+  ],
+  "category": "specialization",
+  "effect": {},
+  "enabled": true,
+  "exclude_machines": [],
+  "family": "press",
+  "max_per_machine": 1,
+  "only_machines": [],
+  "tier": 1
+}

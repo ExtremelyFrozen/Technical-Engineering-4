@@ -1,0 +1,20 @@
+{
+  "behaviors": [
+    {
+      "type": "kenergyengineering:recipe_mode",
+      "params": {
+        "mode": 1
+      }
+    }
+  ],
+  "category": "specialization",
+  "effect": {},
+  "enabled": true,
+  "exclude_machines": [],
+  "family": "blast",
+  "max_per_machine": 1,
+  "only_machines": [
+    "FURNACE"
+  ],
+  "tier": 1
+}

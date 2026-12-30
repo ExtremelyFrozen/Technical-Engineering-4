@@ -1,0 +1,7 @@
+{
+  "values": {
+    "kenergyengineering:channel_energy": "kenergyengineering:standard",
+    "kenergyengineering:channel_fluid": "kenergyengineering:standard",
+    "kenergyengineering:channel_item": "kenergyengineering:standard"
+  }
+}

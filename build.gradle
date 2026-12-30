@@ -84,7 +84,8 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 tasks.withType(Test).configureEach {
-    // 测试源集是 NeoForge GameTest，由 runGameTestServer 执行，不交给 JUnit。
+    // 测试源集同时包含 NeoForge GameTest（由 runGameTestServer 执行）与纯 JUnit 契约/链路测试。
+    useJUnitPlatform()
     failOnNoDiscoveredTests = false
 }
 

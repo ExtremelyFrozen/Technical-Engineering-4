@@ -124,4 +124,11 @@ public class CellBlockEntity extends CmMachineBlockEntity {
         if (item.category() == com.modularmc.kenergy.common.item.upgrades.UpgradeCategory.TIER) return true;
         return item instanceof com.modularmc.kenergy.common.item.upgrades.LevelupEnergyStorage;
     }
+
+    @Override
+    public boolean acceptsUpgrade(com.modularmc.kenergy.api.upgrade.UpgradeDefinition def, ItemStack stack) {
+        if (def == null) return false;
+        if (def.category() == com.modularmc.kenergy.common.item.upgrades.UpgradeCategory.TIER) return true;
+        return def.effect().energyCapacity() > 1.0;
+    }
 }

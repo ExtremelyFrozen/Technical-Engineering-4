@@ -1,0 +1,15 @@
+{
+  "behaviors": [],
+  "category": "modifier",
+  "effect": {
+    "channels": {
+      "kenergyengineering:energy_capacity": 4.0
+    }
+  },
+  "enabled": true,
+  "exclude_machines": [],
+  "family": "energy_expand",
+  "max_per_machine": 6,
+  "only_machines": [],
+  "tier": 2
+}

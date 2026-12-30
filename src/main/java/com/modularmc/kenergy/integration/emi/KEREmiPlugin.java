@@ -1,6 +1,7 @@
 package com.modularmc.kenergy.integration.emi;
 
 import com.modularmc.kenergy.KER;
+import com.modularmc.kenergy.api.data.MachineAvailability;
 import com.modularmc.kenergy.api.option.CoolantRecipe;
 import com.modularmc.kenergy.api.option.Coolants;
 import com.modularmc.kenergy.api.recipe.FormsCombinedRecipe;
@@ -51,7 +52,16 @@ public class KEREmiPlugin implements EmiPlugin {
 
     private record CategoryDef(ResourceLocation id,
                                DeferredHolder<RecipeType<?>, RecipeType<FormsCombinedRecipe>> recipeType,
-                               Supplier<ItemStack> iconStack) {}
+                               Supplier<ItemStack> iconStack,
+                               Supplier<? extends net.minecraft.world.level.block.Block> block) {}
+
+    private static boolean machineEnabled(Supplier<? extends net.minecraft.world.level.block.Block> block) {
+        return block != null && MachineAvailability.isEnabled(block.get());
+    }
+
+    private static boolean categoryVisible(ResourceLocation id) {
+        return com.modularmc.kenergy.api.xei.KERXeiApi.isCategoryVisible(id);
+    }
 
     private static final int RECIPE_LOG_SAMPLE_LIMIT = 5;
 
@@ -61,11 +71,11 @@ public class KEREmiPlugin implements EmiPlugin {
     private static final GhostItemDropTarget.Binder GHOST_ITEM_BINDER = EmiGhostItemBinder::bind;
 
     private static final java.util.List<CategoryDef> CATEGORIES = java.util.List.of(
-            new CategoryDef(KER.id("pulverizer"), KERRecipeTypes.PULVERIZER_T, KERBlocks.MACHINE_PULVERIZER::asStack),
-            new CategoryDef(KER.id("compressor"), KERRecipeTypes.COMPRESSOR_T, KERBlocks.MACHINE_COMPRESSOR::asStack),
-            new CategoryDef(KER.id("refiner"), KERRecipeTypes.REFINER_T, KERBlocks.MACHINE_REFINER::asStack),
-            new CategoryDef(KER.id("induction_furnace"), KERRecipeTypes.INDUCTION_FURNACE_T, KERBlocks.MACHINE_INDUCTION_FURNACE::asStack),
-            new CategoryDef(KER.id("psionicant"), KERRecipeTypes.PSIONICANT_T, KERBlocks.MACHINE_PSIONICANT::asStack));
+            new CategoryDef(KER.id("pulverizer"), KERRecipeTypes.PULVERIZER_T, KERBlocks.MACHINE_PULVERIZER::asStack, KERBlocks.MACHINE_PULVERIZER),
+            new CategoryDef(KER.id("compressor"), KERRecipeTypes.COMPRESSOR_T, KERBlocks.MACHINE_COMPRESSOR::asStack, KERBlocks.MACHINE_COMPRESSOR),
+            new CategoryDef(KER.id("refiner"), KERRecipeTypes.REFINER_T, KERBlocks.MACHINE_REFINER::asStack, KERBlocks.MACHINE_REFINER),
+            new CategoryDef(KER.id("induction_furnace"), KERRecipeTypes.INDUCTION_FURNACE_T, KERBlocks.MACHINE_INDUCTION_FURNACE::asStack, KERBlocks.MACHINE_INDUCTION_FURNACE),
+            new CategoryDef(KER.id("psionicant"), KERRecipeTypes.PSIONICANT_T, KERBlocks.MACHINE_PSIONICANT::asStack, KERBlocks.MACHINE_PSIONICANT));
 
     private static final class KEREmiCategory extends EmiRecipeCategory {
 
@@ -95,6 +105,15 @@ public class KEREmiPlugin implements EmiPlugin {
 
     @Override
     public void register(EmiRegistry registry) {
+        com.modularmc.kenergy.integration.xei.KERXeiCategories.ensureRegistered();
+        // 禁用机器从 EMI 物品列表移除，并跳过它们的类别、工作台、配方与信息页。
+        for (var def : com.modularmc.kenergy.api.machine.KERMachines.all()) {
+            if (def.blockId() == null) continue;
+            var block = BuiltInRegistries.BLOCK.get(def.blockId());
+            if (block != null && !MachineAvailability.isEnabled(block)) {
+                registry.removeEmiStacks(EmiStack.of(new ItemStack(block)));
+            }
+        }
         // 进度条按「显示用途」键或直接点击都能打开本机器配方页：把机器方块物品交给 EMI 的 stack 查询。
         MachineProgressShortcut.register(PROGRESS_USES_BINDER, EmiProgressShortcutBinder::openUses);
         // 管道黑白名单等元素可接收 EMI 拖入物品，桥本身不含 EMI 类型。
@@ -122,8 +141,10 @@ public class KEREmiPlugin implements EmiPlugin {
                     KER.MOD_ID);
         }
         // 熔炼机使用原版 RecipeType.SMELTING。
-        registry.addWorkstation(dev.emi.emi.api.recipe.VanillaEmiRecipeCategories.SMELTING,
-                dev.emi.emi.api.stack.EmiStack.of(com.modularmc.kenergy.common.data.KERBlocks.MACHINE_SMELTER));
+        if (machineEnabled(KERBlocks.MACHINE_SMELTER) && categoryVisible(KER.id("smelter_smelting"))) {
+            registry.addWorkstation(dev.emi.emi.api.recipe.VanillaEmiRecipeCategories.SMELTING,
+                    dev.emi.emi.api.stack.EmiStack.of(com.modularmc.kenergy.common.data.KERBlocks.MACHINE_SMELTER));
+        }
 
         registerMachineCategories(registry);
         registerSmelterCategories(registry);
@@ -135,7 +156,8 @@ public class KEREmiPlugin implements EmiPlugin {
     }
 
     /** 冷却器冷却剂页：与 JEI 相同，扫描所有物品的 c:coolants 标签。 */
-    private static void registerCoolantCategories(EmiRegistry registry) {
+    private void registerCoolantCategories(EmiRegistry registry) {
+        if (!machineEnabled(KERBlocks.MACHINE_COOLER) || !categoryVisible(KER.id("cooler_coolant"))) return;
         var iconStack = KERBlocks.MACHINE_COOLER.asStack();
         var icon = icon(iconStack);
         var category = new KEREmiCategory(KER.id("cooler_coolant"), icon,
@@ -161,7 +183,8 @@ public class KEREmiPlugin implements EmiPlugin {
     }
 
     /** 虚拟采掘页：读取数据包 virtual_mining 配方，供 EMI 继承 JEI 同源页面。 */
-    private static void registerVirtualMiningCategories(EmiRegistry registry) {
+    private void registerVirtualMiningCategories(EmiRegistry registry) {
+        if (!machineEnabled(KERBlocks.MACHINE_QUARRY) || !categoryVisible(KER.id("virtual_mining"))) return;
         var iconStack = KERBlocks.MACHINE_QUARRY.asStack();
         var icon = icon(iconStack);
         var category = new KEREmiCategory(KER.id("virtual_mining"), icon,
@@ -182,7 +205,8 @@ public class KEREmiPlugin implements EmiPlugin {
      * 物质结晶器催化剂页：按物品自身标签分组（如 c:dusts/iron），每页 27 槽，
      * 超过 27 组自动拆分多页，与 JEI 页面保持一致。
      */
-    private static void registerMatterCondenserCatalystCategories(EmiRegistry registry) {
+    private void registerMatterCondenserCatalystCategories(EmiRegistry registry) {
+        if (!machineEnabled(KERBlocks.MACHINE_CONDENSER) || !categoryVisible(KER.id("matter_condenser_catalysts"))) return;
         var iconStack = KERBlocks.MACHINE_CONDENSER.asStack();
         var icon = icon(iconStack);
         var category = new KEREmiCategory(KER.id("matter_condenser_catalysts"), icon,
@@ -262,7 +286,8 @@ public class KEREmiPlugin implements EmiPlugin {
     /**
      * 为物质结晶器注册信息页：机器方块、奇异物质与液态奇异物质桶共用催化剂 + 能量换流体的链路说明。
      */
-    private static void registerCondenserInfo(EmiRegistry registry) {
+    private void registerCondenserInfo(EmiRegistry registry) {
+        if (!machineEnabled(KERBlocks.MACHINE_CONDENSER) || !categoryVisible(KER.id("matter_condenser_catalysts"))) return;
         List<Component> lines = CondenserBlockEntity.infoPages();
         if (lines.isEmpty()) return;
         List<EmiIngredient> targets = new java.util.ArrayList<>();
@@ -279,6 +304,7 @@ public class KEREmiPlugin implements EmiPlugin {
     private void registerMachineCategories(EmiRegistry registry) {
         KER.LOGGER.debug("[EMI] Registering KER EMI plugin with {} categories", CATEGORIES.size());
         for (var def : CATEGORIES) {
+            if (!machineEnabled(def.block()) || !categoryVisible(def.id())) continue;
             var iconStack = def.iconStack().get();
             var icon = icon(iconStack);
             var category = new KEREmiCategory(def.id(), icon);
@@ -319,6 +345,7 @@ public class KEREmiPlugin implements EmiPlugin {
     }
 
     private void registerSmelterCategories(EmiRegistry registry) {
+        if (!machineEnabled(KERBlocks.MACHINE_SMELTER) || !categoryVisible(KER.id("smelter_smelting"))) return;
         record SmelterDef(ResourceLocation id,
                           net.minecraft.world.item.crafting.RecipeType<? extends net.minecraft.world.item.crafting.AbstractCookingRecipe> builtinType) {}
 
@@ -363,6 +390,13 @@ public class KEREmiPlugin implements EmiPlugin {
                         com.modularmc.kenergy.common.blockentity.machine.BiomassBlockEntity.BASE_GENERATION_RATE));
 
         for (var def : defs) {
+            boolean enabled = switch (def.engineId()) {
+                case com.modularmc.kenergy.common.blockentity.EngineFuels.EXTRACTOR -> machineEnabled(KERBlocks.ENGINE_EXTRACTION);
+                case com.modularmc.kenergy.common.blockentity.EngineFuels.METALIZER -> machineEnabled(KERBlocks.ENGINE_METAL);
+                case com.modularmc.kenergy.common.blockentity.EngineFuels.BIOMASS -> machineEnabled(KERBlocks.ENGINE_BIOMASS);
+                default -> true;
+            };
+            if (!enabled || !categoryVisible(def.id())) continue;
             // 标题与 JEI 同源（KERBlocks.ENGINE_*.getName()）；jei.category.fuel_* 键无 lang 定义
             var category = new KEREmiCategory(def.id(), icon(def.icon()),
                     def.title());

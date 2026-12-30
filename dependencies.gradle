@@ -4,6 +4,9 @@
 def skipCompatMods = providers.gradleProperty("devSkipCompatMods").map { it.toBoolean() }.getOrElse(false)
 
 dependencies {
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+
     compileOnly(libs.jetbrains.annotations)
 
     testImplementation(libs.testframework.get())

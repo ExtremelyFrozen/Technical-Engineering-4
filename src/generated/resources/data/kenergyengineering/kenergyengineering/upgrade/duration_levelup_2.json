@@ -1,0 +1,15 @@
+{
+  "behaviors": [],
+  "category": "modifier",
+  "effect": {
+    "channels": {
+      "kenergyengineering:duration": 0.8
+    }
+  },
+  "enabled": true,
+  "exclude_machines": [],
+  "family": "duration",
+  "max_per_machine": 6,
+  "only_machines": [],
+  "tier": 2
+}

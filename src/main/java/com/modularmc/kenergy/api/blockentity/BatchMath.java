@@ -44,12 +44,21 @@ public final class BatchMath {
      */
     public static int calculateBActual(int B_theory, int B_byItems, int B_byFluids,
                                        int B_byOutput, int B_byEnergy) {
+        return calculateBActual(B_theory, B_byItems, B_byFluids, B_byOutput, B_byEnergy, B_HARD_MAX);
+    }
+
+    /**
+     * 带机器专属硬上限的 B_actual 计算；机器 {@code machine_stats.max_batch} 可降低上限。
+     */
+    public static int calculateBActual(int B_theory, int B_byItems, int B_byFluids,
+                                       int B_byOutput, int B_byEnergy, int hardMax) {
         int B = Math.max(0, B_theory);
         B = Math.min(B, Math.max(0, B_byItems));
         B = Math.min(B, Math.max(0, B_byFluids));
         B = Math.min(B, Math.max(0, B_byOutput));
         B = Math.min(B, Math.max(0, B_byEnergy));
-        B = Math.min(B, B_HARD_MAX);
+        int cap = Math.max(1, Math.min(B_HARD_MAX, hardMax));
+        B = Math.min(B, cap);
         return Math.max(0, B);
     }
 }

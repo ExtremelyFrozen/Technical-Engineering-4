@@ -1,0 +1,17 @@
+{
+  "behaviors": [],
+  "category": "tier",
+  "effect": {
+    "channels": {
+      "kenergyengineering:power": 2.0
+    }
+  },
+  "enabled": true,
+  "exclude_machines": [
+    "BEACON"
+  ],
+  "family": "core",
+  "max_per_machine": 1,
+  "only_machines": [],
+  "tier": 1
+}

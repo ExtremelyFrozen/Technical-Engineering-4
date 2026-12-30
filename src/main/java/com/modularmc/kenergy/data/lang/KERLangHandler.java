@@ -119,6 +119,7 @@ public final class KERLangHandler {
         // 完成一次配方的耗电是功率与耗时的乘积，作为派生量不设词条。
         // 数值写法：运行速度是自然数增量（+1 / +2 / +3），其余倍率是整数 xN 或百分比（+20% / -25%）。
         add(provider, "upgrade_tip.batch.add", "Parallel runs %s", "并行运行 %s");
+        add(provider, "machine_disabled", "This machine is disabled by the server config or data pack", "这台机器已被服务端配置或数据包禁用");
         add(provider, "upgrade_tip.photosyn.fe", "Photosynthetic power %s FE/t", "光合供能 %s FE/t");
         add(provider, "upgrade_tip.range.mult", "Working radius x%s", "工作范围半径 x%s");
         add(provider, "upgrade_tip.potion.amplifier", "Potion effect level %s", "药水效果等级 %s");
@@ -453,25 +454,22 @@ public final class KERLangHandler {
         addRaw(provider, "kenergyengineering.configuration.machine.tooltip",
                 "Defaults shared by every machine of the same type.",
                 "同一类机器共享的默认参数。");
-        addRaw(provider, "kenergyengineering.configuration.machine.energyMultiplier", "Energy multiplier", "能量倍率");
+        addRaw(provider, "kenergyengineering.configuration.machine.energyMultiplier", "Energy consumption multiplier", "耗能倍率");
         addRaw(provider, "kenergyengineering.configuration.machine.energyMultiplier.tooltip",
-                "Global energy multiplier applied to every machine.", "作用于所有机器的全局能量倍率。");
-        addRaw(provider, "kenergyengineering.configuration.machine.baseEnergyCapacity", "Base energy capacity", "基础能量容量");
-        addRaw(provider, "kenergyengineering.configuration.machine.baseEnergyCapacity.tooltip",
-                "Base FE buffer of a machine before upgrades.", "升级前机器自身的能量缓冲上限（FE）。");
-        addMachineToggle(provider, "enableSmelter", "Smelter", "熔炼机");
-        addMachineToggle(provider, "enablePulverizer", "Pulverizer", "粉碎机");
-        addMachineToggle(provider, "enableCompressor", "Compressor", "压缩机");
-        addMachineToggle(provider, "enableRefiner", "Refiner", "精炼机");
-        addMachineToggle(provider, "enableInductionFurnace", "Induction Furnace", "感应炉");
-        addMachineToggle(provider, "enablePsionicant", "Psionicant", "灵能处理器");
-        // 名称必须与方块名逐字一致，否则配置界面里出现第二个叫法
-        addMachineToggle(provider, "enableBeacon", "Beacon Simulator", "信标模拟机");
-        addMachineToggle(provider, "enableMobRipper", "Mob Ripper", "生物啃噬者");
-        addMachineToggle(provider, "enableQuarry", "Quarry", "采矿场");
-        addMachineToggle(provider, "enableEnchantmentFlusher", "Enchantment Flusher", "祛魔机");
-        addMachineToggle(provider, "enableCondenser", "Matter Condenser", "物质结晶器");
-        addMachineToggle(provider, "enableFarmManager", "Farm Manager", "农场管理机");
+                "Global FE/t consumption multiplier for consuming machines; engines and energy cells are not scaled.",
+                "作用于耗能机器的全局 FE/t 耗能倍率；引擎与能量单元不受影响。");
+        addRaw(provider, "kenergyengineering.configuration.machine.generationMultiplier", "Generation multiplier", "产能倍率");
+        addRaw(provider, "kenergyengineering.configuration.machine.generationMultiplier.tooltip",
+                "Global FE output multiplier for engines; scales both output FE/t and total energy per fuel.",
+                "作用于引擎的全局产能倍率；同时缩放输出 FE/t 与每份燃料的总产能。");
+        addRaw(provider, "kenergyengineering.configuration.machine.baseEnergyCapacityMultiplier", "Base energy capacity multiplier", "基础能量容量倍率");
+        addRaw(provider, "kenergyengineering.configuration.machine.baseEnergyCapacityMultiplier.tooltip",
+                "Global multiplier applied to machine base energy capacity and derived charge/discharge limits.",
+                "作用于机器基础能量容量及其派生充放速率的全局倍率。");
+        addRaw(provider, "kenergyengineering.configuration.machine.disabledMachines", "Disabled machines", "禁用的机器");
+        addRaw(provider, "kenergyengineering.configuration.machine.disabledMachines.tooltip",
+                "Machine ids disabled globally, e.g. kenergyengineering:machine_smelter. Disabled machines stop running, hide from creative tabs and drop recipes/XEI entries.",
+                "全局禁用的机器 id，例如 kenergyengineering:machine_smelter。被禁用的机器停止运行，并从创造物品栏、配方与 XEI 中隐藏。");
 
         addRaw(provider, "kenergyengineering.configuration.energyUnit", "Portable Energy Unit", "便携式能量单元");
         addRaw(provider, "kenergyengineering.configuration.energyUnit.tooltip",

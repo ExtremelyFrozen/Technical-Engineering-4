@@ -35,23 +35,23 @@ public class EnergyUnitItem extends KERBaseItem implements HeldItemUIMenuType.He
     // ───── Config access ─────
     /** 配置里的基准容量；实际容量还要乘升级倍率，见 {@link EnergyUnitData#capacity()}。 */
     public static int maxEnergy() {
-        return ConfigHolder.maxEnergy();
+        return ConfigHolder.energyUnit().maxEnergy();
     }
 
     public static int inputRate() {
-        return ConfigHolder.inputRate();
+        return ConfigHolder.energyUnit().inputRate();
     }
 
     public static int outputRate() {
-        return ConfigHolder.outputRate();
+        return ConfigHolder.energyUnit().outputRate();
     }
 
     public static int chargeRate() {
-        return ConfigHolder.chargeRate();
+        return ConfigHolder.energyUnit().chargeRate();
     }
 
     public static boolean chargingDefault() {
-        return ConfigHolder.chargingDefault();
+        return ConfigHolder.energyUnit().chargingDefault();
     }
 
     // ───── Use: toggle charging mode ─────

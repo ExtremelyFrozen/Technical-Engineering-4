@@ -1,0 +1,5 @@
+{
+  "energy_capacity": 10000,
+  "fluid_capacity": 2000,
+  "item_stack_limit": 64
+}

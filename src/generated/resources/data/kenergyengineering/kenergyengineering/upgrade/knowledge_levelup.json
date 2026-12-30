@@ -1,0 +1,17 @@
+{
+  "behaviors": [
+    {
+      "type": "kenergyengineering:knowledge"
+    }
+  ],
+  "category": "specialization",
+  "effect": {},
+  "enabled": true,
+  "exclude_machines": [],
+  "family": "knowledge",
+  "max_per_machine": 1,
+  "only_machines": [
+    "FURNACE"
+  ],
+  "tier": 1
+}

@@ -60,6 +60,12 @@ public final class KERClientRecipeCache {
         synchronized (KERClientRecipeCache.class) {
             CACHED.clear();
         }
+        com.modularmc.kenergy.api.upgrade.UpgradeDefinitions.clearCache();
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.level != null) {
+            com.modularmc.kenergy.api.upgrade.UpgradeDefinitions.rebuild(mc.level.registryAccess());
+            com.modularmc.kenergy.api.data.CompatSources.rebuild(mc.level.registryAccess());
+        }
         KER.LOGGER.debug("KERClientRecipeCache: session started");
     }
 
@@ -68,6 +74,7 @@ public final class KERClientRecipeCache {
         synchronized (KERClientRecipeCache.class) {
             CACHED.clear();
         }
+        com.modularmc.kenergy.api.upgrade.UpgradeDefinitions.clearCache();
         KER.LOGGER.debug("KERClientRecipeCache: session ended, cache cleared");
     }
 
@@ -75,6 +82,11 @@ public final class KERClientRecipeCache {
 
     private static void onRecipesUpdated(RecipesUpdatedEvent event) {
         if (!STATE.isSessionAccepting()) return;
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.level != null) {
+            com.modularmc.kenergy.api.upgrade.UpgradeDefinitions.rebuild(mc.level.registryAccess());
+            com.modularmc.kenergy.api.data.CompatSources.rebuild(mc.level.registryAccess());
+        }
 
         RecipeManager recipeManager = event.getRecipeManager();
         if (recipeManager == null) return;

@@ -1,7 +1,9 @@
 package com.modularmc.kenergy;
 
+import com.modularmc.kenergy.api.data.KERDataMaps;
 import com.modularmc.kenergy.common.CommonProxy;
-import com.modularmc.kenergy.config.ConfigHolder;
+import com.modularmc.kenergy.config.ConfigMigration;
+import com.modularmc.kenergy.config.ConfigValidator;
 import com.modularmc.kenergy.config.KERConfig;
 import com.modularmc.kenergy.network.ToggleEnergyUnitPayload;
 
@@ -9,6 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.javafmlmod.FMLModContainer;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -42,13 +45,28 @@ public class KER {
         KER.kerModBus = modBus;
 
         // NeoForge ModConfigSpec：COMMON 与 CLIENT 分别注册到对应配置文件。
+        java.nio.file.Path configFile = net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("te4-config.toml");
+        ConfigMigration.migrateLegacyBaseEnergyCapacityKey(configFile);
+        ConfigMigration.migrateLegacyMachineEnableKeys(configFile);
         container.registerConfig(ModConfig.Type.COMMON, KERConfig.COMMON_SPEC, "te4-config.toml");
         container.registerConfig(ModConfig.Type.CLIENT, KERConfig.CLIENT_SPEC, "te4-client.toml");
 
-        ConfigHolder.init();
+        modBus.addListener(KER::onCommonSetup);
+        modBus.addListener(KERDataMaps::register);
+        modBus.addListener(com.modularmc.kenergy.api.upgrade.UpgradeDefinitions::registerDataPackRegistry);
+        modBus.addListener(com.modularmc.kenergy.api.data.CompatSources::registerDataPackRegistry);
+        modBus.addListener(com.modularmc.kenergy.api.transmission.TransmissionTiers::registerDataPackRegistry);
+        modBus.addListener(com.modularmc.kenergy.api.option.ChannelTiers::registerDataPackRegistry);
+        modBus.addListener(com.modularmc.kenergy.api.option.CoolantTiers::registerDataPackRegistry);
+        com.modularmc.kenergy.common.data.M3StrictDataGate.init();
+
         CommonProxy.init(modBus);
 
         modBus.addListener(KER::registerPayloads);
+    }
+
+    private static void onCommonSetup(FMLCommonSetupEvent event) {
+        ConfigValidator.validate();
     }
 
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {

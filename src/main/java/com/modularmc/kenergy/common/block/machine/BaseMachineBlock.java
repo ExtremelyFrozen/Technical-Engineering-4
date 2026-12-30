@@ -1,5 +1,6 @@
 package com.modularmc.kenergy.common.block.machine;
 
+import com.modularmc.kenergy.KER;
 import com.modularmc.kenergy.api.blockentity.CmBlockEntity;
 import com.modularmc.kenergy.api.blockentity.CmMachineBlockEntity;
 import com.modularmc.kenergy.common.blockentity.CableBlockEntity;
@@ -7,7 +8,6 @@ import com.modularmc.kenergy.common.blockentity.PipeBlockEntity;
 import com.modularmc.kenergy.common.data.KERTags;
 import com.modularmc.kenergy.common.gui.KERMachineBlockUIFactory;
 import com.modularmc.kenergy.common.item.upgrades.UpgradeInstallHelper;
-import com.modularmc.kenergy.common.item.upgrades.UpgradeItem;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -105,6 +105,13 @@ public class BaseMachineBlock extends Block implements EntityBlock, BlockUIMenuT
             return InteractionResult.PASS;
         }
         BlockEntity be = level.getBlockEntity(pos);
+        if (be instanceof CmMachineBlockEntity machine && !machine.isMachineEnabled()) {
+            if (player instanceof ServerPlayer serverPlayer) {
+                serverPlayer.sendSystemMessage(
+                        net.minecraft.network.chat.Component.translatable(KER.MOD_ID + ".machine_disabled"), true);
+            }
+            return InteractionResult.CONSUME;
+        }
         if (be instanceof PipeBlockEntity pipe && !pipe.hasUi()) {
             return InteractionResult.PASS;
         }
@@ -123,12 +130,19 @@ public class BaseMachineBlock extends Block implements EntityBlock, BlockUIMenuT
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         BlockEntity be = level.getBlockEntity(pos);
+        if (be instanceof CmMachineBlockEntity machine && !machine.isMachineEnabled()) {
+            if (player instanceof ServerPlayer serverPlayer) {
+                serverPlayer.sendSystemMessage(
+                        net.minecraft.network.chat.Component.translatable(KER.MOD_ID + ".machine_disabled"), true);
+            }
+            return ItemInteractionResult.CONSUME;
+        }
         // 扳手右键不打开机器 GUI，放行到 Item.useOn，由 SpannerItem 分流旋转/拆解。
         if (stack.is(KERTags.SPANNER)) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         // 普通右键手持升级组件直接安装且不开 GUI；仅支持升级槽的机器进入此分支。
-        if (be instanceof CmMachineBlockEntity machine && stack.getItem() instanceof UpgradeItem && machine.supportsUpgradeSlots()) {
+        if (be instanceof CmMachineBlockEntity machine && !stack.isEmpty() && com.modularmc.kenergy.api.upgrade.UpgradeDefinitions.definition(stack) != null && machine.supportsUpgradeSlots()) {
             if (level.isClientSide()) {
                 return ItemInteractionResult.SUCCESS;
             }

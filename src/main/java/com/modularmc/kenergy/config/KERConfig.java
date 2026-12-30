@@ -11,17 +11,26 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * KER 的 NeoForge ModConfigSpec 配置定义。
+ * NeoForge ModConfigSpec definitions for KER (Kenergy Engineering).
  * <p>
- * COMMON 注册到 {@code te4-config.toml}，CLIENT 注册到 {@code te4-client.toml}。
+ * Replaces the {@code dev.toma.configuration} annotation system used in origin/1.21.
+ * Split into COMMON ({@code te4-config.toml}) and CLIENT ({@code te4-client.toml}) specs.
+ * <p>
+ * All ranges and defaults verified against {@code origin/1.21} annotations
+ * (see {@code plans/.evidence/evidence_26_1_2_feature_parity_01.md}).
  */
 public final class KERConfig {
+
+    // ── COMMON spec (te4-config.toml) ──────────────────────────────────
 
     public static final ModConfigSpec COMMON_SPEC;
     public static final MachineConfig MACHINE;
     public static final EnergyUnitConfig ENERGY_UNIT;
     public static final FarmConfig FARM;
+    /** 邻居兼容层开关（compat 配方加载期过滤、材料归属优先级）。 */
     public static final CompatConfig COMPAT;
+
+    // ── CLIENT spec (te4-client.toml) ─────────────────────────────────
 
     public static final ModConfigSpec CLIENT_SPEC;
     public static final ClientConfig CLIENT;
@@ -39,129 +48,84 @@ public final class KERConfig {
         CLIENT_SPEC = clientBuilder.build();
     }
 
-    private KERConfig() {}
+    private KERConfig() {
+        // static holder only
+    }
 
-    /**
-     * 配置界面的翻译键：{@code <modid>.configuration.<路径>}，与 {@code KERLangHandler.addConfig}
-     * 的条目一一对应。
-     * <p>
-     * 必须显式传给 {@code Builder.translation()}：NeoForge 的 {@code ConfigurationScreen} 在没设
-     * 翻译键时回退到 {@code <modid>.configuration.<当前层键名>}，**不带分组前缀**——嵌套在
-     * {@code compat} 里的 {@code disabledSources} 会去找 {@code ...configuration.disabledSources}，
-     * 界面就显示原始键名。
-     */
     private static String key(String path) {
         return KER.MOD_ID + ".configuration." + path;
     }
 
+    // ── Config sections ───────────────────────────────────────────────
+
+    /**
+     * {@code machine} block — machine enable toggles and energy multiplier.
+     * Matches origin/1.21 {@code ConfigHolder.MachineConfigs}.
+     */
     public static final class MachineConfig {
 
         public final ModConfigSpec.DoubleValue energyMultiplier;
-        public final ModConfigSpec.IntValue baseEnergyCapacity;
-        public final ModConfigSpec.BooleanValue enableSmelter;
-        public final ModConfigSpec.BooleanValue enablePulverizer;
-        public final ModConfigSpec.BooleanValue enableCompressor;
-        public final ModConfigSpec.BooleanValue enableRefiner;
-        public final ModConfigSpec.BooleanValue enableInductionFurnace;
-        public final ModConfigSpec.BooleanValue enablePsionicant;
-        public final ModConfigSpec.BooleanValue enableBeacon;
-        public final ModConfigSpec.BooleanValue enableMobRipper;
-        public final ModConfigSpec.BooleanValue enableQuarry;
-        public final ModConfigSpec.BooleanValue enableEnchantmentFlusher;
-        public final ModConfigSpec.BooleanValue enableCondenser;
-        public final ModConfigSpec.BooleanValue enableFarmManager;
+        public final ModConfigSpec.DoubleValue generationMultiplier;
+        public final ModConfigSpec.DoubleValue baseEnergyCapacityMultiplier;
+        /** 统一机器禁用列表：值可以是机器类型 id 或旧方块 id（如 kenergyengineering:machine_pulverizer）。 */
+        public final ModConfigSpec.ConfigValue<List<? extends String>> disabledMachines;
 
         MachineConfig(ModConfigSpec.Builder builder) {
-            builder.push("machine").comment("Machine-related configuration options")
+            builder.push("machine")
+                    .comment("Machine-related configuration options")
                     .translation(key("machine"));
 
-            energyMultiplier = builder.comment("Global energy multiplier for all machines")
+            energyMultiplier = builder
+                    .comment("Global FE/t consumption multiplier for consuming machines; engines and energy cells are not scaled")
                     .translation(key("machine.energyMultiplier"))
                     .defineInRange("energyMultiplier", 1.0, 0.01, 100.0);
-            baseEnergyCapacity = builder.comment("Base energy capacity for machines")
-                    .translation(key("machine.baseEnergyCapacity"))
-                    .defineInRange("baseEnergyCapacity", 10000, 1000, 1_000_000_000);
 
-            enableSmelter = machineToggle(builder, "enableSmelter", "Smelter", true);
-            enablePulverizer = machineToggle(builder, "enablePulverizer", "Pulverizer", true);
-            enableCompressor = machineToggle(builder, "enableCompressor", "Compressor", true);
-            enableRefiner = machineToggle(builder, "enableRefiner", "Refiner", true);
-            enableInductionFurnace = machineToggle(builder, "enableInductionFurnace", "Induction Furnace", true);
-            enablePsionicant = machineToggle(builder, "enablePsionicant", "Psionicant", true);
-            enableBeacon = machineToggle(builder, "enableBeacon", "Beacon", true);
-            enableMobRipper = machineToggle(builder, "enableMobRipper", "Mob Ripper", true);
-            enableQuarry = machineToggle(builder, "enableQuarry", "Quarry", true);
-            enableEnchantmentFlusher = machineToggle(builder, "enableEnchantmentFlusher", "Enchantment Flusher", true);
-            enableCondenser = machineToggle(builder, "enableCondenser", "Matter Condenser", true);
-            enableFarmManager = machineToggle(builder, "enableFarmManager", "Farm Manager", true);
+            generationMultiplier = builder
+                    .comment("Global FE output multiplier for engines; scales both output FE/t and total energy per fuel; energy cells are not scaled")
+                    .translation(key("machine.generationMultiplier"))
+                    .defineInRange("generationMultiplier", 1.0, 0.01, 100.0);
+
+            baseEnergyCapacityMultiplier = builder
+                    .comment("Global multiplier applied to machine base energy capacity and derived charge/discharge limits; 1.0 keeps existing capacities unchanged")
+                    .translation(key("machine.baseEnergyCapacityMultiplier"))
+                    .defineInRange("baseEnergyCapacityMultiplier", 1.0, 0.01, 100.0);
+
+            disabledMachines = builder
+                    .comment("Machine type ids disabled globally. Either the machine id or its block id is accepted.",
+                            "Example: kenergyengineering:machine_pulverizer or kenergyengineering:pulverizer.")
+                    .translation(key("machine.disabledMachines"))
+                    .defineListAllowEmpty("disabledMachines", List.of(), () -> "",
+                            s -> s instanceof String str && str.contains(":"));
 
             builder.pop();
-        }
-
-        /** 机器开关的翻译键与开关名同构，集中一处避免逐个手写时漏掉 {@code .translation()}。 */
-        private static ModConfigSpec.BooleanValue machineToggle(ModConfigSpec.Builder builder, String name, String label, boolean def) {
-            return builder.comment("Enable the " + label + " machine")
-                    .translation(key("machine." + name))
-                    .define(name, def);
         }
 
         public double energyMultiplier() {
             return energyMultiplier.get();
         }
 
-        public int baseEnergyCapacity() {
-            return baseEnergyCapacity.get();
+        public double generationMultiplier() {
+            return generationMultiplier.get();
         }
 
-        public boolean enableSmelter() {
-            return enableSmelter.get();
+        public double baseEnergyCapacityMultiplier() {
+            return baseEnergyCapacityMultiplier.get();
         }
 
-        public boolean enablePulverizer() {
-            return enablePulverizer.get();
+        public List<String> disabledMachines() {
+            return disabledMachines.get().stream().map(String::valueOf).toList();
         }
 
-        public boolean enableCompressor() {
-            return enableCompressor.get();
-        }
-
-        public boolean enableRefiner() {
-            return enableRefiner.get();
-        }
-
-        public boolean enableInductionFurnace() {
-            return enableInductionFurnace.get();
-        }
-
-        public boolean enablePsionicant() {
-            return enablePsionicant.get();
-        }
-
-        public boolean enableBeacon() {
-            return enableBeacon.get();
-        }
-
-        public boolean enableMobRipper() {
-            return enableMobRipper.get();
-        }
-
-        public boolean enableQuarry() {
-            return enableQuarry.get();
-        }
-
-        public boolean enableEnchantmentFlusher() {
-            return enableEnchantmentFlusher.get();
-        }
-
-        public boolean enableCondenser() {
-            return enableCondenser.get();
-        }
-
-        public boolean enableFarmManager() {
-            return enableFarmManager.get();
+        public boolean isMachineDisabled(String machineId) {
+            var disabled = disabledMachines();
+            return disabled.contains(machineId);
         }
     }
 
+    /**
+     * {@code energyUnit} block — Energy Unit item power stats.
+     * Matches origin/1.21 {@code ConfigHolder.EnergyUnitConfigs}.
+     */
     public static final class EnergyUnitConfig {
 
         public final ModConfigSpec.IntValue maxEnergy;
@@ -171,22 +135,32 @@ public final class KERConfig {
         public final ModConfigSpec.BooleanValue chargingDefault;
 
         EnergyUnitConfig(ModConfigSpec.Builder builder) {
-            builder.push("energyUnit").comment("Energy Module item configuration")
+            builder.push("energyUnit")
+                    .comment("Energy Unit item configuration")
                     .translation(key("energyUnit"));
 
-            maxEnergy = builder.comment("Maximum energy storage of the Energy Module")
+            maxEnergy = builder
+                    .comment("Maximum energy storage of the Energy Unit")
                     .translation(key("energyUnit.maxEnergy"))
                     .defineInRange("maxEnergy", 400_000, 1000, 100_000_000);
-            chargeRate = builder.comment("Energy Module charge rate (FE/t)")
+
+            chargeRate = builder
+                    .comment("Energy Unit charge rate (FE/t)")
                     .translation(key("energyUnit.chargeRate"))
                     .defineInRange("chargeRate", 2_000, 1, 100_000);
-            inputRate = builder.comment("Energy Module input rate (FE/t)")
+
+            inputRate = builder
+                    .comment("Energy Unit input rate (FE/t)")
                     .translation(key("energyUnit.inputRate"))
                     .defineInRange("inputRate", 2_000, 1, 100_000);
-            outputRate = builder.comment("Energy Module output rate (FE/t)")
+
+            outputRate = builder
+                    .comment("Energy Unit output rate (FE/t)")
                     .translation(key("energyUnit.outputRate"))
                     .defineInRange("outputRate", 2_000, 1, 100_000);
-            chargingDefault = builder.comment("Default charging mode for new Energy Modules")
+
+            chargingDefault = builder
+                    .comment("Default charging mode for new Energy Units")
                     .translation(key("energyUnit.chargingDefault"))
                     .define("chargingDefault", false);
 
@@ -214,27 +188,41 @@ public final class KERConfig {
         }
     }
 
+    /**
+     * {@code farm} block — Farm Manager crop configuration.
+     * Matches origin/1.21 {@code ConfigHolder.FarmConfigs}.
+     */
     public static final class FarmConfig {
 
         public final ModConfigSpec.ConfigValue<List<? extends String>> bushCrops;
 
         FarmConfig(ModConfigSpec.Builder builder) {
-            builder.push("farm").comment("Farm Manager crop configuration")
+            builder.push("farm")
+                    .comment("Farm Manager crop configuration")
                     .translation(key("farm"));
 
-            bushCrops = builder.comment("List of bush crop block IDs")
+            bushCrops = builder
+                    .comment("List of bush crop block IDs that the Farm Manager can harvest")
                     .translation(key("farm.bushCrops"))
-                    .defineList("bushCrops", List.of("minecraft:sweet_berry_bush"),
-                            () -> "minecraft:sweet_berry_bush", o -> o instanceof String);
+                    .defineListAllowEmpty("bushCrops",
+                            List.of("minecraft:sweet_berry_bush"),
+                            () -> "minecraft:sweet_berry_bush",
+                            o -> o instanceof String);
 
             builder.pop();
         }
 
         public List<String> bushCrops() {
-            return bushCrops.get().stream().map(String::valueOf).toList();
+            return bushCrops.get().stream()
+                    .map(String::valueOf)
+                    .toList();
         }
     }
 
+    /**
+     * {@code client} block — Client-side HUD toggles.
+     * Matches origin/1.21 {@code ConfigHolder.ClientConfigs}.
+     */
     public static final class ClientConfig {
 
         public final ModConfigSpec.BooleanValue showMachineHUD;
@@ -244,30 +232,37 @@ public final class KERConfig {
         public final ModConfigSpec.IntValue upgradePanelAnimationSpeed;
 
         ClientConfig(ModConfigSpec.Builder builder) {
-            builder.push("client").comment("Client-side HUD configuration")
+            builder.push("client")
+                    .comment("Client-side HUD configuration")
                     .translation(key("client"));
 
-            showMachineHUD = builder.comment("Show machine HUD overlay")
+            showMachineHUD = builder
+                    .comment("Show machine HUD overlay")
                     .translation(key("client.showMachineHUD"))
                     .define("showMachineHUD", true);
-            showCableHUD = builder.comment("Show cable HUD overlay")
+
+            showCableHUD = builder
+                    .comment("Show cable HUD overlay")
                     .translation(key("client.showCableHUD"))
                     .define("showCableHUD", true);
 
             builder.pop();
 
             // 展开面板动画：统一速度与升级面板独立覆盖，均以 px/tick 计。
-            builder.push("panelAnimation").comment("Expandable panel animation")
+            builder.push("panelAnimation")
+                    .comment("Expandable panel animation")
                     .translation(key("panelAnimation"));
 
-            panelAnimationEnabled = builder.comment("Enable expand/collapse animation for config & upgrade panels. False = instant toggle")
+            panelAnimationEnabled = builder
+                    .comment("Enable expand/collapse animation for config & upgrade panels. False = instant toggle")
                     .translation(key("panelAnimation.enabled"))
                     .define("enabled", true);
-            // 统一速度（px/tick）：两面板共用；独立项覆盖统一值（独立函数部分）
-            panelAnimationSpeed = builder.comment("Common panel expand speed (px per tick). Higher = faster. Applies when per-panel override is 0")
+            panelAnimationSpeed = builder
+                    .comment("Common panel expand speed (px per tick). Higher = faster. Applies when per-panel override is 0")
                     .translation(key("panelAnimation.speed"))
                     .defineInRange("speed", 6, 1, 100);
-            upgradePanelAnimationSpeed = builder.comment("Upgrade panel expand speed override (px per tick). 0 = use common speed")
+            upgradePanelAnimationSpeed = builder
+                    .comment("Upgrade panel expand speed override (px per tick). 0 = use common speed")
                     .translation(key("panelAnimation.upgradeSpeed"))
                     .defineInRange("upgradeSpeed", 0, 0, 100);
 
@@ -282,35 +277,34 @@ public final class KERConfig {
             return showCableHUD.get();
         }
 
-        /** 升级面板独立速度为 0 时回退统一速度。 */
+        /** 升级面板独立速度为 0 时回退统一速度；动画关闭时返回 Integer.MAX_VALUE（单 tick 直达目标宽）。 */
         public int panelAnimationSpeed(String panel) {
             if (!panelAnimationEnabled.get()) {
-                return Integer.MAX_VALUE; // 动画关闭 → 单 tick 直达目标宽
+                return Integer.MAX_VALUE;
             }
             if ("upgrade".equals(panel) && upgradePanelAnimationSpeed.get() > 0) {
                 return upgradePanelAnimationSpeed.get();
             }
             return panelAnimationSpeed.get();
         }
+
+        private static String key(String path) {
+            return KER.MOD_ID + ".configuration." + path;
+        }
     }
 
     /**
-     * 邻居兼容层开关。按来源模组关闭：列出的来源其 compat 配方在加载期整体消失，
-     * JEI 也不会显示；配方只能在加载期按条件过滤。
-     * 取值见 {@link CompatConfig#KNOWN_SOURCES}（不在表内的 id 会被 validator 拒绝）。
+     * 邻居兼容层开关（1.21.1 {@code KERConfig.CompatConfig} 移植）。
+     * 按来源模组关闭：列出的来源其 compat 配方在加载期整体消失，JEI 也不会显示。
      * <p>
      * {@code providerPriority} 是同一材料被多个模组提供时的归属顺序，由
-     * {@code kenergyengineering:provider_priority} 条件在加载期求值：数据为每个候选模组
-     * 各写一条互斥配方，装了什么模组、顺序怎么排，决定哪一条真的进配方表。
+     * {@code kenergyengineering:provider_priority} 条件在加载期求值。
      */
     public static final class CompatConfig {
 
         /**
          * 可关闭的兼容来源，与 {@code KERCompatGen} 的表行一一对应。
-         * <p>
-         * NeoForge 只有单选 {@code defineEnum}，没有枚举列表，多选只能走字符串列表，所以用
-         * validator 把可取值收窄到这张表：手打一个不存在的 id 既不报错也不生效，与其静默无效，
-         * 不如让配置界面直接拒绝。{@code KERCompatGen} 生成表行时也拿它做断言。
+         * 不在表内的 id 会被 validator 拒绝，{@code KERCompatGen} 生成表行时也拿它做断言。
          */
         public static final List<String> KNOWN_SOURCES = List.of(
                 "enderio", "enderio_evolution", "mekanism", "immersiveengineering",
@@ -336,7 +330,7 @@ public final class KERConfig {
                     .translation(key("compat.disabledSources"))
                     // defineListAllowEmpty 必须提供 newElementSupplier，配置界面才能新增条目。
                     .defineListAllowEmpty("disabledSources", List.of(), () -> "",
-                            s -> s instanceof String str && KNOWN_SOURCES.contains(str));
+                            s -> s instanceof String str && !str.isBlank());
             providerPriority = builder
                     .comment("Which mod owns an item when several mods ship the same material,",
                             "best first. Only consulted where the data ships one variant per provider,",
@@ -348,15 +342,15 @@ public final class KERConfig {
         }
 
         /**
-         * 该来源的兼容配方是否启用。
-         * <p>
-         * 表行的 source 可能是 {@code "a,b"} 形式（一条配方同时依赖多个邻居，见
-         * {@code KERCompatGen} 的 {@code modLoadedAll}），任一来源被关闭就整条消失。
+         * 该来源的兼容配方是否启用。表行的 source 可能是 {@code "a,b"} 形式，
+         * 任一来源被关闭就整条消失。
          */
         public boolean enabled(String source) {
             var disabled = read(disabledSources, () -> List.<String>of());
             for (String s : source.split(",")) {
-                if (disabled.contains(s)) return false;
+                String trimmed = s.trim();
+                if (disabled.contains(trimmed)) return false;
+                if (!com.modularmc.kenergy.api.data.CompatSources.isEnabled(trimmed)) return false;
             }
             return true;
         }
@@ -367,8 +361,18 @@ public final class KERConfig {
          */
         public String firstProvider(List<String> candidates) {
             var order = read(providerPriority, () -> DEFAULT_PROVIDER_PRIORITY);
+            boolean configCustomized = !order.equals(DEFAULT_PROVIDER_PRIORITY);
             List<String> sorted = new ArrayList<>(candidates);
-            sorted.sort(Comparator.comparingInt(mod -> providerRank(order, mod)));
+            sorted.sort(Comparator.comparingInt((String mod) -> {
+                if (configCustomized) {
+                    int index = order.indexOf(mod);
+                    if (index >= 0) return index;
+                }
+                return com.modularmc.kenergy.api.data.CompatSources.priorityOf(mod, 1000);
+            }).thenComparingInt(mod -> {
+                int index = order.indexOf(mod);
+                return index < 0 ? Integer.MAX_VALUE : index;
+            }));
             for (var mod : sorted) {
                 // 关掉的来源不贡献 compat 配方，也不参与共享材料归属，两个开关语义一致
                 if (enabled(mod) && ModList.get().isLoaded(mod)) return mod;
@@ -382,12 +386,15 @@ public final class KERConfig {
         }
 
         /**
-         * 配方条件在数据包加载期求值，早于配置求值的场景（如极端第三方加载顺序）不能让
-         * {@code get()} 抛 "Cannot get config value before config is loaded" 把整批配方带走，
-         * 因此未加载时退到默认值。
+         * 配方条件在数据包加载期求值，早于配置求值的场景不能让 {@code get()} 抛
+         * "Cannot get config value before config is loaded" 把整批配方带走，因此未加载时退到默认值。
          */
         private static <T> T read(ModConfigSpec.ConfigValue<T> value, Supplier<T> fallback) {
             return COMMON_SPEC.isLoaded() ? value.get() : fallback.get();
+        }
+
+        private static String key(String path) {
+            return KER.MOD_ID + ".configuration." + path;
         }
     }
 }

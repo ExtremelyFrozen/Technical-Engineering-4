@@ -1,0 +1,15 @@
+{
+  "behaviors": [],
+  "category": "modifier",
+  "effect": {
+    "channels": {
+      "kenergyengineering:batch": 3.0
+    }
+  },
+  "enabled": true,
+  "exclude_machines": [],
+  "family": "parallel",
+  "max_per_machine": 6,
+  "only_machines": [],
+  "tier": 3
+}

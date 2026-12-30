@@ -46,6 +46,7 @@ public final class SharedStorage {
     /** 单成员标准：能量容量 = kFE(10) */
     public static final int BASE_ENERGY_CAPACITY = 10000;
 
+    private final com.modularmc.kenergy.api.option.ChannelTierDefinition tier;
     private final ChannelType type;
     private final MachineItemHandler itemHandler;
     private final List<MachineFluidTank> tanks = new ArrayList<>();
@@ -54,7 +55,12 @@ public final class SharedStorage {
     private Runnable changeListener = () -> {};
 
     private SharedStorage(ChannelType type) {
+        this(type, com.modularmc.kenergy.api.option.ChannelTiers.defaultTier());
+    }
+
+    private SharedStorage(ChannelType type, com.modularmc.kenergy.api.option.ChannelTierDefinition tier) {
         this.type = type;
+        this.tier = tier == null ? com.modularmc.kenergy.api.option.ChannelTiers.defaultTier() : tier;
         switch (type) {
             case ITEM -> {
                 this.itemHandler = new MachineItemHandler(ITEM_SLOTS);
@@ -62,14 +68,14 @@ public final class SharedStorage {
             }
             case FLUID -> {
                 for (int i = 0; i < FLUID_TANKS; i++) {
-                    tanks.add(new MachineFluidTank(BASE_FLUID_CAPACITY));
+                    tanks.add(new MachineFluidTank(this.tier.fluidCapacity()));
                 }
                 this.itemHandler = null;
                 this.energy = null;
             }
             case ENERGY -> {
                 this.itemHandler = null;
-                this.energy = new MachineEnergyStorage(BASE_ENERGY_CAPACITY);
+                this.energy = new MachineEnergyStorage(this.tier.energyCapacity());
             }
             default -> throw new IllegalStateException("Unsupported channel type: " + type);
         }
@@ -79,12 +85,28 @@ public final class SharedStorage {
         return new SharedStorage(ChannelType.ITEM);
     }
 
+    public static SharedStorage forItem(com.modularmc.kenergy.api.option.ChannelTierDefinition tier) {
+        return new SharedStorage(ChannelType.ITEM, tier);
+    }
+
     public static SharedStorage forFluid() {
         return new SharedStorage(ChannelType.FLUID);
     }
 
+    public static SharedStorage forFluid(com.modularmc.kenergy.api.option.ChannelTierDefinition tier) {
+        return new SharedStorage(ChannelType.FLUID, tier);
+    }
+
     public static SharedStorage forEnergy() {
         return new SharedStorage(ChannelType.ENERGY);
+    }
+
+    public static SharedStorage forEnergy(com.modularmc.kenergy.api.option.ChannelTierDefinition tier) {
+        return new SharedStorage(ChannelType.ENERGY, tier);
+    }
+
+    public com.modularmc.kenergy.api.option.ChannelTierDefinition tier() {
+        return tier;
     }
 
     // ───── 受控访问（按类型隔离，非法访问 fail-fast）─────
@@ -162,12 +184,12 @@ public final class SharedStorage {
         int n = Math.max(1, memberCount);
         switch (type) {
             case ITEM -> {
-                int stackLimit = BASE_ITEM_STACK * n;
+                int stackLimit = tier.itemStackLimit() * n;
                 // MachineItemHandler#getSlotLimit 内部对已有数量取 max，天然不缩容既有堆叠
                 itemHandler.setDynamicSlotLimit((slot, stack) -> stackLimit);
             }
             case FLUID -> {
-                int capacity = BASE_FLUID_CAPACITY * n;
+                int capacity = tier.fluidCapacity() * n;
                 for (MachineFluidTank tank : tanks) {
                     if (tank.getFluidAmount() <= capacity) {
                         tank.setCapacity(capacity);
@@ -175,7 +197,7 @@ public final class SharedStorage {
                 }
             }
             case ENERGY -> {
-                int capacity = BASE_ENERGY_CAPACITY * n;
+                int capacity = tier.energyCapacity() * n;
                 if (energy.getEnergyStored() <= capacity) {
                     energy.setCapacity(capacity);
                 }

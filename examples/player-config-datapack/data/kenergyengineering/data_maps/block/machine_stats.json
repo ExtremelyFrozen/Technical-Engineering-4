@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": {
+    "kenergyengineering:machine_pulverizer": {
+      "energy_capacity": 25000,
+      "energy_per_tick": 12,
+      "max_batch": 8,
+      "range_cap": 2
+    }
+  }
+}

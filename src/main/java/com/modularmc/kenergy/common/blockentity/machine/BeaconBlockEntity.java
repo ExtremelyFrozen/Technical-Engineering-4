@@ -4,7 +4,6 @@ import com.modularmc.kenergy.api.blockentity.RadiusMachineBlockEntity;
 import com.modularmc.kenergy.api.option.IngredientType;
 import com.modularmc.kenergy.api.option.MachineType;
 import com.modularmc.kenergy.common.gui.KERMachineBlockUIFactory;
-import com.modularmc.kenergy.common.item.upgrades.LevelupPotion;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -118,7 +117,7 @@ public class BeaconBlockEntity extends RadiusMachineBlockEntity {
         var effects = potion.getAllEffects();
         if (!effects.iterator().hasNext()) return;
 
-        int amplifier = hasUpgrade(LevelupPotion.class) ? 1 : 0;
+        int amplifier = hasBehavior("potion_amplifier") ? behaviorInt("potion_amplifier", "amplifier", 1) : 0;
         int B = getLockedBatchSize();
 
         for (Player player : players) {

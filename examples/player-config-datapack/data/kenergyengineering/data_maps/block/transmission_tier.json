@@ -1,0 +1,6 @@
+{
+  "replace": false,
+  "values": {
+    "minecraft:glass": "ker_addon_example:example_cable"
+  }
+}

@@ -19,13 +19,10 @@ public class CustomUpgradeItem extends UpgradeItem {
         this.title = title;
         switch (spec.category()) {
             case TIER -> asTier(spec.family(), spec.tier(), spec.effect());
-            case SPECIALIZATION -> {
-                asSpecialization();
-                // 独特组件走 marker/effect，若脚本仍填了数值通道则忽略，避免与整机唯一语义冲突。
-            }
+            case SPECIALIZATION -> asSpecialization();
             case MODIFIER -> asModifier(spec.effect());
         }
-        if (spec.maxPerMachine() > 0) {
+        if (spec.category() != UpgradeCategory.SPECIALIZATION && spec.maxPerMachine() > 0) {
             limitedTo(spec.maxPerMachine());
         }
     }
@@ -47,26 +44,22 @@ public class CustomUpgradeItem extends UpgradeItem {
 
     @Override
     public boolean canApply(IUpgradableMachine machine) {
-        if (!spec.onlyMachines().isEmpty() && spec.onlyMachines().stream().noneMatch(machine::isType)) {
+        if (!spec.onlyMachines().isEmpty() && spec.onlyMachines().stream().noneMatch(ref -> machine.isType(ref) || matchesMachineRef(machine, ref))) {
             return false;
         }
-        return spec.excludeMachines().stream().noneMatch(machine::isType);
+        return spec.excludeMachines().stream().noneMatch(ref -> machine.isType(ref) || matchesMachineRef(machine, ref));
+    }
+
+    private static boolean matchesMachineRef(IUpgradableMachine machine, String ref) {
+        if (machine instanceof com.modularmc.kenergy.api.blockentity.CmMachineBlockEntity cm) {
+            return com.modularmc.kenergy.api.machine.KERMachines.matchesRef(cm.getBlockState(), ref);
+        }
+        return false;
     }
 
     @Override
     public boolean effect(IUpgradableMachine machine) {
-        if (spec.photosyn()) {
-            machine.applyPhotosyn();
-        }
-        if (spec.unlimitedEnergyTransfer()) {
-            machine.setUnlimitedEnergyTransfer(true);
-        }
-        if (spec.recipeMode() >= 0) {
-            machine.setRecipeMode(spec.recipeMode());
-        }
-        if (spec.rangeCapMultiplier() > 0 && machine.supportsRangeAdjust()) {
-            machine.applyAdjustRangeCapMultiplier(spec.rangeCapMultiplier());
-        }
+        // 行为统一由 UpgradeDefinitions 的 behaviors 列表驱动；这里只保留旧二进制调用兼容。
         return true;
     }
 }

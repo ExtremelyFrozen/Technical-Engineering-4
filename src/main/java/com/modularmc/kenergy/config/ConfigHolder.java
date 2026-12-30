@@ -1,5 +1,7 @@
 package com.modularmc.kenergy.config;
 
+import com.modularmc.kenergy.api.machine.KERMachines;
+
 import java.util.List;
 
 /**
@@ -16,10 +18,6 @@ public final class ConfigHolder {
         // static access only
     }
 
-    public static void init() {
-        // ModConfigSpec 由 KER 构造器 registerConfig 注册，此处无初始化动作（保留兼容入口）
-    }
-
     // ── Machine config ────────────────────────────────────────────────
 
     public static KERConfig.MachineConfig machine() {
@@ -30,53 +28,34 @@ public final class ConfigHolder {
         return KERConfig.MACHINE.energyMultiplier();
     }
 
-    public static int baseEnergyCapacity() {
-        return KERConfig.MACHINE.baseEnergyCapacity();
+    public static double generationMultiplier() {
+        return KERConfig.MACHINE.generationMultiplier();
     }
 
+    public static double baseEnergyCapacityMultiplier() {
+        return KERConfig.MACHINE.baseEnergyCapacityMultiplier();
+    }
+
+    /**
+     * 按旧机器整数类型读取禁用列表（兼容旧调用方）。未注册的旧类型默认启用。
+     */
     public static boolean enableMachine(int machineType) {
-        var m = KERConfig.MACHINE;
-        return switch (machineType) {
-            case com.modularmc.kenergy.api.option.MachineType.FURNACE -> m.enableSmelter();
-            case com.modularmc.kenergy.api.option.MachineType.PULVERIZER -> m.enablePulverizer();
-            case com.modularmc.kenergy.api.option.MachineType.COMPRESSOR -> m.enableCompressor();
-            case com.modularmc.kenergy.api.option.MachineType.REFINER -> m.enableRefiner();
-            case com.modularmc.kenergy.api.option.MachineType.INDUCTION_FURNACE -> m.enableInductionFurnace();
-            case com.modularmc.kenergy.api.option.MachineType.PSIONICANT -> m.enablePsionicant();
-            case com.modularmc.kenergy.api.option.MachineType.BEACON -> m.enableBeacon();
-            case com.modularmc.kenergy.api.option.MachineType.MOB_RIPPER -> m.enableMobRipper();
-            case com.modularmc.kenergy.api.option.MachineType.QUARRY -> m.enableQuarry();
-            case com.modularmc.kenergy.api.option.MachineType.ENCHANTMENT_FLUSHER -> m.enableEnchantmentFlusher();
-            case com.modularmc.kenergy.api.option.MachineType.MATTER_CONDENSER -> m.enableCondenser();
-            case com.modularmc.kenergy.api.option.MachineType.FARM -> m.enableFarmManager();
-            default -> true;
-        };
+        var def = com.modularmc.kenergy.api.machine.KERMachines.byLegacyType(machineType);
+        if (def == null) return true;
+        return enableMachine(def);
     }
 
-    // ── Energy Module config ────────────────────────────────────────────
+    public static boolean enableMachine(com.modularmc.kenergy.api.machine.MachineDefinition def) {
+        if (def == null) return true;
+        if (!KERConfig.COMMON_SPEC.isLoaded()) return true;
+        var disabled = KERConfig.MACHINE.disabledMachines();
+        return !disabled.contains(def.id().toString()) && (def.blockId() == null || !disabled.contains(def.blockId().toString()));
+    }
+
+    // ── Energy Unit config ────────────────────────────────────────────
 
     public static KERConfig.EnergyUnitConfig energyUnit() {
         return KERConfig.ENERGY_UNIT;
-    }
-
-    public static int maxEnergy() {
-        return KERConfig.ENERGY_UNIT.maxEnergy();
-    }
-
-    public static int chargeRate() {
-        return KERConfig.ENERGY_UNIT.chargeRate();
-    }
-
-    public static int inputRate() {
-        return KERConfig.ENERGY_UNIT.inputRate();
-    }
-
-    public static int outputRate() {
-        return KERConfig.ENERGY_UNIT.outputRate();
-    }
-
-    public static boolean chargingDefault() {
-        return KERConfig.ENERGY_UNIT.chargingDefault();
     }
 
     // ── Farm config ───────────────────────────────────────────────────
@@ -87,6 +66,10 @@ public final class ConfigHolder {
 
     public static List<String> bushCrops() {
         return KERConfig.FARM.bushCrops();
+    }
+
+    public static KERConfig.CompatConfig compat() {
+        return KERConfig.COMPAT;
     }
 
     // ── Client config ─────────────────────────────────────────────────
