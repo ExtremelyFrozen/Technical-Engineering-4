@@ -9,7 +9,6 @@ import com.modularmc.ker.common.blockentity.VirtualMiningRecipes;
 import com.modularmc.ker.common.gui.KERMachineBlockUIFactory;
 import com.modularmc.ker.common.item.upgrades.LevelupIce;
 import com.modularmc.ker.common.item.upgrades.LevelupMagma;
-import com.modularmc.ker.common.item.upgrades.LevelupMineral;
 import com.modularmc.ker.utils.MachineActionGuard;
 import com.modularmc.ker.utils.MachineToolEnergy;
 import com.modularmc.ker.utils.TagHelper;
@@ -19,17 +18,19 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import com.mojang.authlib.GameProfile;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -41,11 +42,11 @@ import com.lowdragmc.lowdraglib2.syncdata.annotation.DescSynced;
 import com.lowdragmc.lowdraglib2.syncdata.annotation.Persisted;
 import com.lowdragmc.lowdraglib2.syncdata.annotation.RPCMethod;
 import com.lowdragmc.lowdraglib2.syncdata.rpc.RPCSender;
+import com.mojang.authlib.GameProfile;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 public class QuarryBlockEntity extends RadiusMachineBlockEntity {
 
@@ -531,7 +532,7 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
                 continue;
             }
             // 工具作业：普通耐久工具扣 1 耐久；FE/AE 工具不扣耐久，由机器自身 FE 充能（见 MachineToolEnergy），
-// 工具无电且机器供不起充能时不破块、不推进游标。
+            // 工具无电且机器供不起充能时不破块、不推进游标。
             if (!MachineToolEnergy.tryConsumeUse(this, tool, level)) {
                 return false;
             }
@@ -600,7 +601,7 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
     private void destroyAndCollectDrops(BlockPos pos) {
         AABB area = new AABB(pos).inflate(0.5D);
         List<ItemEntity> before = level.getEntitiesOfClass(ItemEntity.class, area);
-        level.destroyBlock(pos, false);
+        breakBlockWithoutParticles(pos, level.getBlockState(pos));
         for (ItemEntity entity : level.getEntitiesOfClass(ItemEntity.class, area)) {
             if (before.contains(entity)) {
                 continue;
@@ -611,6 +612,24 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
             }
             fitAll(List.of(stack.copy()));
             entity.discard();
+        }
+    }
+
+    /**
+     * 采石厂破坏方块时不发 {@code levelEvent(2001)}（客户端会据此生成方块破坏粒子），
+     * 其余行为与原版 {@code Level#destroyBlock(pos, false)} 保持一致：
+     * 保留破坏音效、液体替换与原方块破坏游戏事件。
+     */
+    private void breakBlockWithoutParticles(BlockPos pos, BlockState state) {
+        if (state.isAir()) return;
+        FluidState fluidState = level.getFluidState(pos);
+        if (!(state.getBlock() instanceof BaseFireBlock)) {
+            var soundType = state.getSoundType(level, pos, null);
+            level.playSound(null, pos, soundType.getBreakSound(), SoundSource.BLOCKS,
+                    (soundType.getVolume() + 1.0F) / 2.0F, soundType.getPitch() * 0.8F);
+        }
+        if (level.setBlock(pos, fluidState.createLegacyBlock(), 3)) {
+            level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(state));
         }
     }
 
@@ -768,8 +787,7 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
      * 这里只放行硬度门禁，等级仍走 {@code isCorrectToolForDrops}。
      * 用字符串 id 判定方块，避免让可选模组类型进入总是加载的类。
      */
-    private static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> ATM_ORES_TAG =
-            TagHelper.keyBlock("kenergyengineering:quarry/atm_ores");
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> ATM_ORES_TAG = TagHelper.keyBlock("kenergyengineering:quarry/atm_ores");
 
     private boolean isAtmOre(BlockState state) {
         return state.is(ATM_ORES_TAG);
