@@ -9,7 +9,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.registries.DataPackRegistryEvent;
+import net.neoforged.neoforge.registries.NewDatapackRegistryEvent;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -46,8 +46,8 @@ public final class CoolantTiers {
 
     private CoolantTiers() {}
 
-    public static void registerDataPackRegistry(DataPackRegistryEvent.NewRegistry event) {
-        event.dataPackRegistry(REGISTRY_KEY, Coolant.CODEC, Coolant.CODEC);
+    public static void registerDataPackRegistry(NewDatapackRegistryEvent event) {
+        event.worldRegistry(REGISTRY_KEY, Coolant.CODEC, Coolant.CODEC);
     }
 
     public static synchronized void register(Identifier id, Coolant coolant) {

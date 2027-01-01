@@ -25,7 +25,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -34,7 +34,8 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.BlockHitResult;
-import net.neoforged.neoforge.fluids.FluidUtil;
+import net.neoforged.neoforge.transfer.fluid.FluidUtil;
+import net.neoforged.neoforge.capabilities.Capabilities;
 
 import com.lowdragmc.lowdraglib2.gui.factory.BlockUIMenuType;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
@@ -49,7 +50,7 @@ public class BaseMachineBlock extends Block implements EntityBlock, BlockUIMenuT
                 .mapColor(MapColor.METAL)
                 .strength(5, 6)
                 .requiresCorrectToolForDrops()
-                .sound(SoundType.STONE)
+                .sound(BlockSoundSets.STONE)
                 .lightLevel(state -> state.getValue(ACTIVE) ? 6 : 0));
     }
 
@@ -169,7 +170,8 @@ public class BaseMachineBlock extends Block implements EntityBlock, BlockUIMenuT
 
         // ── Fluid interaction (non-shift) ──
         if (be instanceof CmMachineBlockEntity machine && !player.isShiftKeyDown() && !machine.tanks.isEmpty()) {
-            if (FluidUtil.interactWithFluidHandler(player, hand, machine.getFluidHandler(hit.getDirection()))) {
+            var fluidHandler = level.getCapability(Capabilities.Fluid.BLOCK, machine.getBlockPos(), hit.getDirection());
+            if (fluidHandler != null && FluidUtil.interactWithFluidHandler(player, hand, machine.getBlockPos(), fluidHandler, null)) {
                 return InteractionResult.SUCCESS;
             }
         }
@@ -217,7 +219,7 @@ public class BaseMachineBlock extends Block implements EntityBlock, BlockUIMenuT
     }
 
     @Override
-    public boolean canConnectRedstone(BlockState state, BlockGetter level, BlockPos pos, @Nullable Direction direction) {
+    protected boolean shouldRedstoneWireConnectTo(BlockState state, BlockGetter level, BlockPos pos, @Nullable Direction direction) {
         return true;
     }
 }

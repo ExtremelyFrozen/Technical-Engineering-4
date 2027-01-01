@@ -44,7 +44,7 @@ public class KER {
                 net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("te4-config.toml"));
         ConfigMigration.migrateLegacyMachineEnableKeys(
                 net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("te4-config.toml"));
-        container.registerConfig(ModConfig.Type.COMMON, KERConfig.COMMON_SPEC, "te4-config.toml");
+        container.registerConfig(ModConfig.Type.LOCAL, KERConfig.COMMON_SPEC, "te4-config.toml");
         container.registerConfig(ModConfig.Type.CLIENT, KERConfig.CLIENT_SPEC, "te4-client.toml");
 
         // Validate loaded config values at common setup

@@ -6,7 +6,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.neoforged.neoforge.registries.DataPackRegistryEvent;
+import net.neoforged.neoforge.registries.NewDatapackRegistryEvent;
 
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -25,8 +25,8 @@ public final class CompatSources {
 
     private CompatSources() {}
 
-    public static void registerDataPackRegistry(DataPackRegistryEvent.NewRegistry event) {
-        event.dataPackRegistry(REGISTRY_KEY, CompatSource.CODEC, CompatSource.CODEC);
+    public static void registerDataPackRegistry(NewDatapackRegistryEvent event) {
+        event.worldRegistry(REGISTRY_KEY, CompatSource.CODEC, CompatSource.CODEC);
     }
 
     public static void rebuild(RegistryAccess access) {

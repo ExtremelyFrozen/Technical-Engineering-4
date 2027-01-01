@@ -8,7 +8,7 @@ import com.modularmc.ker.api.transmission.ITransmitterProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.energy.IEnergyStorage;
+import com.modularmc.ker.api.capability.compat.IEnergyStorage;
 
 import org.jetbrains.annotations.Nullable;
 

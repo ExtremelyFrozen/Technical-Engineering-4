@@ -13,7 +13,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -222,7 +222,7 @@ public class KERBlocks {
                 .mapColor(color)
                 .strength((float) hardness)
                 .requiresCorrectToolForDrops()
-                .sound(isDeep ? SoundType.DEEPSLATE : SoundType.STONE));
+                .sound(isDeep ? BlockSoundSets.DEEPSLATE : BlockSoundSets.STONE));
         ITEMS.registerSimpleBlockItem(name, holder);
         ORES.add(holder);
         return holder;
@@ -235,7 +235,7 @@ public class KERBlocks {
                 .mapColor(MapColor.METAL)
                 .strength(hardness)
                 .requiresCorrectToolForDrops()
-                .sound(SoundType.METAL));
+                .sound(BlockSoundSets.METAL));
         ITEMS.registerSimpleBlockItem(name, holder);
         STORAGE_BLOCKS.add(holder);
         return holder;
@@ -248,7 +248,7 @@ public class KERBlocks {
                 .mapColor(MapColor.STONE)
                 .strength(hardness)
                 .requiresCorrectToolForDrops()
-                .sound(SoundType.STONE));
+                .sound(BlockSoundSets.STONE));
         ITEMS.registerSimpleBlockItem(name, holder);
         RAW_STORAGE_BLOCKS.add(holder);
         return holder;
@@ -261,7 +261,7 @@ public class KERBlocks {
                 .mapColor(MapColor.METAL)
                 .strength(5.0f, 6.0f)
                 .requiresCorrectToolForDrops()
-                .sound(SoundType.STONE)
+                .sound(BlockSoundSets.STONE)
                 .lightLevel(state -> state.getValue(BaseMachineBlock.ACTIVE) ? 6 : 0));
         registerTENBaseBlockItem(name, holder);
         MACHINES.add(holder);
@@ -276,7 +276,7 @@ public class KERBlocks {
                 .mapColor(MapColor.METAL)
                 .strength(5.0f, 6.0f)
                 .requiresCorrectToolForDrops()
-                .sound(SoundType.STONE)
+                .sound(BlockSoundSets.STONE)
                 .lightLevel(state -> state.getValue(BaseMachineBlock.ACTIVE) ? 6 : 0));
         registerTENBaseBlockItem(name, holder);
         ENGINES.add(holder);
@@ -291,8 +291,8 @@ public class KERBlocks {
                 .mapColor(MapColor.NONE)
                 .strength(1.0f, 3.0f)
                 .noOcclusion()
-                .sound(SoundType.GLASS)
-                .isViewBlocking((s, l, p) -> false));
+                .sound(BlockSoundSets.GLASS)
+                .isViewBlocking((s, l, p, box) -> false));
         var key = ResourceKey.create(Registries.ITEM,
                 Identifier.fromNamespaceAndPath(KER.MOD_ID, name));
         ITEMS.register(name, () -> new com.modularmc.ker.common.item.CableBlockItem(holder.get(),
@@ -309,8 +309,8 @@ public class KERBlocks {
                 .mapColor(MapColor.NONE)
                 .strength(1.0f, 3.0f)
                 .noOcclusion()
-                .sound(SoundType.GLASS)
-                .isViewBlocking((s, l, p) -> false));
+                .sound(BlockSoundSets.GLASS)
+                .isViewBlocking((s, l, p, box) -> false));
         ITEMS.registerSimpleBlockItem(name, holder);
         PIPES.add(holder);
         ALL_FUNCTIONAL.add(holder);
@@ -325,7 +325,7 @@ public class KERBlocks {
                 .strength(5.0f, 6.0f)
                 .requiresCorrectToolForDrops()
                 .noOcclusion()
-                .sound(SoundType.STONE)
+                .sound(BlockSoundSets.STONE)
                 .lightLevel(state -> state.getValue(BaseMachineBlock.ACTIVE) ? 6 : 0));
         registerTENBaseBlockItem(name, holder);
         CELLS.add(holder);
@@ -341,7 +341,7 @@ public class KERBlocks {
                 .strength(5.0f, 6.0f)
                 .requiresCorrectToolForDrops()
                 .noOcclusion()
-                .sound(SoundType.STONE)
+                .sound(BlockSoundSets.STONE)
                 .lightLevel(state -> state.getValue(BaseMachineBlock.ACTIVE) ? 6 : 0));
         ITEMS.registerSimpleBlockItem(name, holder);
         CELLS.add(holder);
@@ -357,7 +357,7 @@ public class KERBlocks {
                 .strength(5.0f, 6.0f)
                 .requiresCorrectToolForDrops()
                 .noOcclusion()
-                .sound(SoundType.STONE)
+                .sound(BlockSoundSets.STONE)
                 .lightLevel(state -> state.getValue(BaseMachineBlock.ACTIVE) ? 6 : 0));
         ITEMS.registerSimpleBlockItem(name, holder);
         CHANNELS.add(holder);

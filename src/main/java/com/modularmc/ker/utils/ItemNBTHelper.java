@@ -9,7 +9,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.items.wrapper.InvWrapper;
+import com.modularmc.ker.api.capability.compat.InvWrapper;
 
 import java.util.function.Consumer;
 
@@ -28,7 +28,7 @@ public class ItemNBTHelper {
 
     public static void damage(ItemStack stack, Level world, int am) {
         if (world instanceof ServerLevel serverLevel) {
-            Consumer<Item> breakHandler = (s) -> {};
+            Consumer<ItemStack> breakHandler = (s) -> {};
             stack.hurtAndBreak(am, serverLevel, (ServerPlayer) null, breakHandler);
         }
     }

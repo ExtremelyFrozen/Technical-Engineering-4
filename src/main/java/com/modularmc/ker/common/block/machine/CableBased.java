@@ -20,7 +20,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SimpleWaterloggedBlock;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -119,9 +119,9 @@ public class CableBased extends HorizontalMachineBlock implements SimpleWaterlog
         this(Properties.of()
                 .mapColor(MapColor.NONE)
                 .strength(1, 3)
-                .sound(SoundType.GLASS)
+                .sound(BlockSoundSets.GLASS)
                 .noOcclusion()
-                .isViewBlocking((s, l, p) -> false));
+                .isViewBlocking((s, l, p, box) -> false));
     }
 
     @Override
@@ -293,7 +293,7 @@ public class CableBased extends HorizontalMachineBlock implements SimpleWaterlog
 
     @Override
     public FluidState getFluidState(BlockState state) {
-        return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource(false) : super.getFluidState(state);
+        return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource() : super.getFluidState(state);
     }
 
     @Override

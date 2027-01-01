@@ -8,7 +8,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.registries.DataPackRegistryEvent;
+import net.neoforged.neoforge.registries.NewDatapackRegistryEvent;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -39,8 +39,8 @@ public final class ChannelTiers {
 
     private ChannelTiers() {}
 
-    public static void registerDataPackRegistry(DataPackRegistryEvent.NewRegistry event) {
-        event.dataPackRegistry(REGISTRY_KEY, ChannelTierDefinition.CODEC, ChannelTierDefinition.CODEC);
+    public static void registerDataPackRegistry(NewDatapackRegistryEvent event) {
+        event.worldRegistry(REGISTRY_KEY, ChannelTierDefinition.CODEC, ChannelTierDefinition.CODEC);
     }
 
     public static synchronized void register(Identifier id, ChannelTierDefinition definition) {

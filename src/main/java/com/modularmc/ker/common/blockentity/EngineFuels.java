@@ -126,7 +126,10 @@ public final class EngineFuels {
     /** 兼容兜底：其他模组添加的原版燃烧时间按 20 FE / 燃烧 tick 折算。 */
     private static FuelProfile vanillaBurnFallback(Level level, int engineRate, ItemStack stack) {
         if (level == null) return FuelProfile.EMPTY;
-        int ticks = level.fuelValues().burnDuration(stack);
+        var cookingFuel = stack.get(net.minecraft.core.component.DataComponents.COOKING_FUEL);
+        if (cookingFuel == null) return FuelProfile.EMPTY;
+        int ticks = cookingFuel.burnTime() instanceof net.minecraft.world.level.storage.loot.providers.number.ints.ResolvableInt.Constant constant
+                ? constant.value() : 0;
         if (ticks <= 0) return FuelProfile.EMPTY;
         return FuelProfile.of(FALLBACK_DENSITY * ticks, engineRate, 1.0);
     }

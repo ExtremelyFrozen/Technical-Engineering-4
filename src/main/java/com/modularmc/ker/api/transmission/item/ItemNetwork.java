@@ -8,7 +8,7 @@ import com.modularmc.ker.api.transmission.Network;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.items.IItemHandler;
+import com.modularmc.ker.api.capability.compat.IItemHandler;
 
 import org.jetbrains.annotations.Nullable;
 

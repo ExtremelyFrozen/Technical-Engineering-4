@@ -10,7 +10,6 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.common.util.Lazy;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import org.lwjgl.glfw.GLFW;
 
 @EventBusSubscriber(modid = KER.MOD_ID, value = Dist.CLIENT)
 public class KERKeybinds {
@@ -23,15 +22,15 @@ public class KERKeybinds {
 
     public static final Lazy<KeyMapping> TOGGLE_CHARGE = Lazy.of(() -> new KeyMapping(
             KEY_TOGGLE_CHARGE,
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_V,
+            InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_V,
             CATEGORY));
 
     /** 打开手持便携式能量单元的配置界面；默认 P，避开 G（GuideME / Curios 已占）。 */
     public static final Lazy<KeyMapping> OPEN_UNIT = Lazy.of(() -> new KeyMapping(
             KEY_OPEN_UNIT,
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_P,
+            InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_P,
             CATEGORY));
 
     @SubscribeEvent

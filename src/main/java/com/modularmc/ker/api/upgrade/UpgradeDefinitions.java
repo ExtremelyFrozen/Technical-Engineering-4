@@ -30,7 +30,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.registries.DataPackRegistryEvent;
+import net.neoforged.neoforge.registries.NewDatapackRegistryEvent;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -56,8 +56,8 @@ public final class UpgradeDefinitions {
     private UpgradeDefinitions() {}
 
     /** 在 mod bus 上注册同步数据包注册表。 */
-    public static void registerDataPackRegistry(DataPackRegistryEvent.NewRegistry event) {
-        event.dataPackRegistry(REGISTRY_KEY, UpgradeDefinition.CODEC, UpgradeDefinition.CODEC);
+    public static void registerDataPackRegistry(NewDatapackRegistryEvent event) {
+        event.worldRegistry(REGISTRY_KEY, UpgradeDefinition.CODEC, UpgradeDefinition.CODEC);
     }
 
     /** 用当前注册表重建快照，并对所有条目做严格加载校验。 */

@@ -6,9 +6,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.items.IItemHandler;
+import com.modularmc.ker.api.capability.compat.IEnergyStorage;
+import com.modularmc.ker.api.capability.compat.IFluidHandler;
+import com.modularmc.ker.api.capability.compat.IItemHandler;
 
 import org.jetbrains.annotations.Nullable;
 

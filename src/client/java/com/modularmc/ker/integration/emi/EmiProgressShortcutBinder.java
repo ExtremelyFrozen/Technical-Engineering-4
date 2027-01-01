@@ -52,7 +52,7 @@ public final class EmiProgressShortcutBinder {
         });
         registry.addGenericExclusionArea((screen, consumer) -> {
             if (screen instanceof ModularUIContainerScreen modularScreen) {
-                consumer.accept(new Bounds(modularScreen.getGuiLeft(), modularScreen.getGuiTop(),
+                consumer.accept(new Bounds(modularScreen.getLeftPos(), modularScreen.getTopPos(),
                         modularScreen.getImageWidth(), modularScreen.getImageHeight()));
             }
         });
@@ -78,7 +78,7 @@ public final class EmiProgressShortcutBinder {
         if (hovered != null) return hovered;
         try {
             var hit = modularUI.ui.getRootElement().hitTest(
-                    mouseX - screen.getGuiLeft(), mouseY - screen.getGuiTop());
+                    mouseX - screen.getLeftPos(), mouseY - screen.getTopPos());
             return hit == null ? null : hit.getA();
         } catch (RuntimeException ignored) {
             return null;

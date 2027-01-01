@@ -15,7 +15,7 @@ import net.neoforged.testframework.gametest.ExtendedGameTestHelper;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.energy.IEnergyStorage;
+import com.modularmc.ker.api.capability.compat.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 
 

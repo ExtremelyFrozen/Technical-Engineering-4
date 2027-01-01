@@ -6,7 +6,7 @@ import com.modularmc.ker.common.item.upgrades.UpgradeCategory;
 import com.modularmc.ker.component.EnergyUnitData;
 
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
+import com.modularmc.ker.api.capability.compat.IItemHandlerModifiable;
 
 import java.util.function.Supplier;
 

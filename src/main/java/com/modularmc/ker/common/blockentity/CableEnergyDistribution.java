@@ -1,6 +1,6 @@
 package com.modularmc.ker.common.blockentity;
 
-import net.neoforged.neoforge.energy.IEnergyStorage;
+import com.modularmc.ker.api.capability.compat.IEnergyStorage;
 
 import java.util.Collection;
 

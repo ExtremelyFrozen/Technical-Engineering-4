@@ -1,7 +1,7 @@
 package com.modularmc.ker.api.capability;
 
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.ItemStackHandler;
+import com.modularmc.ker.api.capability.compat.ItemStackHandler;
 
 import lombok.Setter;
 

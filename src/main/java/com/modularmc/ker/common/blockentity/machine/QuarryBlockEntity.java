@@ -34,7 +34,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import com.modularmc.ker.api.capability.compat.IFluidHandler;
 
 import com.lowdragmc.lowdraglib2.gui.factory.BlockUIMenuType;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
@@ -624,9 +624,9 @@ public class QuarryBlockEntity extends RadiusMachineBlockEntity {
         if (state.isAir()) return;
         FluidState fluidState = level.getFluidState(pos);
         if (!(state.getBlock() instanceof BaseFireBlock)) {
-            var soundType = state.getSoundType(level, pos, null);
-            level.playSound(null, pos, soundType.getBreakSound(), SoundSource.BLOCKS,
-                    (soundType.getVolume() + 1.0F) / 2.0F, soundType.getPitch() * 0.8F);
+            var soundSet = state.getSounds(level, pos, null);
+            soundSet.breakSound().ifPresent(sound -> level.playSound(null, pos, sound.value(), SoundSource.BLOCKS,
+                    (soundSet.volume() + 1.0F) / 2.0F, soundSet.pitch() * 0.8F));
         }
         if (level.setBlock(pos, fluidState.createLegacyBlock(), 3)) {
             level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(state));

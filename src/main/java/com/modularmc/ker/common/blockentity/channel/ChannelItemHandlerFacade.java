@@ -3,7 +3,7 @@ package com.modularmc.ker.common.blockentity.channel;
 import com.modularmc.ker.common.channel.SharedStorage;
 
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
+import com.modularmc.ker.api.capability.compat.IItemHandlerModifiable;
 
 /**
  * 物品 UI 门面 handler（T003：接入后槽位直接绑定共享存储）。

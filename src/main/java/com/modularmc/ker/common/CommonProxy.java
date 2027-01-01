@@ -105,7 +105,7 @@ public class CommonProxy {
         event.registerItem(Capabilities.Energy.ITEM, (stack, ctx) -> {
             var data = com.modularmc.ker.component.EnergyUnitData.of(stack);
 
-            return CapabilityAdapters.asEnergyHandler(new net.neoforged.neoforge.energy.IEnergyStorage() {
+            return CapabilityAdapters.asEnergyHandler(new com.modularmc.ker.api.capability.compat.IEnergyStorage() {
 
                 /** 容量随升级变化，读的时候现算，不缓存开能力那一刻的旧值。 */
                 private int capacity() {

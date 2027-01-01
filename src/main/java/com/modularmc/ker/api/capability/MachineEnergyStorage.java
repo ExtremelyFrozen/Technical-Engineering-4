@@ -1,6 +1,6 @@
 package com.modularmc.ker.api.capability;
 
-import net.neoforged.neoforge.energy.EnergyStorage;
+import com.modularmc.ker.api.capability.compat.EnergyStorage;
 
 public class MachineEnergyStorage extends EnergyStorage {
 

@@ -33,7 +33,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.items.IItemHandler;
+import com.modularmc.ker.api.capability.compat.IItemHandler;
 
 import com.lowdragmc.lowdraglib2.gui.factory.BlockUIMenuType;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
@@ -478,7 +478,7 @@ public class PipeBlockEntity extends CmBlockEntity implements ITransmitterProvid
 
     /** 幽灵标记槽仅展示服务端 filterInventory 的标记副本，不参与物品转移。 */
     private Slot ghostFilterSlot(int index) {
-        return new Slot(filterContainer, index, 0, 0) {
+        return new Slot(filterContainer, index, 0, 0, Slot.Section.CONTAINER) {
 
             @Override
             public boolean mayPlace(ItemStack stack) {

@@ -13,12 +13,11 @@ import net.minecraft.server.packs.PackType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.common.data.DatapackBuiltinEntriesProvider;
 import net.neoforged.neoforge.common.data.LanguageProvider;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
+import net.neoforged.neoforge.data.event.GatherDataRegistryEntriesEvent;
 
 import java.util.LinkedHashMap;
-import java.util.Set;
 
 /**
  * Data generator entry point for all auto-generated assets and data.
@@ -46,7 +45,8 @@ public class DataGenerators {
         private final String locale;
 
         LangProvider(net.minecraft.data.PackOutput output, String locale) {
-            super(output, KER.MOD_ID, locale);
+            // 26.4.1：LanguageProvider 移除了 modid 参数，modId 改为从 PackOutput 读取
+            super(output, locale);
             this.locale = locale;
         }
 
@@ -90,45 +90,52 @@ public class DataGenerators {
         return entries;
     }
 
+    /**
+     * 26.4.1：数据包注册表条目改由 {@link GatherDataRegistryEntriesEvent} 收集，
+     * NeoForge 的 DatapackRegistryGatherer 会按 world / reloadable 层自动挂上对应生成器。
+     */
+    @SubscribeEvent
+    public static void gatherRegistryEntries(GatherDataRegistryEntriesEvent event) {
+        KERWorldGenGen.register(event);
+    }
+
     @SubscribeEvent
     public static void gatherData(GatherDataEvent.Client event) {
-        var generator = event.getGenerator();
-        var output = generator.getPackOutput();
+        var resourceManager = event.getResourceManager(PackType.SERVER_DATA);
 
         // THREE language providers — en_us, zh_cn and flipped en_ud
-        generator.addProvider(true, new LangProvider(output, "en_us"));
-        generator.addProvider(true, new LangProvider(output, "zh_cn"));
-        generator.addProvider(true, new LangProvider(output, "en_ud"));
+        event.addProvider(output -> new LangProvider(output, "en_us"));
+        event.addProvider(output -> new LangProvider(output, "zh_cn"));
+        event.addProvider(output -> new LangProvider(output, "en_ud"));
 
         // Matrix validator — runs before recipe providers to catch
         // registration-recipe mismatches early (fail-fast only, no file output)
-        generator.addProvider(true, new KERRecipeMatrixValidator());
+        event.addProvider(output -> new KERRecipeMatrixValidator());
 
         // Material variant recipes — auto-generated from Mat enum
-        generator.addProvider(true, new KERRecipeGen(output, event.getLookupProvider()));
+        event.addProvider((output, registries) -> new KERRecipeGen(output, registries));
         // Vanilla pack/split recipes — auto-derived from loaded vanilla crafting recipes + c:storage_blocks tags
-        generator.addProvider(true, new KERVanillaPackGen(output, event.getResourceManager(PackType.SERVER_DATA)));
+        event.addProvider(output -> new KERVanillaPackGen(output, resourceManager));
         // Engine fuel recipes — datapack source of truth for extractor/metalizer/biomass fuels
-        generator.addProvider(true, new KERFuelGen(output));
+        event.addProvider(output -> new KERFuelGen(output));
         // Virtual mining recipes — datapack source of truth for ice/magma quarry upgrades
-        generator.addProvider(true, new KERVirtualMiningGen(output));
+        event.addProvider(output -> new KERVirtualMiningGen(output));
         // M3: machine_stats / tier definitions / upgrade channels format
-        generator.addProvider(true, new KERM3DataGen(output));
+        event.addProvider(output -> new KERM3DataGen(output));
         // Neighbour mod compat recipes (EnderIO / AE2 / etc.), condition-gated at load time
-        generator.addProvider(true, new KERCompatGen(output));
+        event.addProvider(output -> new KERCompatGen(output));
         // Material aggregate tags (c:mats/<material>) used by induction furnace compat recipes
-        generator.addProvider(true, new KERMaterialTagGen(output));
-        // Overworld tin & nickel ore generation (configured/placed feature + biome modifier)
-        generator.addProvider(true, new DatapackBuiltinEntriesProvider(
-                output, event.getLookupProvider(), KERWorldGenGen.BUILDER, Set.of(KER.MOD_ID)));
+        event.addProvider(output -> new KERMaterialTagGen(output));
+        // Overworld tin & nickel ore generation (feature/placed feature + biome modifier) are
+        // gathered through GatherDataRegistryEntriesEvent (see gatherRegistryEntries above)
 
         // Model/blockstate provider — generates all blockstates, block models, and item models
-        generator.addProvider(true, new KERModelProvider(output, KER.MOD_ID));
+        event.addProvider(output -> new KERModelProvider(output, KER.MOD_ID));
 
         // Block loot tables — generates self-drop loot for all 38 blocks
-        generator.addProvider(true, new KERLootTableProvider(output));
+        event.addProvider(output -> new KERLootTableProvider(output));
 
         // Block, item, and fluid tags (mod + minecraft namespace)
-        generator.addProvider(true, new KERTagProvider(output));
+        event.addProvider(output -> new KERTagProvider(output));
     }
 }

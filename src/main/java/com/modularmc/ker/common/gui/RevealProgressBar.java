@@ -1,6 +1,5 @@
 package com.modularmc.ker.common.gui;
 
-import net.minecraft.util.Mth;
 
 import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.data.FillDirection;
@@ -104,7 +103,7 @@ public class RevealProgressBar extends ProgressBar {
 
         // NaN/Infinity safety: if normalized is not finite, treat as 0%
         // Then clamp to [0, 1] — prevent negative or overflow UV coordinates
-        float progress = Float.isFinite(normalized) ? Mth.clamp(normalized, 0.0f, 1.0f) : 0.0f;
+        float progress = Float.isFinite(normalized) ? Math.clamp(normalized, 0.0f, 1.0f) : 0.0f;
 
         FillDirection dir = getProgressBarStyle().fillDirection();
 

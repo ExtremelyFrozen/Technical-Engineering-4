@@ -2,7 +2,7 @@
 package com.modularmc.ker.common.item.upgrades;
 
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
+import com.modularmc.ker.api.capability.compat.IItemHandler;
 
 import org.jetbrains.annotations.Nullable;
 

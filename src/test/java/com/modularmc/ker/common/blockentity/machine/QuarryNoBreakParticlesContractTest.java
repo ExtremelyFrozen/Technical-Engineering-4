@@ -24,6 +24,6 @@ class QuarryNoBreakParticlesContractTest {
         assertFalse(source.contains(".levelEvent(2001"), "quarry must not broadcast block break effect");
         assertTrue(source.contains("breakBlockWithoutParticles(pos"), "custom quiet break helper must be used");
         assertTrue(source.contains("GameEvent.BLOCK_DESTROY"), "block destroy game event must be preserved");
-        assertTrue(source.contains("getBreakSound()"), "break sound must be preserved");
+        assertTrue(source.contains("breakSound()"), "break sound must be preserved");
     }
 }

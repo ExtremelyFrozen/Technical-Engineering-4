@@ -6,7 +6,7 @@ import com.modularmc.ker.api.transmission.Transmitter;
 
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
+import com.modularmc.ker.api.capability.compat.IItemHandler;
 
 import java.util.Collection;
 import java.util.UUID;

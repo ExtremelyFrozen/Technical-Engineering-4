@@ -9,7 +9,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.registries.DataPackRegistryEvent;
+import net.neoforged.neoforge.registries.NewDatapackRegistryEvent;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -54,8 +54,8 @@ public final class TransmissionTiers {
         CODE_DEFAULTS.put(id, new TransmissionTierDefinition(capacity, throughput));
     }
 
-    public static void registerDataPackRegistry(DataPackRegistryEvent.NewRegistry event) {
-        event.dataPackRegistry(REGISTRY_KEY, TransmissionTierDefinition.CODEC, TransmissionTierDefinition.CODEC);
+    public static void registerDataPackRegistry(NewDatapackRegistryEvent event) {
+        event.worldRegistry(REGISTRY_KEY, TransmissionTierDefinition.CODEC, TransmissionTierDefinition.CODEC);
     }
 
     /** 代码侧注册档位默认值；重复 id 直接报错。数据包可用同 id 覆写。 */

@@ -1,6 +1,7 @@
 package com.modularmc.ker.common.data;
 
 import com.modularmc.ker.KER;
+import com.modularmc.ker.common.fluid.KERFlowingFluid;
 import com.modularmc.ker.common.item.KERBucketItem;
 
 import net.minecraft.core.registries.Registries;
@@ -15,17 +16,18 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.neoforge.common.SoundActions;
-import net.neoforged.neoforge.fluids.BaseFlowingFluid;
-import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.registries.DeferredHolder;
 
 import java.util.LinkedHashMap;
 
 import static com.modularmc.ker.common.registry.Registration.BLOCKS;
 import static com.modularmc.ker.common.registry.Registration.FLUIDS;
-import static com.modularmc.ker.common.registry.Registration.FLUID_TYPES;
 import static com.modularmc.ker.common.registry.Registration.ITEMS;
 
+/**
+ * 26.4.1 迁移：NeoForge 移除了 FluidType，Minecraft 26.4.1 将源/流动合并为单个 Fluid。
+ * 每个流体只注册一个 {@link KERFlowingFluid}；{@code *_SOURCE} / {@code *_FLOWING} 名称为兼容别名。
+ */
 public class KERFluids {
 
     public static final LinkedHashMap<String, String> ZH_NAMES = new LinkedHashMap<>();
@@ -34,43 +36,15 @@ public class KERFluids {
     public static final LinkedHashMap<String, String> EN_FLUID_KEYS = new LinkedHashMap<>();
 
     // ══════════════════════════════════════════════════════════════════
-    // Per-fluid FluidType holders
-    // ══════════════════════════════════════════════════════════════════
-    public static final DeferredHolder<FluidType, FluidType> LIQUID_ROYAL_JELLY_FLUID_TYPE = FLUID_TYPES.register("liquid_royal_jelly", () -> new FluidType(
-            fluidTypeProps("liquid_royal_jelly", 1200, 4, 300, 2000)));
-    public static final DeferredHolder<FluidType, FluidType> LIQUID_SPICY_JELLY_FLUID_TYPE = FLUID_TYPES.register("liquid_spicy_jelly", () -> new FluidType(
-            fluidTypeProps("liquid_spicy_jelly", 1200, 4, 300, 2000)));
-    public static final DeferredHolder<FluidType, FluidType> LIQUID_HONEY_FLUID_TYPE = FLUID_TYPES.register("liquid_honey", () -> new FluidType(
-            fluidTypeProps("liquid_honey", 1400, 2, 350, 6000)));
-    public static final DeferredHolder<FluidType, FluidType> LIQUID_XP_FLUID_TYPE = FLUID_TYPES.register("liquid_xp", () -> new FluidType(
-            fluidTypeProps("liquid_xp", 100, 10, 100, 25000)));
-    public static final DeferredHolder<FluidType, FluidType> LIQUID_BIZARRERIE_FLUID_TYPE = FLUID_TYPES.register("liquid_bizarrerie", () -> new FluidType(
-            fluidTypeProps("liquid_bizarrerie", 100000, 15, -500, 1000)));
-
-    // ══════════════════════════════════════════════════════════════════
     // Liquid Royal Jelly
     // ══════════════════════════════════════════════════════════════════
-    private static BaseFlowingFluid.Properties royalJellyProps;
-
-    private static BaseFlowingFluid.Properties getRoyalJellyProps() {
-        if (royalJellyProps == null) {
-            royalJellyProps = new BaseFlowingFluid.Properties(LIQUID_ROYAL_JELLY_FLUID_TYPE, LIQUID_ROYAL_JELLY_SOURCE, LIQUID_ROYAL_JELLY_FLOWING)
-                    .block(LIQUID_ROYAL_JELLY_BLOCK)
-                    .bucket(LIQUID_ROYAL_JELLY_BUCKET)
-                    .levelDecreasePerBlock(2)
-                    .explosionResistance(100.0f)
-                    .slopeFindDistance(4)
-                    .tickRate(10);
-        }
-        return royalJellyProps;
-    }
-
-    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> LIQUID_ROYAL_JELLY_SOURCE = FLUIDS.register("liquid_royal_jelly", () -> new BaseFlowingFluid.Source(getRoyalJellyProps()));
-    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> LIQUID_ROYAL_JELLY_FLOWING = FLUIDS.register("liquid_royal_jelly_flowing", () -> new BaseFlowingFluid.Flowing(getRoyalJellyProps()));
-    public static final DeferredHolder<Block, LiquidBlock> LIQUID_ROYAL_JELLY_BLOCK = BLOCKS.register("liquid_royal_jelly", () -> new LiquidBlock(LIQUID_ROYAL_JELLY_SOURCE.get(),
-            liquidBlockProps("liquid_royal_jelly", 100.0f, 4)));
-    public static final DeferredHolder<Item, BucketItem> LIQUID_ROYAL_JELLY_BUCKET = ITEMS.register("liquid_royal_jelly_bucket", () -> new KERBucketItem(LIQUID_ROYAL_JELLY_SOURCE.get(),
-            bucketItemProps("liquid_royal_jelly_bucket")));
+    public static final DeferredHolder<Fluid, KERFlowingFluid> LIQUID_ROYAL_JELLY = FLUIDS.register("liquid_royal_jelly", KERFluids::createRoyalJelly);
+    public static final DeferredHolder<Fluid, KERFlowingFluid> LIQUID_ROYAL_JELLY_SOURCE = LIQUID_ROYAL_JELLY;
+    public static final DeferredHolder<Fluid, KERFlowingFluid> LIQUID_ROYAL_JELLY_FLOWING = LIQUID_ROYAL_JELLY;
+    public static final DeferredHolder<Block, LiquidBlock> LIQUID_ROYAL_JELLY_BLOCK = BLOCKS.register("liquid_royal_jelly",
+            () -> new LiquidBlock(LIQUID_ROYAL_JELLY.get(), liquidBlockProps("liquid_royal_jelly", 100.0f, 4)));
+    public static final DeferredHolder<Item, BucketItem> LIQUID_ROYAL_JELLY_BUCKET = ITEMS.register("liquid_royal_jelly_bucket",
+            () -> new KERBucketItem(LIQUID_ROYAL_JELLY.get(), bucketItemProps("liquid_royal_jelly_bucket")));
     static {
         ZH_NAMES.put("liquid_royal_jelly", "蜂王浆");
         ZH_FLUID_KEYS.put("fluid." + KER.MOD_ID + ".liquid_royal_jelly", "蜂王浆");
@@ -81,27 +55,13 @@ public class KERFluids {
     // ══════════════════════════════════════════════════════════════════
     // Liquid Spicy Jelly
     // ══════════════════════════════════════════════════════════════════
-    private static BaseFlowingFluid.Properties spicyJellyProps;
-
-    private static BaseFlowingFluid.Properties getSpicyJellyProps() {
-        if (spicyJellyProps == null) {
-            spicyJellyProps = new BaseFlowingFluid.Properties(LIQUID_SPICY_JELLY_FLUID_TYPE, LIQUID_SPICY_JELLY_SOURCE, LIQUID_SPICY_JELLY_FLOWING)
-                    .block(LIQUID_SPICY_JELLY_BLOCK)
-                    .bucket(LIQUID_SPICY_JELLY_BUCKET)
-                    .levelDecreasePerBlock(2)
-                    .explosionResistance(100.0f)
-                    .slopeFindDistance(4)
-                    .tickRate(10);
-        }
-        return spicyJellyProps;
-    }
-
-    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> LIQUID_SPICY_JELLY_SOURCE = FLUIDS.register("liquid_spicy_jelly", () -> new BaseFlowingFluid.Source(getSpicyJellyProps()));
-    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> LIQUID_SPICY_JELLY_FLOWING = FLUIDS.register("liquid_spicy_jelly_flowing", () -> new BaseFlowingFluid.Flowing(getSpicyJellyProps()));
-    public static final DeferredHolder<Block, LiquidBlock> LIQUID_SPICY_JELLY_BLOCK = BLOCKS.register("liquid_spicy_jelly", () -> new LiquidBlock(LIQUID_SPICY_JELLY_SOURCE.get(),
-            liquidBlockProps("liquid_spicy_jelly", 100.0f, 4)));
-    public static final DeferredHolder<Item, BucketItem> LIQUID_SPICY_JELLY_BUCKET = ITEMS.register("liquid_spicy_jelly_bucket", () -> new KERBucketItem(LIQUID_SPICY_JELLY_SOURCE.get(),
-            bucketItemProps("liquid_spicy_jelly_bucket")));
+    public static final DeferredHolder<Fluid, KERFlowingFluid> LIQUID_SPICY_JELLY = FLUIDS.register("liquid_spicy_jelly", KERFluids::createSpicyJelly);
+    public static final DeferredHolder<Fluid, KERFlowingFluid> LIQUID_SPICY_JELLY_SOURCE = LIQUID_SPICY_JELLY;
+    public static final DeferredHolder<Fluid, KERFlowingFluid> LIQUID_SPICY_JELLY_FLOWING = LIQUID_SPICY_JELLY;
+    public static final DeferredHolder<Block, LiquidBlock> LIQUID_SPICY_JELLY_BLOCK = BLOCKS.register("liquid_spicy_jelly",
+            () -> new LiquidBlock(LIQUID_SPICY_JELLY.get(), liquidBlockProps("liquid_spicy_jelly", 100.0f, 4)));
+    public static final DeferredHolder<Item, BucketItem> LIQUID_SPICY_JELLY_BUCKET = ITEMS.register("liquid_spicy_jelly_bucket",
+            () -> new KERBucketItem(LIQUID_SPICY_JELLY.get(), bucketItemProps("liquid_spicy_jelly_bucket")));
     static {
         ZH_NAMES.put("liquid_spicy_jelly", "香辣蜂王浆");
         ZH_FLUID_KEYS.put("fluid." + KER.MOD_ID + ".liquid_spicy_jelly", "香辣蜂王浆");
@@ -112,27 +72,13 @@ public class KERFluids {
     // ══════════════════════════════════════════════════════════════════
     // Liquid Honey
     // ══════════════════════════════════════════════════════════════════
-    private static BaseFlowingFluid.Properties honeyProps;
-
-    private static BaseFlowingFluid.Properties getHoneyProps() {
-        if (honeyProps == null) {
-            honeyProps = new BaseFlowingFluid.Properties(LIQUID_HONEY_FLUID_TYPE, LIQUID_HONEY_SOURCE, LIQUID_HONEY_FLOWING)
-                    .block(LIQUID_HONEY_BLOCK)
-                    .bucket(LIQUID_HONEY_BUCKET)
-                    .levelDecreasePerBlock(1)
-                    .explosionResistance(100.0f)
-                    .slopeFindDistance(2)
-                    .tickRate(10);
-        }
-        return honeyProps;
-    }
-
-    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> LIQUID_HONEY_SOURCE = FLUIDS.register("liquid_honey", () -> new BaseFlowingFluid.Source(getHoneyProps()));
-    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> LIQUID_HONEY_FLOWING = FLUIDS.register("liquid_honey_flowing", () -> new BaseFlowingFluid.Flowing(getHoneyProps()));
-    public static final DeferredHolder<Block, LiquidBlock> LIQUID_HONEY_BLOCK = BLOCKS.register("liquid_honey", () -> new LiquidBlock(LIQUID_HONEY_SOURCE.get(),
-            liquidBlockProps("liquid_honey", 100.0f, 2)));
-    public static final DeferredHolder<Item, BucketItem> LIQUID_HONEY_BUCKET = ITEMS.register("liquid_honey_bucket", () -> new KERBucketItem(LIQUID_HONEY_SOURCE.get(),
-            bucketItemProps("liquid_honey_bucket")));
+    public static final DeferredHolder<Fluid, KERFlowingFluid> LIQUID_HONEY = FLUIDS.register("liquid_honey", KERFluids::createHoney);
+    public static final DeferredHolder<Fluid, KERFlowingFluid> LIQUID_HONEY_SOURCE = LIQUID_HONEY;
+    public static final DeferredHolder<Fluid, KERFlowingFluid> LIQUID_HONEY_FLOWING = LIQUID_HONEY;
+    public static final DeferredHolder<Block, LiquidBlock> LIQUID_HONEY_BLOCK = BLOCKS.register("liquid_honey",
+            () -> new LiquidBlock(LIQUID_HONEY.get(), liquidBlockProps("liquid_honey", 100.0f, 2)));
+    public static final DeferredHolder<Item, BucketItem> LIQUID_HONEY_BUCKET = ITEMS.register("liquid_honey_bucket",
+            () -> new KERBucketItem(LIQUID_HONEY.get(), bucketItemProps("liquid_honey_bucket")));
     static {
         ZH_NAMES.put("liquid_honey", "蜂蜜");
         ZH_FLUID_KEYS.put("fluid." + KER.MOD_ID + ".liquid_honey", "蜂蜜");
@@ -143,27 +89,13 @@ public class KERFluids {
     // ══════════════════════════════════════════════════════════════════
     // Liquid XP
     // ══════════════════════════════════════════════════════════════════
-    private static BaseFlowingFluid.Properties xpProps;
-
-    private static BaseFlowingFluid.Properties getXpProps() {
-        if (xpProps == null) {
-            xpProps = new BaseFlowingFluid.Properties(LIQUID_XP_FLUID_TYPE, LIQUID_XP_SOURCE, LIQUID_XP_FLOWING)
-                    .block(LIQUID_XP_BLOCK)
-                    .bucket(LIQUID_XP_BUCKET)
-                    .levelDecreasePerBlock(1)
-                    .explosionResistance(1000.0f)
-                    .slopeFindDistance(6)
-                    .tickRate(10);
-        }
-        return xpProps;
-    }
-
-    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> LIQUID_XP_SOURCE = FLUIDS.register("liquid_xp", () -> new BaseFlowingFluid.Source(getXpProps()));
-    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> LIQUID_XP_FLOWING = FLUIDS.register("liquid_xp_flowing", () -> new BaseFlowingFluid.Flowing(getXpProps()));
-    public static final DeferredHolder<Block, LiquidBlock> LIQUID_XP_BLOCK = BLOCKS.register("liquid_xp", () -> new LiquidBlock(LIQUID_XP_SOURCE.get(),
-            liquidBlockProps("liquid_xp", 1000.0f, 10)));
-    public static final DeferredHolder<Item, BucketItem> LIQUID_XP_BUCKET = ITEMS.register("liquid_xp_bucket", () -> new KERBucketItem(LIQUID_XP_SOURCE.get(),
-            bucketItemProps("liquid_xp_bucket")));
+    public static final DeferredHolder<Fluid, KERFlowingFluid> LIQUID_XP = FLUIDS.register("liquid_xp", KERFluids::createXp);
+    public static final DeferredHolder<Fluid, KERFlowingFluid> LIQUID_XP_SOURCE = LIQUID_XP;
+    public static final DeferredHolder<Fluid, KERFlowingFluid> LIQUID_XP_FLOWING = LIQUID_XP;
+    public static final DeferredHolder<Block, LiquidBlock> LIQUID_XP_BLOCK = BLOCKS.register("liquid_xp",
+            () -> new LiquidBlock(LIQUID_XP.get(), liquidBlockProps("liquid_xp", 1000.0f, 10)));
+    public static final DeferredHolder<Item, BucketItem> LIQUID_XP_BUCKET = ITEMS.register("liquid_xp_bucket",
+            () -> new KERBucketItem(LIQUID_XP.get(), bucketItemProps("liquid_xp_bucket")));
     static {
         ZH_NAMES.put("liquid_xp", "液态经验");
         ZH_FLUID_KEYS.put("fluid." + KER.MOD_ID + ".liquid_xp", "液态经验");
@@ -174,27 +106,13 @@ public class KERFluids {
     // ══════════════════════════════════════════════════════════════════
     // Liquid Bizarrerie
     // ══════════════════════════════════════════════════════════════════
-    private static BaseFlowingFluid.Properties bizarrerieProps;
-
-    private static BaseFlowingFluid.Properties getBizarrerieProps() {
-        if (bizarrerieProps == null) {
-            bizarrerieProps = new BaseFlowingFluid.Properties(LIQUID_BIZARRERIE_FLUID_TYPE, LIQUID_BIZARRERIE_SOURCE, LIQUID_BIZARRERIE_FLOWING)
-                    .block(LIQUID_BIZARRERIE_BLOCK)
-                    .bucket(LIQUID_BIZARRERIE_BUCKET)
-                    .levelDecreasePerBlock(2)
-                    .explosionResistance(5000.0f)
-                    .slopeFindDistance(4)
-                    .tickRate(10);
-        }
-        return bizarrerieProps;
-    }
-
-    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> LIQUID_BIZARRERIE_SOURCE = FLUIDS.register("liquid_bizarrerie", () -> new BaseFlowingFluid.Source(getBizarrerieProps()));
-    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> LIQUID_BIZARRERIE_FLOWING = FLUIDS.register("liquid_bizarrerie_flowing", () -> new BaseFlowingFluid.Flowing(getBizarrerieProps()));
-    public static final DeferredHolder<Block, LiquidBlock> LIQUID_BIZARRERIE_BLOCK = BLOCKS.register("liquid_bizarrerie", () -> new LiquidBlock(LIQUID_BIZARRERIE_SOURCE.get(),
-            liquidBlockProps("liquid_bizarrerie", 5000.0f, 15)));
-    public static final DeferredHolder<Item, BucketItem> LIQUID_BIZARRERIE_BUCKET = ITEMS.register("liquid_bizarrerie_bucket", () -> new KERBucketItem(LIQUID_BIZARRERIE_SOURCE.get(),
-            bucketItemProps("liquid_bizarrerie_bucket")));
+    public static final DeferredHolder<Fluid, KERFlowingFluid> LIQUID_BIZARRERIE = FLUIDS.register("liquid_bizarrerie", KERFluids::createBizarrerie);
+    public static final DeferredHolder<Fluid, KERFlowingFluid> LIQUID_BIZARRERIE_SOURCE = LIQUID_BIZARRERIE;
+    public static final DeferredHolder<Fluid, KERFlowingFluid> LIQUID_BIZARRERIE_FLOWING = LIQUID_BIZARRERIE;
+    public static final DeferredHolder<Block, LiquidBlock> LIQUID_BIZARRERIE_BLOCK = BLOCKS.register("liquid_bizarrerie",
+            () -> new LiquidBlock(LIQUID_BIZARRERIE.get(), liquidBlockProps("liquid_bizarrerie", 5000.0f, 15)));
+    public static final DeferredHolder<Item, BucketItem> LIQUID_BIZARRERIE_BUCKET = ITEMS.register("liquid_bizarrerie_bucket",
+            () -> new KERBucketItem(LIQUID_BIZARRERIE.get(), bucketItemProps("liquid_bizarrerie_bucket")));
     static {
         ZH_NAMES.put("liquid_bizarrerie", "奇异物质");
         ZH_FLUID_KEYS.put("fluid." + KER.MOD_ID + ".liquid_bizarrerie", "奇异物质");
@@ -207,25 +125,25 @@ public class KERFluids {
     // ══════════════════════════════════════════════════════════════════
 
     public static Fluid LIQUID_XP_FLOWING_FLUID() {
-        return LIQUID_XP_FLOWING.get();
+        return LIQUID_XP.get();
     }
 
     public static Fluid LIQUID_BIZARRERIE_FLOWING_FLUID() {
-        return LIQUID_BIZARRERIE_FLOWING.get();
+        return LIQUID_BIZARRERIE.get();
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // Shared properties builders (NeoForge 26.1.2: must call setId)
+    // Shared properties builders
     // ══════════════════════════════════════════════════════════════════
 
-    private static FluidType.Properties fluidTypeProps(String name, int density, int light, int temperature, int viscosity) {
-        return FluidType.Properties.create()
+    private static Fluid.Properties fluidProps(String name, int lightLevel, float temperature, float explosionResistance) {
+        return Fluid.Properties.of()
                 .descriptionId("fluid." + KER.MOD_ID + "." + name)
-                .density(density)
-                .lightLevel(light)
-                .temperature(temperature)
-                .viscosity(viscosity)
-                .sound(SoundActions.BUCKET_FILL, SoundEvents.BOTTLE_FILL)
+                .lightEmission(lightLevel)
+                .explosionResistance(explosionResistance)
+                .bucketItem(ResourceKey.create(Registries.ITEM,
+                        Identifier.fromNamespaceAndPath(KER.MOD_ID, name + "_bucket")))
+                .soundEvent(SoundEvents.BOTTLE_FILL)
                 .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BOTTLE_EMPTY);
     }
 
@@ -239,7 +157,7 @@ public class KERFluids {
                 .liquid()
                 .strength(explosionResistance)
                 .lightLevel(s -> lightLevel)
-                .pushReaction(PushReaction.DESTROY)
+                .pushReaction(PushReaction.POPPED)
                 .noLootTable();
     }
 
@@ -249,6 +167,26 @@ public class KERFluids {
         return new Item.Properties()
                 .setId(key)
                 .stacksTo(1);
+    }
+
+    private static KERFlowingFluid createRoyalJelly() {
+        return new KERFlowingFluid(fluidProps("liquid_royal_jelly", 4, 300.0f, 100.0f), () -> LIQUID_ROYAL_JELLY_BLOCK.get(), 4, 2, 10);
+    }
+
+    private static KERFlowingFluid createSpicyJelly() {
+        return new KERFlowingFluid(fluidProps("liquid_spicy_jelly", 4, 300.0f, 100.0f), () -> LIQUID_SPICY_JELLY_BLOCK.get(), 4, 2, 10);
+    }
+
+    private static KERFlowingFluid createHoney() {
+        return new KERFlowingFluid(fluidProps("liquid_honey", 2, 350.0f, 100.0f), () -> LIQUID_HONEY_BLOCK.get(), 2, 1, 10);
+    }
+
+    private static KERFlowingFluid createXp() {
+        return new KERFlowingFluid(fluidProps("liquid_xp", 10, 100.0f, 1000.0f), () -> LIQUID_XP_BLOCK.get(), 6, 1, 10);
+    }
+
+    private static KERFlowingFluid createBizarrerie() {
+        return new KERFlowingFluid(fluidProps("liquid_bizarrerie", 15, -500.0f, 5000.0f), () -> LIQUID_BIZARRERIE_BLOCK.get(), 4, 2, 10);
     }
 
     public static void init() {}

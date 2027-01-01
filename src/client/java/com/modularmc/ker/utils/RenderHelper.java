@@ -3,7 +3,8 @@ package com.modularmc.ker.utils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.data.AtlasIds;
 import net.minecraft.network.chat.Component;
@@ -46,7 +47,7 @@ public class RenderHelper {
     }
 
     private static void drawSprite(GuiGraphicsExtractor guiGraphics, TextureAtlasSprite icon, int x, int y, int width, int height, int color) {
-        guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, icon.atlasLocation(), width, height, 0, 0, x, y, width, height, color);
+        guiGraphics.blitSprite(GuiPipeline.TEXTURED, icon.atlasLocation(), width, height, 0, 0, x, y, width, height, color);
     }
 
     public static void renderBackGround(GuiGraphicsExtractor guiGraphics, int i, int j, int textureW, int textureH, Identifier rl) {
@@ -58,7 +59,7 @@ public class RenderHelper {
     }
 
     public static void render(GuiGraphicsExtractor guiGraphics, int x, int y, int width, int height, int textureW, int textureH, int xOff, int yOff, Identifier resourceLocation) {
-        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, resourceLocation, x, y, (float) xOff, (float) yOff, width, height, textureW, textureH);
+        guiGraphics.blit(GuiPipeline.TEXTURED, resourceLocation, x, y, (float) xOff, (float) yOff, width, height, textureW, textureH);
     }
 
     public static void renderString(GuiGraphicsExtractor guiGraphics, int x, int y, int color, Component str) {

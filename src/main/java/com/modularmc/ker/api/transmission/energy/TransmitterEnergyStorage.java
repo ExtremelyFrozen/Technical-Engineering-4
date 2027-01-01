@@ -1,7 +1,7 @@
 package com.modularmc.ker.api.transmission.energy;
 
 import net.minecraft.core.Direction;
-import net.neoforged.neoforge.energy.IEnergyStorage;
+import com.modularmc.ker.api.capability.compat.IEnergyStorage;
 
 import org.jetbrains.annotations.Nullable;
 

@@ -1,8 +1,8 @@
 package com.modularmc.ker.api.capability;
 
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
+import com.modularmc.ker.api.capability.compat.IItemHandler;
+import com.modularmc.ker.api.capability.compat.IItemHandlerModifiable;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.TransferPreconditions;
 import net.neoforged.neoforge.transfer.item.ItemResource;

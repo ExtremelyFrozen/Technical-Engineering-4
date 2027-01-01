@@ -1,7 +1,7 @@
 package com.modularmc.ker.api.capability;
 
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
+import com.modularmc.ker.api.capability.compat.FluidTank;
 
 import java.util.function.Predicate;
 

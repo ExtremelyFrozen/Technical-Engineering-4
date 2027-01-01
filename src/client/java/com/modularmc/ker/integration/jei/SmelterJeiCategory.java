@@ -6,7 +6,7 @@ import com.modularmc.ker.KERConstants;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
@@ -194,7 +194,7 @@ public class SmelterJeiCategory implements IRecipeCategory<SmelterJeiCategory.Re
      */
     private void drawProgress(GuiGraphicsExtractor graphics) {
         // Background (empty state) — PROGRESS_ARROW_SMELTER_BG is a full 22×16 texture
-        graphics.blit(RenderPipelines.GUI_TEXTURED, KERConstants.PROGRESS_ARROW_SMELTER_BG,
+        graphics.blit(GuiPipeline.TEXTURED, KERConstants.PROGRESS_ARROW_SMELTER_BG,
                 ARROW_X, ARROW_Y, 0.0F, 0.0F,
                 ARROW_W, ARROW_H, ARROW_W, ARROW_H);
 
@@ -202,7 +202,7 @@ public class SmelterJeiCategory implements IRecipeCategory<SmelterJeiCategory.Re
         // full 22×16 texture; crop the not-yet-filled right portion via width.
         int filledWidth = (int) (progressPercent() * ARROW_W);
         if (filledWidth > 0) {
-            graphics.blit(RenderPipelines.GUI_TEXTURED, KERConstants.PROGRESS_ARROW_SMELTER_FILL,
+            graphics.blit(GuiPipeline.TEXTURED, KERConstants.PROGRESS_ARROW_SMELTER_FILL,
                     ARROW_X, ARROW_Y, 0.0F, 0.0F,
                     filledWidth, ARROW_H, ARROW_W, ARROW_H);
         }

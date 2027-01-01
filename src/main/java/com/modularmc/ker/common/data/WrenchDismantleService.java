@@ -111,7 +111,7 @@ public final class WrenchDismantleService {
 
         BlockState state = level.getBlockState(pos);
 
-        if (player.distanceToSqr(pos.getCenter()) > 81.0) {
+        if (player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(pos)) > 81.0) {
             return false;
         }
         if (!player.getAbilities().mayBuild && !player.isCreative()) {

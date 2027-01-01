@@ -1,7 +1,7 @@
 package com.modularmc.ker.api.transmission.item;
 
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
+import com.modularmc.ker.api.capability.compat.IItemHandler;
 
 import java.util.function.Predicate;
 

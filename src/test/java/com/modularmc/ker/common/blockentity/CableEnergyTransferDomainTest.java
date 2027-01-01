@@ -3,7 +3,7 @@ package com.modularmc.ker.common.blockentity;
 
 import com.modularmc.ker.api.capability.MachineEnergyStorage;
 
-import net.neoforged.neoforge.energy.IEnergyStorage;
+import com.modularmc.ker.api.capability.compat.IEnergyStorage;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;

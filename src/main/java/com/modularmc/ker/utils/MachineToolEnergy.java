@@ -6,7 +6,7 @@ import com.modularmc.ker.api.capability.CapabilityAdapters;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.energy.IEnergyStorage;
+import com.modularmc.ker.api.capability.compat.IEnergyStorage;
 
 /**
  * 采石场 / 方块破坏器的工具供能辅助。

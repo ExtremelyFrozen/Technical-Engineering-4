@@ -5,7 +5,8 @@ import com.modularmc.ker.api.blockentity.CmMachineBlockEntity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.variant.LineRenderPipelineVariant;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
@@ -35,7 +36,8 @@ public class RangeDisplayBER implements BlockEntityRenderer<CmMachineBlockEntity
 
     /** LINES 渲染类型（基于 RenderPipelines.LINES，支持 setLineWidth/setNormal）。 */
     private static final RenderType LINES = RenderType.create("kenergyengineering_range_lines",
-            RenderSetup.builder(RenderPipelines.LINES).createRenderSetup());
+            RenderSetup.builder(stage -> RenderPipelines.lines(new RenderPipelines.LinesParameters(LineRenderPipelineVariant.SOLID, stage)))
+                    .createRenderSetup());
 
     public static class RangeDisplayRenderState extends BlockEntityRenderState {
         public boolean renderRange;

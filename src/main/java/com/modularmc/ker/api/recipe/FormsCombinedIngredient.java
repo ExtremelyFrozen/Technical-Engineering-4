@@ -12,11 +12,12 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.items.IItemHandler;
+import com.modularmc.ker.api.capability.compat.IFluidHandler;
+import com.modularmc.ker.api.capability.compat.IItemHandler;
 
 import com.google.gson.JsonObject;
 
@@ -207,12 +208,12 @@ public class FormsCombinedIngredient {
             // In NeoForge 26.1.2, Ingredient.of(HolderSet<Item>) is available.
             // getTagOrEmpty returns HolderSet.Named<Item> which extends HolderSet<Item>,
             // but the compiler sees the erased return type as Iterable — cast explicitly.
-            if (ifTagItem == null) return Ingredient.of();
+            if (ifTagItem == null) return Ingredient.of(new ItemLike[0]);
             var tagContents = BuiltInRegistries.ITEM.getTagOrEmpty(ifTagItem);
-            if (!tagContents.iterator().hasNext()) return Ingredient.of();
+            if (!tagContents.iterator().hasNext()) return Ingredient.of(new ItemLike[0]);
             return Ingredient.of((HolderSet<Item>) tagContents);
         }
-        return Ingredient.of(itemStacks().stream().map(ItemStack::getItem).toArray(n -> new Item[n]));
+        return Ingredient.of(itemStacks().stream().map(ItemStack::getItem));
     }
 
     // Parsing
