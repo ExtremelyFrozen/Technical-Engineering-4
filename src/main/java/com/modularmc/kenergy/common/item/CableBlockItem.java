@@ -27,11 +27,11 @@ public class CableBlockItem extends BlockItem {
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> lines, TooltipFlag flag) {
         super.appendHoverText(stack, context, lines, flag);
-        CableTier tier = CableTier.of(getBlock());
+        CableTier.Tier tier = CableTier.of(getBlock());
         if (tier == null) {
             return;
         }
-        lines.add(Component.translatable("kenergyengineering.cable.tooltip.rate", amount(tier.transfer())).withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("kenergyengineering.cable.tooltip.rate", amount(tier.throughput())).withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("kenergyengineering.cable.tooltip.buffer", amount(tier.capacity())).withStyle(ChatFormatting.GRAY));
     }
 
@@ -39,7 +39,7 @@ public class CableBlockItem extends BlockItem {
      * {@code Integer.MAX_VALUE} 是「无限」档（星辉线缆），显示成数字没有意义。
      * 其余统一走 {@link CompactNumber} 的 K / M / G 缩写，与界面里的能量数值同一口径。
      */
-    private static Component amount(int value) {
+    private static Component amount(long value) {
         if (value == Integer.MAX_VALUE) {
             return Component.translatable("kenergyengineering.cable.tooltip.infinite");
         }

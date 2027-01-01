@@ -1,0 +1,18 @@
+{
+  "behaviors": [
+    {
+      "type": "kenergyengineering:byproduct_filter",
+      "params": {
+        "chance": 2.0
+      }
+    }
+  ],
+  "category": "specialization",
+  "effect": {},
+  "enabled": true,
+  "exclude_machines": [],
+  "family": "filter",
+  "max_per_machine": 1,
+  "only_machines": [],
+  "tier": 1
+}

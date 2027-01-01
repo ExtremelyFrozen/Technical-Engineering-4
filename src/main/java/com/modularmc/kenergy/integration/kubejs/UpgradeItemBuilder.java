@@ -1,21 +1,19 @@
 package com.modularmc.kenergy.integration.kubejs;
 
+import com.modularmc.kenergy.api.upgrade.UpgradeBuilder;
 import com.modularmc.kenergy.common.item.upgrades.CustomUpgradeItem;
-import com.modularmc.kenergy.common.item.upgrades.CustomUpgradeSpec;
 import com.modularmc.kenergy.common.item.upgrades.UpgradeCategory;
 import com.modularmc.kenergy.common.item.upgrades.UpgradeEffect;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
+import com.google.gson.JsonObject;
 import dev.latvian.mods.kubejs.item.ItemBuilder;
-
-import java.util.LinkedHashSet;
-import java.util.Locale;
-import java.util.Set;
 
 /**
  * KubeJS 自定义升级物品构建器（类型 {@code kenergyengineering:upgrade}）。
+ * 参数与校验全部委托给纯 Java 的 {@link UpgradeBuilder}，与代码侧 API 保持同一套语义。
  *
  * <pre>{@code
  * StartupEvents.registry('item', event => {
@@ -31,17 +29,7 @@ import java.util.Set;
  */
 public class UpgradeItemBuilder extends ItemBuilder {
 
-    private UpgradeCategory category = UpgradeCategory.MODIFIER;
-    private String family = "kubejs";
-    private int tier = 1;
-    private int maxPerMachine = 0;
-    private UpgradeEffect effect = UpgradeEffect.NONE;
-    private final Set<String> onlyMachines = new LinkedHashSet<>();
-    private final Set<String> excludeMachines = new LinkedHashSet<>();
-    private boolean photosyn = false;
-    private boolean unlimitedEnergyTransfer = false;
-    private int recipeMode = -1;
-    private int rangeCapMultiplier = 0;
+    private final UpgradeBuilder delegate = new UpgradeBuilder().family("kubejs");
 
     public UpgradeItemBuilder(ResourceLocation id) {
         super(id);
@@ -60,168 +48,178 @@ public class UpgradeItemBuilder extends ItemBuilder {
     }
 
     public UpgradeItemBuilder category(String categoryName) {
-        if (categoryName != null) {
-            String normalized = categoryName.trim().toLowerCase(Locale.ROOT);
-            switch (normalized) {
-                case "tier", "global" -> this.category = UpgradeCategory.TIER;
-                case "modifier", "buff" -> this.category = UpgradeCategory.MODIFIER;
-                case "specialization", "special", "unique" -> this.category = UpgradeCategory.SPECIALIZATION;
-                default -> throw new IllegalArgumentException(
-                        "Unknown upgrade category '" + categoryName + "' (expected tier / modifier / specialization)");
-            }
-        }
+        delegate.category(categoryName);
+        return this;
+    }
+
+    public UpgradeItemBuilder category(UpgradeCategory category) {
+        delegate.category(category);
         return this;
     }
 
     public UpgradeItemBuilder family(String family) {
-        if (family != null && !family.isBlank()) this.family = family;
+        delegate.family(family);
         return this;
     }
 
     public UpgradeItemBuilder tier(int tier) {
-        this.tier = Math.max(1, tier);
+        delegate.tier(tier);
         return this;
     }
 
     public UpgradeItemBuilder maxPerMachine(int max) {
-        this.maxPerMachine = Math.max(1, max);
+        delegate.maxPerMachine(max);
         return this;
     }
 
     public UpgradeItemBuilder limit(int max) {
-        return maxPerMachine(max);
+        delegate.limit(max);
+        return this;
     }
 
     /** 直接塞入一条已组装好的效果（可用 KERUpgrades.global/batch 等函数组合）。 */
     public UpgradeItemBuilder effect(UpgradeEffect effect) {
-        if (effect != null) {
-            this.effect = UpgradeEffect.combine(this.effect, effect);
-        }
+        delegate.effect(effect);
         return this;
     }
 
+    /** 声明任意命名通道；通道必须已在 Java 侧注册，省略命名空间时补 kenergyengineering。 */
+    public UpgradeItemBuilder channel(String channelId, double value) {
+        delegate.channel(channelId, value);
+        return this;
+    }
+
+    // ── 全部升级通道参数 ─────────────────────────────────────────────
+
     /** 全局倍率 k（整合组件）：速度 ×k、功率 ×k、并行 ×k。 */
     public UpgradeItemBuilder global(double k) {
-        return effect(UpgradeEffect.global(k));
+        delegate.global(k);
+        return this;
     }
 
     /** 运行功率倍率（FE/t）：1.0 不变，0.8 = 节能 20%，可 >1 增加功率。 */
     public UpgradeItemBuilder power(double multiplier) {
-        return effect(UpgradeEffect.ofEfficiency(multiplier));
+        delegate.power(multiplier);
+        return this;
     }
 
     public UpgradeItemBuilder powerMultiplier(double multiplier) {
-        return power(multiplier);
+        delegate.powerMultiplier(multiplier);
+        return this;
     }
 
     public UpgradeItemBuilder efficiency(double multiplier) {
-        return power(multiplier);
+        delegate.efficiency(multiplier);
+        return this;
     }
 
     /** 运行速度增量（自然数）：每 tick 推进格数 +N。 */
     public UpgradeItemBuilder speed(int add) {
-        return effect(UpgradeEffect.ofSpeed(add));
+        delegate.speed(add);
+        return this;
     }
 
     /** 运行耗时倍率：0.8 = 配方总刻度 -20%。 */
     public UpgradeItemBuilder duration(double multiplier) {
-        return effect(UpgradeEffect.ofDuration(multiplier));
+        delegate.duration(multiplier);
+        return this;
     }
 
     public UpgradeItemBuilder durationMultiplier(double multiplier) {
-        return duration(multiplier);
+        delegate.durationMultiplier(multiplier);
+        return this;
     }
 
     /** 并行运行增量 +N。 */
     public UpgradeItemBuilder batch(int add) {
-        return effect(UpgradeEffect.ofBatch(add));
+        delegate.batch(add);
+        return this;
     }
 
     public UpgradeItemBuilder batchAdd(int add) {
-        return batch(add);
+        delegate.batchAdd(add);
+        return this;
     }
 
     /** 储能容量倍率。 */
     public UpgradeItemBuilder energyCapacity(double multiplier) {
-        return effect(UpgradeEffect.ofEnergyCapacity(multiplier));
+        delegate.energyCapacity(multiplier);
+        return this;
     }
 
     /** 储液容量倍率。 */
     public UpgradeItemBuilder fluidCapacity(double multiplier) {
-        return effect(UpgradeEffect.ofFluidCapacity(multiplier));
+        delegate.fluidCapacity(multiplier);
+        return this;
     }
 
+    // ── 机型限制与特殊效果 ───────────────────────────────────────────
+
     public UpgradeItemBuilder onlyMachine(String machineType) {
-        if (machineType != null && !machineType.isBlank()) onlyMachines.add(machineType);
+        delegate.onlyMachine(machineType);
         return this;
     }
 
     public UpgradeItemBuilder onlyMachines(String... machineTypes) {
-        if (machineTypes != null) {
-            for (String type : machineTypes) onlyMachine(type);
-        }
+        delegate.onlyMachines(machineTypes);
         return this;
     }
 
     public UpgradeItemBuilder excludeMachine(String machineType) {
-        if (machineType != null && !machineType.isBlank()) excludeMachines.add(machineType);
+        delegate.excludeMachine(machineType);
         return this;
     }
 
     public UpgradeItemBuilder excludeMachines(String... machineTypes) {
-        if (machineTypes != null) {
-            for (String type : machineTypes) excludeMachine(type);
-        }
+        delegate.excludeMachines(machineTypes);
+        return this;
+    }
+
+    public UpgradeItemBuilder behavior(String behaviorId, JsonObject params) {
+        delegate.behavior(behaviorId, params);
+        return this;
+    }
+
+    public UpgradeItemBuilder behavior(String behaviorId) {
+        delegate.behavior(behaviorId);
         return this;
     }
 
     public UpgradeItemBuilder photosyn() {
-        this.photosyn = true;
+        delegate.photosyn();
         return this;
     }
 
     public UpgradeItemBuilder photosyn(boolean enabled) {
-        this.photosyn = enabled;
+        delegate.photosyn(enabled);
         return this;
     }
 
     public UpgradeItemBuilder unlimitedEnergyTransfer() {
-        this.unlimitedEnergyTransfer = true;
+        delegate.unlimitedEnergyTransfer();
         return this;
     }
 
     public UpgradeItemBuilder unlimitedEnergyTransfer(boolean enabled) {
-        this.unlimitedEnergyTransfer = enabled;
+        delegate.unlimitedEnergyTransfer(enabled);
         return this;
     }
 
     /** 熔炉模式 0=熔炼 1=高炉 2=烟熏；默认不设置（-1）。 */
     public UpgradeItemBuilder recipeMode(int mode) {
-        this.recipeMode = mode;
+        delegate.recipeMode(mode);
         return this;
     }
 
     /** 范围调节面板上限倍率（仅 supportsRangeAdjust 机型生效）。 */
     public UpgradeItemBuilder rangeCapMultiplier(int factor) {
-        this.rangeCapMultiplier = Math.max(0, factor);
+        delegate.rangeCapMultiplier(factor);
         return this;
     }
 
     @Override
     public CustomUpgradeItem createObject() {
         Component title = displayName != null ? displayName : Component.translatable(translationKey != null ? translationKey : getBuilderTranslationKey());
-        CustomUpgradeSpec spec = new CustomUpgradeSpec(
-                category,
-                family,
-                tier,
-                maxPerMachine,
-                effect,
-                onlyMachines,
-                excludeMachines,
-                photosyn,
-                unlimitedEnergyTransfer,
-                recipeMode,
-                rangeCapMultiplier);
-        return new CustomUpgradeItem(createItemProperties(), spec, title);
+        return delegate.build(createItemProperties(), title);
     }
 }

@@ -1,7 +1,8 @@
 package com.modularmc.kenergy.common.item;
 
+import com.modularmc.kenergy.api.upgrade.UpgradeDefinition;
+import com.modularmc.kenergy.api.upgrade.UpgradeDefinitions;
 import com.modularmc.kenergy.common.item.upgrades.UpgradeCategory;
-import com.modularmc.kenergy.common.item.upgrades.UpgradeItem;
 import com.modularmc.kenergy.component.EnergyUnitData;
 
 import net.minecraft.world.item.ItemStack;
@@ -11,7 +12,7 @@ import java.util.function.Supplier;
 
 /**
  * 便携式能量单元升级槽的物品处理器：读写手持物品里的 6 张卡，每次变更立刻写回同一份
- * {@code CUSTOM_DATA}，所以界面的插拔与物品数据始终同源。
+ * 物品数据（{@code KERDataComponents.ENERGY_UNIT}），所以界面的插拔与物品数据始终同源。
  *
  * <p>
  * 不缓存 ItemStack 引用：背包同步会把槽里的对象换成新实例，只缓存引用会在换栈后写丢数据。
@@ -28,8 +29,13 @@ public class EnergyUnitUpgradeHandler implements IItemHandlerModifiable {
         this.unitStack = unitStack;
     }
 
+    private ItemStack liveStack() {
+        ItemStack stack = unitStack.get();
+        return stack == null ? ItemStack.EMPTY : stack;
+    }
+
     private EnergyUnitData data() {
-        return EnergyUnitData.of(unitStack.get());
+        return EnergyUnitData.of(liveStack());
     }
 
     @Override
@@ -46,6 +52,8 @@ public class EnergyUnitUpgradeHandler implements IItemHandlerModifiable {
     public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
         if (stack.isEmpty()) return ItemStack.EMPTY;
         if (slot < 0 || slot >= getSlots()) return stack;
+        ItemStack unit = liveStack();
+        if (unit.isEmpty()) return stack;
         EnergyUnitData data = data();
         if (!canAcceptAt(data, slot, stack)) return stack;
         if (!data.getUpgrade(slot).isEmpty()) {
@@ -54,19 +62,22 @@ public class EnergyUnitUpgradeHandler implements IItemHandlerModifiable {
         }
         if (simulate) return stack.copyWithCount(stack.getCount() - 1);
         data.setUpgrade(slot, stack.copyWithCount(1));
-        data.save(unitStack.get());
+        data.save(unit);
         return stack.copyWithCount(stack.getCount() - 1);
     }
 
     @Override
     public ItemStack extractItem(int slot, int amount, boolean simulate) {
         if (amount <= 0) return ItemStack.EMPTY;
+        if (slot < 0 || slot >= getSlots()) return ItemStack.EMPTY;
+        ItemStack unit = liveStack();
+        if (unit.isEmpty()) return ItemStack.EMPTY;
         EnergyUnitData data = data();
         ItemStack existing = data.getUpgrade(slot);
         if (existing.isEmpty()) return ItemStack.EMPTY;
         if (simulate) return existing.copyWithCount(1);
         data.setUpgrade(slot, ItemStack.EMPTY);
-        data.save(unitStack.get());
+        data.save(unit);
         return existing.copyWithCount(1);
     }
 
@@ -82,11 +93,13 @@ public class EnergyUnitUpgradeHandler implements IItemHandlerModifiable {
     @Override
     public void setStackInSlot(int slot, ItemStack stack) {
         if (slot < 0 || slot >= getSlots()) return;
+        ItemStack unit = liveStack();
+        if (unit.isEmpty()) return;
         EnergyUnitData data = data();
         ItemStack target = stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1);
         if (!target.isEmpty() && !canAcceptAt(data, slot, target)) target = ItemStack.EMPTY;
         data.setUpgrade(slot, target);
-        data.save(unitStack.get());
+        data.save(unit);
     }
 
     /**
@@ -95,12 +108,13 @@ public class EnergyUnitUpgradeHandler implements IItemHandlerModifiable {
      */
     private boolean canAcceptAt(EnergyUnitData data, int slot, ItemStack stack) {
         if (!data.acceptsUpgrade(stack)) return false;
-        if (!(stack.getItem() instanceof UpgradeItem up)) return false;
-        if (up.category() != UpgradeCategory.TIER) return true;
+        UpgradeDefinition def = UpgradeDefinitions.definition(stack);
+        if (def == null) return false;
+        if (def.category() != UpgradeCategory.TIER) return true;
         for (int i = 0; i < EnergyUnitData.UPGRADE_SLOTS; i++) {
             if (i == slot) continue;
-            ItemStack other = data.getUpgrade(i);
-            if (other.getItem() instanceof UpgradeItem installed && installed.category() == UpgradeCategory.TIER) {
+            UpgradeDefinition installed = UpgradeDefinitions.definition(data.getUpgrade(i));
+            if (installed != null && installed.category() == UpgradeCategory.TIER) {
                 return false;
             }
         }

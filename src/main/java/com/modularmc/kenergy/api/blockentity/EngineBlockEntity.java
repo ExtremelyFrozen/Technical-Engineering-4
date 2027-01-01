@@ -5,6 +5,7 @@ import com.modularmc.kenergy.api.option.MachineType;
 import com.modularmc.kenergy.common.blockentity.EngineFuels;
 import com.modularmc.kenergy.common.blockentity.MatchFuel.FuelProfile;
 import com.modularmc.kenergy.common.gui.KERMachineBlockUIFactory;
+import com.modularmc.kenergy.config.MachineConfigMath;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -41,7 +42,8 @@ public abstract class EngineBlockEntity extends CmMachineBlockEntity {
      */
     @Override
     public int getActualEfficiency() {
-        return Math.max(1, (int) Math.round(super.getActualEfficiency() * fuelRateMultiplier));
+        return Math.max(1, (int) Math.round(
+                super.getActualEfficiency() * fuelRateMultiplier * effectiveGenerationMultiplier()));
     }
 
     /** 当前燃料的 FE/t 修正倍率（1.0 = 按引擎额定）。 */
@@ -151,7 +153,8 @@ public abstract class EngineBlockEntity extends CmMachineBlockEntity {
             fuelStack.shrink(portions);
         }
         fuelRateMultiplier = profile.rateMultiplier();
-        fuel = safeMultiply(profile.budget(), portions);
+        fuel = MachineConfigMath.scaleGeneration(
+                safeMultiply(profile.budget(), portions), effectiveGenerationMultiplier());
         markDirty("fuel");
         maxFuel = fuel;
         markDirty("maxFuel");

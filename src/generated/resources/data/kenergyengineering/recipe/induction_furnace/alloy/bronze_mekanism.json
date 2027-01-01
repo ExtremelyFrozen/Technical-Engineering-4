@@ -27,7 +27,11 @@
         "alltheores",
         "mekanism"
       ],
-      "mod": "mekanism"
+      "mod": "mekanism",
+      "outputs": [
+        "alltheores:bronze_ingot",
+        "mekanism:ingot_bronze"
+      ]
     }
   ],
   "type": "kenergyengineering:induction_furnace",

@@ -1,0 +1,17 @@
+{
+  "behaviors": [
+    {
+      "type": "kenergyengineering:quarry_magma"
+    }
+  ],
+  "category": "specialization",
+  "effect": {},
+  "enabled": true,
+  "exclude_machines": [],
+  "family": "magma",
+  "max_per_machine": 1,
+  "only_machines": [
+    "QUARRY"
+  ],
+  "tier": 1
+}

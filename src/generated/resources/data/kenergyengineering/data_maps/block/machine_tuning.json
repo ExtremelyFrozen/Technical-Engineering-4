@@ -1,0 +1,10 @@
+{
+  "values": {
+    "kenergyengineering:machine_pulverizer": {
+      "enabled": true,
+      "capacity_multiplier": 1.0,
+      "energy_multiplier": 1.0,
+      "generation_multiplier": 1.0
+    }
+  }
+}

@@ -691,6 +691,10 @@ Registrate 自动产出方块/物品模型、blockstate 与英文语言；`src/g
 默认顺序是「本模组 → ECO（自带铝/钨矿石与铝/钨/铁粉，排第二）→ EIO 进化 → EIO → 通用机械 →
 沉浸工程 → ATO → Allthemodium → 原版」，写在 `KERConfig.CompatConfig.DEFAULT_PROVIDER_PRIORITY`；
 `tools/compat/config.json` 里的同名列表是编写期版本，两者要一起改。
+安装了 Almost Unified 且 `compat.preferAlmostUnified` 开启时，条件在数据包加载期通过其 API
+`getVariantItemTarget` 查询候选输出的统一目标：目标属于本候选组时由其模组获胜，未配置统一标签、
+目标不在候选组或来源被关闭时退回 `compat.providerPriority`。每个 `provider_priority` 条件带
+`outputs`（与 `candidates` 同序的具体物品 id）供查询，老数据缺省时按空列表处理并走内置顺序。
 
 **同一台机器不得有两条可匹配配方**：`RecipeSignature` 定义「类型 + 输入集合」签名，两处强制——
 生成期 `KERRecipeGen`/`KERCompatGen` 落盘前 `claim`，撞车直接让 DataGen 失败；运行期 `KERRecipeAudit`

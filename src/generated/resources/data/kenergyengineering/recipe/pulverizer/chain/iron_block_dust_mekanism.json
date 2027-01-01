@@ -17,7 +17,15 @@
         "immersiveengineering",
         "alltheores"
       ],
-      "mod": "mekanism"
+      "mod": "mekanism",
+      "outputs": [
+        "kenergyengineering:iron_dust",
+        "neoecoae:iron_dust",
+        "enderio:powdered_iron",
+        "mekanism:dust_iron",
+        "immersiveengineering:dust_iron",
+        "alltheores:iron_dust"
+      ]
     }
   ],
   "type": "kenergyengineering:pulverizer",

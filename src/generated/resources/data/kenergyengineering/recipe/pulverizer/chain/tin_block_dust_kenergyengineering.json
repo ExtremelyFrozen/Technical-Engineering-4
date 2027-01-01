@@ -15,7 +15,13 @@
         "mekanism",
         "alltheores"
       ],
-      "mod": "kenergyengineering"
+      "mod": "kenergyengineering",
+      "outputs": [
+        "kenergyengineering:tin_dust",
+        "enderio:powdered_tin",
+        "mekanism:dust_tin",
+        "alltheores:tin_dust"
+      ]
     }
   ],
   "type": "kenergyengineering:pulverizer",

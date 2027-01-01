@@ -26,3 +26,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "${mod_id}"
+
+include 'examples:addon'

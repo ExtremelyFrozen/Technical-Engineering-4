@@ -23,18 +23,23 @@ import java.util.List;
  * <p>
  * 赢家按候选组独立计算：{@code c:ores/X → 粗料} 与 {@code c:raw_materials/X → 粉} 两段各自选人，
  * 所以粗料来自 A 模组、粉来自 B 模组是可以接受的（两段都吃标签输入，接得上）。
+ * <p>
+ * 安装了 Almost Unified 且启用 {@code compat.preferAlmostUnified} 时，优先读取其统一目标物品，
+ * 只有目标物品属于本候选组时才按它归属；否则仍退回 {@code compat.providerPriority}。
+ * {@code outputs} 是候选模组对应的具体物品 id（与 {@code candidates} 同序），旧数据缺省时按空列表处理。
  */
-public record ProviderPriorityCondition(String mod, List<String> candidates) implements ICondition {
+public record ProviderPriorityCondition(String mod, List<String> candidates, List<String> outputs) implements ICondition {
 
     public static final MapCodec<ProviderPriorityCondition> CODEC = RecordCodecBuilder.mapCodec(
             builder -> builder.group(
                     Codec.STRING.fieldOf("mod").forGetter(ProviderPriorityCondition::mod),
-                    Codec.STRING.listOf().fieldOf("candidates").forGetter(ProviderPriorityCondition::candidates))
+                    Codec.STRING.listOf().fieldOf("candidates").forGetter(ProviderPriorityCondition::candidates),
+                    Codec.STRING.listOf().optionalFieldOf("outputs", List.of()).forGetter(ProviderPriorityCondition::outputs))
                     .apply(builder, ProviderPriorityCondition::new));
 
     @Override
     public boolean test(IContext context) {
-        return mod.equals(KERConfig.COMPAT.firstProvider(candidates));
+        return mod.equals(KERConfig.COMPAT.resolveProvider(candidates, outputs));
     }
 
     @Override

@@ -4,8 +4,6 @@ import com.modularmc.kenergy.api.blockentity.RadiusMachineBlockEntity;
 import com.modularmc.kenergy.api.option.IngredientType;
 import com.modularmc.kenergy.api.option.MachineType;
 import com.modularmc.kenergy.common.gui.KERMachineBlockUIFactory;
-import com.modularmc.kenergy.common.item.upgrades.LevelupOddGrowth;
-import com.modularmc.kenergy.common.item.upgrades.LevelupReseed;
 import com.modularmc.kenergy.common.item.upgrades.UpgradeConstants;
 import com.modularmc.kenergy.config.ConfigHolder;
 import com.modularmc.kenergy.utils.WorkingHelper;
@@ -300,9 +298,9 @@ public class FarmBlockEntity extends RadiusMachineBlockEntity {
     /** 收获后触发独特组件：两张卡整机互斥，只可能命中一张。 */
     private void afterHarvest(BlockPos pos) {
         if (level == null) return;
-        if (hasUpgrade(LevelupOddGrowth.class)) {
+        if (hasBehavior("farm_odd_growth")) {
             growOneAround(pos);
-        } else if (hasUpgrade(LevelupReseed.class)) {
+        } else if (hasBehavior("farm_reseed")) {
             spreadSeed(pos);
         }
     }
@@ -324,14 +322,16 @@ public class FarmBlockEntity extends RadiusMachineBlockEntity {
         }
         if (candidates.isEmpty()) return;
 
-        for (int i = 0; i < UpgradeConstants.FARM_GROW_TARGETS && !candidates.isEmpty(); i++) {
+        int growTargets = behaviorInt("farm_odd_growth", "targets", UpgradeConstants.FARM_GROW_TARGETS);
+        int ageSteps = behaviorInt("farm_odd_growth", "age_steps", UpgradeConstants.FARM_GROW_AGE_STEPS);
+        for (int i = 0; i < growTargets && !candidates.isEmpty(); i++) {
             BlockPos target = candidates.remove(level.random.nextInt(candidates.size()));
             BlockState state = level.getBlockState(target);
             IntegerProperty ageProp = growthAge(state);
             if (ageProp == null) continue;
             int age = state.getValue(ageProp);
             int maxAge = ageProp.getPossibleValues().stream().max(Integer::compare).orElse(0);
-            level.setBlock(target, state.setValue(ageProp, Math.min(maxAge, age + UpgradeConstants.FARM_GROW_AGE_STEPS)), 3);
+            level.setBlock(target, state.setValue(ageProp, Math.min(maxAge, age + ageSteps)), 3);
         }
     }
 
@@ -347,7 +347,7 @@ public class FarmBlockEntity extends RadiusMachineBlockEntity {
 
     /** 幼芽复种：25% 概率把种子槽的作物种子铺到四邻空耕地，不消耗种子槽物品。 */
     private void spreadSeed(BlockPos center) {
-        if (Math.random() >= UpgradeConstants.FARM_RESEED_CHANCE) return;
+        if (Math.random() >= behaviorDouble("farm_reseed", "chance", UpgradeConstants.FARM_RESEED_CHANCE)) return;
         ItemStack seed = getSeed();
         if (seed.isEmpty() || !(seed.getItem() instanceof BlockItem bi)) return;
         Block plantBlock = bi.getBlock();
@@ -360,7 +360,12 @@ public class FarmBlockEntity extends RadiusMachineBlockEntity {
         }
     }
 
+    private static final net.minecraft.tags.TagKey<Block> BUSH_CROPS_TAG = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BLOCK,
+            com.modularmc.kenergy.KER.id("farm/bush_crops"));
+
     private static boolean isBushCrop(BlockState state) {
+        if (state.is(BUSH_CROPS_TAG)) return true;
+        // 兼容旧配置：配置列表仍作为额外白名单，数据包标签可独立扩展。
         var config = ConfigHolder.farm();
         if (config.bushCrops() == null || config.bushCrops().isEmpty()) return false;
         String blockId = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();

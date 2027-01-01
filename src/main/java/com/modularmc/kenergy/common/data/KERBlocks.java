@@ -2,7 +2,6 @@ package com.modularmc.kenergy.common.data;
 
 import com.modularmc.kenergy.common.block.machine.BaseMachineBlock;
 import com.modularmc.kenergy.common.block.machine.CableBased;
-import com.modularmc.kenergy.common.block.machine.CableTier;
 import com.modularmc.kenergy.common.block.machine.ChannelBlock;
 import com.modularmc.kenergy.common.block.machine.DirectionalMachineBlock;
 import com.modularmc.kenergy.common.block.machine.HorizontalMachineBlock;
@@ -228,8 +227,14 @@ public class KERBlocks {
     /** 线缆：登记能量规格，物品提示与方块实体共用同一份数值。 */
     private static BlockEntry<CableBased> cable(String n, String englishName, String cn, int capacity, int transfer) {
         BlockEntry<CableBased> entry = cable(n, englishName, cn);
-        // 静态初始化阶段方块尚未绑定注册表，只能按 key 登记
-        CableTier.register(entry.getKey(), capacity, transfer);
+        String tierPath = switch (n) {
+            case "cable_quartz" -> "quartz";
+            case "cable_azure" -> "azure";
+            case "cable_star" -> "star";
+            default -> "glass";
+        };
+        com.modularmc.kenergy.api.transmission.TransmissionTiers.bindKey(
+                entry.getKey(), com.modularmc.kenergy.KER.id(tierPath));
         return entry;
     }
 

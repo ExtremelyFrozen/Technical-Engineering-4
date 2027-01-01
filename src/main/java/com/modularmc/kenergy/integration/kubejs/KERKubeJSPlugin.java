@@ -7,6 +7,7 @@ import net.minecraft.core.registries.Registries;
 import dev.latvian.mods.kubejs.plugin.KubeJSPlugin;
 import dev.latvian.mods.kubejs.recipe.component.RecipeComponentTypeRegistry;
 import dev.latvian.mods.kubejs.recipe.schema.RecipeSchemaRegistry;
+import dev.latvian.mods.kubejs.recipe.schema.postprocessing.RecipePostProcessorTypeRegistry;
 import dev.latvian.mods.kubejs.registry.BuilderTypeRegistry;
 import dev.latvian.mods.kubejs.script.BindingRegistry;
 
@@ -26,11 +27,19 @@ public class KERKubeJSPlugin implements KubeJSPlugin {
     @Override
     public void registerRecipeComponents(RecipeComponentTypeRegistry event) {
         event.register(FormsIngredientComponent.TYPE);
+        event.register(VirtualMiningUpgradeComponent.TYPE);
+        event.register(VirtualMiningItemOutputComponent.TYPE);
+        event.register(VirtualMiningFluidOutputComponent.TYPE);
     }
 
     @Override
     public void registerRecipeSchemas(RecipeSchemaRegistry event) {
         KERRecipeSchemas.register(event);
+    }
+
+    @Override
+    public void registerRecipePostProcessors(RecipePostProcessorTypeRegistry registry) {
+        registry.register(VirtualMiningRecipeValidator.TYPE);
     }
 
     @Override
@@ -41,5 +50,6 @@ public class KERKubeJSPlugin implements KubeJSPlugin {
     @Override
     public void registerBindings(BindingRegistry event) {
         event.add("KERUpgrades", new KERUpgradeScriptApi());
+        event.add("KERData", new KERDataScriptApi());
     }
 }

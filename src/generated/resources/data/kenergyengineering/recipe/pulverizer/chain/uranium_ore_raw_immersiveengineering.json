@@ -14,7 +14,12 @@
         "immersiveengineering",
         "alltheores"
       ],
-      "mod": "immersiveengineering"
+      "mod": "immersiveengineering",
+      "outputs": [
+        "mekanism:raw_uranium",
+        "immersiveengineering:raw_uranium",
+        "alltheores:raw_uranium"
+      ]
     }
   ],
   "type": "kenergyengineering:pulverizer",

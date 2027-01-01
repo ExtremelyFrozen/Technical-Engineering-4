@@ -23,6 +23,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 
@@ -37,6 +38,19 @@ import java.util.Map;
 @EventBusSubscriber(modid = KER.MOD_ID, value = Dist.CLIENT)
 public class KERClientSetup {
 
+    /**
+     * 在客户端首次资源重载开始前注册 GuideME 指南。
+     * <p>
+     * FMLClientSetupEvent 由首次资源重载中的模组加载阶段并行触发，晚于 GuideME 重载监听的 prepare，
+     * 会导致指南的页面表为空；这里在 Minecraft 构造期间的模组事件总线上提前注册。
+     */
+    @SubscribeEvent
+    public static void onRegisterClientReloadListeners(RegisterClientReloadListenersEvent event) {
+        if (ModList.get().isLoaded("guideme")) {
+            KERGuideMeClient.init();
+        }
+    }
+
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         // 初始化客户端配方缓存，经 NeoForge 事件总线接收服务端同步的机器配方，供 JEI 在无集成服务器时使用。
@@ -49,10 +63,6 @@ public class KERClientSetup {
         // 注册留在客户端源集，专用服务器不会加载这些客户端类型。
         ModList.get().getModContainerById(KER.MOD_ID).ifPresent(container -> container
                 .registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new));
-
-        if (ModList.get().isLoaded("guideme")) {
-            KERGuideMeClient.init();
-        }
 
         // 范围显示：为范围机器注册统一 BER；rangeVisible 开启且 getRangeBoxes() 非空时绘制，否则不绘制。
         // BlockEntityEntry extends DeferredHolder：get() 返回 BlockEntityType<T>

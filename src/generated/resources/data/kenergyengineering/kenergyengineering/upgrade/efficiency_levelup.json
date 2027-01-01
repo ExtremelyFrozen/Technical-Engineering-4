@@ -1,0 +1,15 @@
+{
+  "behaviors": [],
+  "category": "modifier",
+  "effect": {
+    "channels": {
+      "kenergyengineering:power": 0.9
+    }
+  },
+  "enabled": true,
+  "exclude_machines": [],
+  "family": "efficiency",
+  "max_per_machine": 6,
+  "only_machines": [],
+  "tier": 1
+}

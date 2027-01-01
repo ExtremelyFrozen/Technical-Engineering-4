@@ -16,6 +16,13 @@ public final class KERUpgradeScriptApi {
         return new UpgradeEffect(power, speed, duration, batch, energyCapacity, fluidCapacity);
     }
 
+    /**
+     * 声明一条命名通道；通道必须已在 Java 侧注册，省略命名空间时补 kenergyengineering。
+     */
+    public UpgradeEffect channel(String channelId, double value) {
+        return UpgradeEffect.ofChannel(com.modularmc.kenergy.api.upgrade.UpgradeChannels.parseId(channelId), value);
+    }
+
     /** 整合组件·全局倍率 k：速度 ×k、功率 ×k、并行 ×k。 */
     public UpgradeEffect global(double k) {
         return UpgradeEffect.global(k);
@@ -51,7 +58,7 @@ public final class KERUpgradeScriptApi {
         return UpgradeEffect.ofFluidCapacity(multiplier);
     }
 
-    /** 组合多条效果通道（通道相加口径与机器结算一致）。 */
+    /** 组合多条效果通道（逐通道按注册的合并规则结算）。 */
     public UpgradeEffect combine(UpgradeEffect first, UpgradeEffect second) {
         return UpgradeEffect.combine(first, second);
     }

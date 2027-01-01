@@ -4,6 +4,9 @@
 def skipCompatMods = providers.gradleProperty("devSkipCompatMods").map { it.toBoolean() }.getOrElse(false)
 
 dependencies {
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+
     compileOnly(libs.jetbrains.annotations)
 
     testImplementation(libs.testframework.get())
@@ -44,6 +47,11 @@ dependencies {
     // Curios API（可选，用于饰品槽支持）
     compileOnly(forge.curios)
     localRuntime(forge.curios)
+
+    // Almost Unified（可选，材料统一）：API 仅编译期引用，运行时靠 ModList 自检；localRuntime 供 dev 实测。
+    // 1.21.1 是 Almost Unified 当前发布 NeoForge 制品的版本线；26.x 尚无对应 NeoForge 发布。
+    compileOnly("com.almostreliable.mods:almostunified-neoforge:1.21.1-1.5.1:api")
+    localRuntime("com.almostreliable.mods:almostunified-neoforge:1.21.1-1.5.1")
 
     // 标准开发运行模组
     // localRuntime(libs.testframework) // testframework 仅用于测试，不加入客户端运行期

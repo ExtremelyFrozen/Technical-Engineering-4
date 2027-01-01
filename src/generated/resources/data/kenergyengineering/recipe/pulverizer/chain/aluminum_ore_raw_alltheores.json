@@ -14,7 +14,12 @@
         "immersiveengineering",
         "alltheores"
       ],
-      "mod": "alltheores"
+      "mod": "alltheores",
+      "outputs": [
+        "neoecoae:raw_aluminum_ore",
+        "immersiveengineering:raw_aluminum",
+        "alltheores:raw_aluminum"
+      ]
     }
   ],
   "type": "kenergyengineering:pulverizer",

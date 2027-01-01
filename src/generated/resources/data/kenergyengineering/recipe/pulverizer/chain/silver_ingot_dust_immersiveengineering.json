@@ -13,7 +13,11 @@
         "immersiveengineering",
         "alltheores"
       ],
-      "mod": "immersiveengineering"
+      "mod": "immersiveengineering",
+      "outputs": [
+        "immersiveengineering:dust_silver",
+        "alltheores:silver_dust"
+      ]
     }
   ],
   "type": "kenergyengineering:pulverizer",

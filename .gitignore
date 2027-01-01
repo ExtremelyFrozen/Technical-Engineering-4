@@ -37,3 +37,8 @@ tools/compat/out/
 # WorkBuddy 工具数据（记忆与缓存，不进仓库）
 .workbuddy/
 .workbuddy-ai/
+
+# 本地代理与运行日志
+.mcp.json
+.pi/
+logs/

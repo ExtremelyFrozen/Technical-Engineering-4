@@ -1,0 +1,8 @@
+{
+  "values": {
+    "kenergyengineering:cable": "kenergyengineering:glass",
+    "kenergyengineering:cable_azure": "kenergyengineering:azure",
+    "kenergyengineering:cable_quartz": "kenergyengineering:quartz",
+    "kenergyengineering:cable_star": "kenergyengineering:star"
+  }
+}

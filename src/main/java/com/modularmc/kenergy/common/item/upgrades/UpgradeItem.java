@@ -4,9 +4,12 @@ import com.modularmc.kenergy.api.blockentity.CmMachineBlockEntity;
 import com.modularmc.kenergy.api.blockentity.IUpgradableMachine;
 import com.modularmc.kenergy.common.item.KERBaseItem;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.LevelReader;
 
 import java.util.List;
 
@@ -122,8 +125,15 @@ public abstract class UpgradeItem extends KERBaseItem {
     }
 
     @Override
+    public boolean doesSneakBypassUse(ItemStack stack, LevelReader level, BlockPos pos, Player player) {
+        // 潜行右键机器时把交互透传给 BaseMachineBlock，才能触发快速安装升级卡。
+        return true;
+    }
+
+    @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        List<Component> lines = UpgradeTooltipFormatter.format(this);
-        tooltip.addAll(lines);
+        for (Component line : UpgradeTooltipFormatter.format(stack, this)) {
+            tooltip.add(line);
+        }
     }
 }

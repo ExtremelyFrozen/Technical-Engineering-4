@@ -1,0 +1,15 @@
+{
+  "behaviors": [],
+  "category": "modifier",
+  "effect": {
+    "channels": {
+      "kenergyengineering:fluid_capacity": 2.0
+    }
+  },
+  "enabled": true,
+  "exclude_machines": [],
+  "family": "fluid_expand",
+  "max_per_machine": 6,
+  "only_machines": [],
+  "tier": 1
+}

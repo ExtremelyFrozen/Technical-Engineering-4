@@ -13,7 +13,11 @@
         "mekanism",
         "alltheores"
       ],
-      "mod": "mekanism"
+      "mod": "mekanism",
+      "outputs": [
+        "mekanism:dust_osmium",
+        "alltheores:osmium_dust"
+      ]
     }
   ],
   "type": "kenergyengineering:pulverizer",

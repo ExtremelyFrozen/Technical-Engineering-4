@@ -1,10 +1,15 @@
 package com.modularmc.kenergy.common.item.upgrades;
 
 import com.modularmc.kenergy.KER;
+import com.modularmc.kenergy.api.upgrade.UpgradeBehaviorInstance;
+import com.modularmc.kenergy.api.upgrade.UpgradeBehaviors;
+import com.modularmc.kenergy.api.upgrade.UpgradeDefinition;
+import com.modularmc.kenergy.api.upgrade.UpgradeDefinitions;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,6 +34,7 @@ public final class UpgradeTooltipFormatter {
     private UpgradeTooltipFormatter() {}
 
     public static List<Component> format(UpgradeItem item) {
+        if (item == null) return List.of();
         List<Component> lines = new ArrayList<>();
         String path = regPathFor(item);
         Component customTitle = item.customTitle();
@@ -37,15 +43,108 @@ public final class UpgradeTooltipFormatter {
         } else {
             addTitle(lines, path);
         }
-
         if (item.category() == UpgradeCategory.TIER) {
             addTier(lines, item.modifiers());
         } else if (item.category() == UpgradeCategory.MODIFIER) {
             addModifier(lines, item.modifiers());
         }
         addCardText(lines, item, path);
-
         return lines;
+    }
+
+    /**
+     * 数据包定义优先的 tooltip 入口：任意被 DataMap 声明为升级的物品都可用。
+     * 没有数据包定义时退回旧 UpgradeItem 字段实现。
+     */
+    public static List<Component> format(ItemStack stack, UpgradeItem legacyItem) {
+        UpgradeDefinition def = UpgradeDefinitions.definition(stack);
+        if (def == null) {
+            return legacyItem == null ? List.of() : format(legacyItem);
+        }
+        if (legacyItem != null && UpgradeDefinitions.definitionId(stack.getItem()) == null) {
+            return format(legacyItem);
+        }
+        List<Component> lines = new ArrayList<>();
+        String path = legacyItem != null ? regPathFor(legacyItem) : "";
+        Component customTitle = def.title().orElse(legacyItem != null ? legacyItem.customTitle() : null);
+        if (customTitle != null) {
+            lines.add(customTitle.copy().withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        } else if (legacyItem != null) {
+            addTitle(lines, path);
+        } else {
+            lines.add(stack.getHoverName().copy().withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        }
+
+        if (def.category() == UpgradeCategory.TIER) {
+            addTier(lines, def.effect());
+        } else if (def.category() == UpgradeCategory.MODIFIER) {
+            addModifier(lines, def.effect());
+        }
+        addCardTextFromDefinition(lines, def, path, legacyItem != null);
+        for (Component extra : def.tooltip()) {
+            lines.add(extra.copy().withStyle(ChatFormatting.GOLD));
+        }
+        for (UpgradeBehaviorInstance behavior : def.behaviors()) {
+            if (isBuiltinTooltipBehavior(behavior.type().toString())) continue;
+            var handler = UpgradeBehaviors.get(behavior.type());
+            if (handler != null) handler.appendTooltip(behavior.params(), lines::add);
+        }
+        return lines;
+    }
+
+    private static boolean isBuiltinTooltipBehavior(String id) {
+        return id.startsWith("kenergyengineering:") && switch (id.substring("kenergyengineering:".length())) {
+            case UpgradeBehaviors.PHOTOSYN, UpgradeBehaviors.RANGE_CAP_MULTIPLIER, UpgradeBehaviors.POTION_AMPLIFIER -> true;
+            default -> false;
+        };
+    }
+
+    private static void addCardTextFromDefinition(List<Component> lines, UpgradeDefinition def, String path,
+                                                  boolean hasLegacyItem) {
+        if (def.hasBehavior(UpgradeBehaviors.PHOTOSYN)) {
+            int fe = UpgradeBehaviors.readInt(
+                    def.behaviorsOf(UpgradeBehaviors.PHOTOSYN).getFirst().params(), "fe", UpgradeConstants.SYN_PHOTOSYN_FE);
+            addPhotosynFe(lines, fe);
+            if (hasLegacyItem) {
+                addPureText(lines, path, 4);
+                addPureText(lines, path, 5);
+            }
+        } else if (def.hasBehavior(UpgradeBehaviors.RANGE_CAP_MULTIPLIER)) {
+            int factor = UpgradeBehaviors.readInt(
+                    def.behaviorsOf(UpgradeBehaviors.RANGE_CAP_MULTIPLIER).getFirst().params(),
+                    "multiplier", UpgradeConstants.RG_CAP_MULTIPLIER);
+            addRangeMultiplier(lines, factor);
+        } else if (def.hasBehavior(UpgradeBehaviors.POTION_AMPLIFIER)) {
+            int amplifier = UpgradeBehaviors.readInt(
+                    def.behaviorsOf(UpgradeBehaviors.POTION_AMPLIFIER).getFirst().params(),
+                    "amplifier", UpgradeConstants.POTION_AMPLIFIER);
+            addAmplifier(lines, amplifier);
+        } else if (def.hasBehavior(UpgradeBehaviors.KNOWLEDGE)) {
+            if (hasLegacyItem) {
+                addPureText(lines, path, 1);
+                addPureText(lines, path, 2);
+            }
+        } else if (def.hasBehavior(UpgradeBehaviors.RECIPE_MODE) || def.hasBehavior(UpgradeBehaviors.QUARRY_ICE) || def.hasBehavior(UpgradeBehaviors.QUARRY_MAGMA) || def.hasBehavior(UpgradeBehaviors.QUARRY_MINERAL) || def.hasBehavior(UpgradeBehaviors.UNLIMITED_ENERGY_TRANSFER)) {
+            if (hasLegacyItem) addPureText(lines, path, 1);
+        } else if (def.hasBehavior(UpgradeBehaviors.BYPRODUCT_PRESS)) {
+            if (hasLegacyItem) {
+                addPureText(lines, path, 1);
+                addPureText(lines, path, 2);
+            }
+        } else if (def.hasBehavior(UpgradeBehaviors.BYPRODUCT_FILTER)) {
+            if (hasLegacyItem) addPureText(lines, path, 1);
+        } else if (def.hasBehavior(UpgradeBehaviors.FARM_ODD_GROWTH)) {
+            if (hasLegacyItem) {
+                addPureText(lines, path, 1);
+                addPureText(lines, path, 2);
+            }
+        } else if (def.hasBehavior(UpgradeBehaviors.FARM_RESEED)) {
+            if (hasLegacyItem) {
+                addPureText(lines, path, 1);
+                addPureText(lines, path, 2);
+                addPureText(lines, path, 3);
+            }
+        }
     }
 
     /**

@@ -1,6 +1,5 @@
 package com.modularmc.kenergy.common.blockentity.machine;
 
-import com.modularmc.kenergy.api.blockentity.BatchMath;
 import com.modularmc.kenergy.api.blockentity.IUpgradableMachine;
 import com.modularmc.kenergy.api.blockentity.ProcessingMachineBlockEntity;
 import com.modularmc.kenergy.api.capability.MachineFluidTank;
@@ -8,7 +7,6 @@ import com.modularmc.kenergy.api.option.IngredientType;
 import com.modularmc.kenergy.api.option.MachineType;
 import com.modularmc.kenergy.common.data.KERFluids;
 import com.modularmc.kenergy.common.gui.KERMachineBlockUIFactory;
-import com.modularmc.kenergy.common.item.upgrades.LevelupKnow;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -604,7 +602,7 @@ public class FurnaceBlockEntity extends ProcessingMachineBlockEntity {
 
             // Knowledge 门控 XP 产出：安装时 B 受 XP 罐剩余空间约束（罐三路共享）。
             int B_byXpFluid = Integer.MAX_VALUE;
-            if (hasUpgrade(LevelupKnow.class)) {
+            if (hasBehavior("knowledge")) {
                 int xpPerUnit = calculateXpFluidPerUnit(recipe.getCookingTime());
                 if (xpPerUnit > 0 && !tanks.isEmpty()) {
                     int availXp = tanks.get(0).getCapacity() - tanks.get(0).getFluidAmount();
@@ -619,7 +617,7 @@ public class FurnaceBlockEntity extends ProcessingMachineBlockEntity {
                 laneB[lane] = 0;
                 return false;
             }
-            laneB[lane] = Math.min(B, BatchMath.B_HARD_MAX);
+            laneB[lane] = Math.min(B, machineMaxBatch());
         }
         return true;
     }
@@ -642,7 +640,7 @@ public class FurnaceBlockEntity extends ProcessingMachineBlockEntity {
         if ((long) output.getCount() + (long) result.getCount() * B > itemHandler.getEffectiveSlotLimit(outSlot, output)) return true;
 
         // Knowledge 门控 XP 罐空间检查（仅生产路径）
-        if (hasUpgrade(LevelupKnow.class)) {
+        if (hasBehavior("knowledge")) {
             int xpPerUnit = calculateXpFluidPerUnit(recipe.getCookingTime());
             if (xpPerUnit > 0 && !tanks.isEmpty()) {
                 FluidStack xpFluid = xpFluidStack(xpPerUnit);
@@ -695,7 +693,7 @@ public class FurnaceBlockEntity extends ProcessingMachineBlockEntity {
         }
 
         // Knowledge 门控 XP 产出：执行前预检 XP 罐空间（不足则本周期停机不消耗输入）
-        boolean hasKnowledge = hasUpgrade(LevelupKnow.class);
+        boolean hasKnowledge = hasBehavior("knowledge");
         int xpFluidTotal = 0;
         if (hasKnowledge) {
             int xpPerUnit = calculateXpFluidPerUnit(recipe.getCookingTime());

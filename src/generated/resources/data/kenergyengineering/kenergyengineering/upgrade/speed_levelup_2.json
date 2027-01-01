@@ -1,0 +1,15 @@
+{
+  "behaviors": [],
+  "category": "modifier",
+  "effect": {
+    "channels": {
+      "kenergyengineering:speed": 2.0
+    }
+  },
+  "enabled": true,
+  "exclude_machines": [],
+  "family": "speed",
+  "max_per_machine": 6,
+  "only_machines": [],
+  "tier": 2
+}
