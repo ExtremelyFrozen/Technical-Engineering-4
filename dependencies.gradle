@@ -12,8 +12,8 @@ dependencies {
     jarJar(api(forge.ldlib2.get()))
 
     // Fancy Tab Sections —— 创造模式标签页分节/横幅前置库（随 jar 打包）
-    implementation("maven.modrinth:fancytabsections:7.0-NEOFORGE-26.1.2")
-    jarJar(api("maven.modrinth:fancytabsections:7.0-NEOFORGE-26.1.2"))
+    implementation("maven.modrinth:fancytabsections:7.0-NEOFORGE-26.4.1")
+    jarJar(api("maven.modrinth:fancytabsections:7.0-NEOFORGE-26.4.1"))
 
     // Registrate — 无 26.1.2 版本，需迁移到 NeoForge DeferredRegister（Phase 1+）
     // jarJar(api(forge.registrate.get()))
@@ -23,14 +23,15 @@ dependencies {
 
     // Recipe Viewers
     compileOnly(forge.bundles.jei)
-    // EMI（PF-EMI 26.1.2 NeoForge 分支，保留 dev.emi.emi.api）
-    compileOnly("maven.modrinth:pf-emi:N2tHzL14")
+    // EMI（PF-EMI 26.4.1 NeoForge 分支，保留 dev.emi.emi.api）
+    compileOnly("maven.modrinth:pf-emi:dG1ZcsiH")
 
     // KubeJS —— 配方脚本接口（可选集成）。compileOnly 供插件类编译；插件通过 kubejs.plugins.txt 发现。
-    compileOnly("dev.latvian.mods:kubejs-neoforge:26.1.2-8.0.9")
-    compileOnly("dev.latvian.mods:rhino:2101.2.8-build.91")
-    localRuntime("dev.latvian.mods:kubejs-neoforge:26.1.2-8.0.9")
-    localRuntime("dev.latvian.mods:rhino:2101.2.8-build.91")
+    // [26.4.1 迁移期禁用] 上游尚未发布 26.4.1 版本（maven.latvian.dev 最新仍为 26.1.2-8.0.9）
+    // compileOnly("dev.latvian.mods:kubejs-neoforge:26.1.2-8.0.9")
+    // compileOnly("dev.latvian.mods:rhino:2101.2.8-build.91")
+    // localRuntime("dev.latvian.mods:kubejs-neoforge:26.1.2-8.0.9")
+    // localRuntime("dev.latvian.mods:rhino:2101.2.8-build.91")
 
     // Jade (WAILA) — 编译期集成：频道接入状态高亮（ChannelJadeProvider）。
     // 编译期 compileOnly + 运行期 clientLocalRuntime（下方已启用），两处坐标相同。
@@ -49,15 +50,17 @@ dependencies {
     localRuntime(libs.testframework)
 
     // MCTest —— dev-only agent 自动化测试 mod（仅 runClient，不打进发布 jar/POM）
-    localRuntime("com.coolerpromc.mctest:mctest-neoforge-26.1.2:26.1.2.2") {
+    localRuntime("com.coolerpromc.mctest:mctest-neoforge-26.4:26.4.0.1") {
         transitive = false
     }
 
     // YAMC MCP —— dev-only 客户端 MCP 补充（GUI 控件树/鼠标/按键，端口改到 25600 避开 MCTest）
-    clientLocalRuntime("curse.maven:yamc-mcp-1831975:10527179")
+    // [26.4.1 迁移期禁用] 原 26.1.2 文件坐标未确认 26.4.1 兼容，待更新 curse 文件号
+    // clientLocalRuntime("curse.maven:yamc-mcp-1831975:10527179")
 
     // Optional dev runtime mods — dual-side
-    localRuntime(forge.modernfix)
+    // [26.4.1 迁移期禁用] ModernFix 尚无 26.4.1 版本
+    // localRuntime(forge.modernfix)
     localRuntime(forge.ferritecore)
     // Phase 4/5: localRuntime(forge.spark)
 
@@ -69,7 +72,8 @@ dependencies {
     // Optional client-only runtime mods //
     clientLocalRuntime(forge.jei.neoforge.impl)
     clientLocalRuntime(forge.jade)
-    clientLocalRuntime(forge.modernui)
+    // [26.4.1 迁移期禁用] Modern UI 尚无 26.4.1 版本
+    // clientLocalRuntime(forge.modernui)
     // clientLocalRuntime(forge.sodium)
     // clientLocalRuntime(forge.iris)
     // clientLocalRuntime("maven.modrinth:itemzoomer:2.0.1-1.21.1")
@@ -81,20 +85,21 @@ dependencies {
 
     //////////////////////////////////////////////////////
     // 对比科技 mod（开发环境运行时，仅 localRuntime，不打进发布 jar）//
-    // 全部为 26.1.2 兼容版本（2026-08 逐一验证）//
+    // 26.4.1 已有坐标的项已更新；无 26.4.1 坐标的项以 [26.4.1 迁移期禁用] 标注 //
     //////////////////////////////////////////////////////
 
     // ── 存储/自动化：AE2 + GuideME 依赖 ──
-    localRuntime("maven.modrinth:ae2:26.1.10-beta")
-    localRuntime("maven.modrinth:guideme:26.1.12-beta")
+    localRuntime("maven.modrinth:ae2:26.4.1-alpha")
+    localRuntime("maven.modrinth:guideme:26.4.3-alpha")
     // AE2 工具能量接口 IAEItemPowerStorage 仅编译期可见；隔离类 + ModList 判定保证 AE2 缺席不崩
-    compileOnly("maven.modrinth:ae2:26.1.10-beta")
+    compileOnly("maven.modrinth:ae2:26.4.1-alpha")
     // 指南集成编译期可见 GuideME API；运行时是否在场由 ModList 自判，前端不硬依赖
-    compileOnly("maven.modrinth:guideme:26.1.12-beta")
+    compileOnly("maven.modrinth:guideme:26.4.3-alpha")
 
     // ── 能源：Powah + GuideME + Cloth Config 依赖 ──
-    localRuntime("maven.modrinth:powah:7.0.4-alpha-neoforge")
-    localRuntime("maven.modrinth:cloth-config:26.1.154+neoforge")
+    // [26.4.1 迁移期禁用] Powah 尚无 26.4.1 版本
+    // localRuntime("maven.modrinth:powah:7.0.4-alpha-neoforge")
+    localRuntime("maven.modrinth:cloth-config:26.4.173+neoforge")
 
     // ── 农业：Mystical Agriculture + Cucumber / Croptopia + epherolib ──
     // [临时禁用神秘农业] localRuntime("maven.modrinth:mystical-agriculture:9.0.7")
@@ -106,26 +111,29 @@ dependencies {
     // ── 逻辑：Integrated Dynamics 系列 ──
     // 注：cyclopscore / commoncapabilities 在 Modrinth 每版本号有 fabric/neoforge/forge 三变体，
     // maven.modrinth 坐标会误下载 forge 版；故用 curse.maven 坐标精确指定 neoforge 版文件。
-    localRuntime("curse.maven:cyclops-core-232758:8527468") // Cyclops Core neoforge 1.30.2
-    localRuntime("curse.maven:common-capabilities-247007:8469491") // CommonCapabilities neoforge 2.11.8
-    localRuntime("maven.modrinth:integrated-dynamics:26.1.2-1.33.9-1924")
-    localRuntime("maven.modrinth:integrated-tunnels:26.1.2-1.9.6-675")
-    localRuntime("maven.modrinth:integrated-terminals:26.1.2-1.7.1")
+    // [26.4.1 迁移期禁用] cyclops-core / common-capabilities 的 26.4.1 curse 文件号未核实，整组暂禁
+    // localRuntime("curse.maven:cyclops-core-232758:8527468") // Cyclops Core neoforge 1.30.2
+    // localRuntime("curse.maven:common-capabilities-247007:8469491") // CommonCapabilities neoforge 2.11.8
+    // localRuntime("maven.modrinth:integrated-dynamics:26.1.2-1.33.9-1924")
+    // localRuntime("maven.modrinth:integrated-tunnels:26.1.2-1.9.6-675")
+    // localRuntime("maven.modrinth:integrated-terminals:26.1.2-1.7.1")
 
     // ── 科技：Ender IO 系列 + Athena（连接纹理库）+ Evolution 附属 ──
-    localRuntime("maven.modrinth:enderio:v9.0.5-alpha")
-    // localRuntime("maven.modrinth:enderio-endergy:v9.0.1-alpha") //被Ender IO Evolution包含
-    localRuntime("curse.maven:athena-841890:7970442")
-    localRuntime("curse.maven:enderio-evolution-1453074:8236833") // Ender IO Evolution 附属 (4.0.2, 26.1.2)
+    // [26.4.1 迁移期禁用] Ender IO 系列尚无 26.4.1 版本
+    // localRuntime("maven.modrinth:enderio:v9.0.5-alpha")
+    // // localRuntime("maven.modrinth:enderio-endergy:v9.0.1-alpha") //被Ender IO Evolution包含
+    // localRuntime("curse.maven:athena-841890:7970442")
+    // localRuntime("curse.maven:enderio-evolution-1453074:8236833") // Ender IO Evolution 附属 (4.0.2, 26.1.2)
 
     // ── Just Dire Things 系列（CurseForge 发布，26.1.2 NeoForge）──
-    localRuntime("curse.maven:cakesticklib-1516173:8657970") // 前置库 (1.15，dyna/tiered 依赖)
-    localRuntime("curse.maven:just-dire-things-1002348:8251776") // 主体 v1.6.11
-    localRuntime("curse.maven:just-dire-fuels-1554863:8506926") // Just Dire Fuels
-    localRuntime("curse.maven:just-dyna-things-1189855:8496874") // Just Dyna Things
-    localRuntime("curse.maven:just-tiered-generators-1590539:8393014") // Just Tiered Generators
-    localRuntime("curse.maven:jdt-time-accelerators-1525342:8481922") // JDT Time Accelerators
+    // [26.4.1 迁移期禁用] JDT 系列尚未确认 26.4.1 文件号
+    // localRuntime("curse.maven:cakesticklib-1516173:8657970") // 前置库 (1.15，dyna/tiered 依赖)
+    // localRuntime("curse.maven:just-dire-things-1002348:8251776") // 主体 v1.6.11
+    // localRuntime("curse.maven:just-dire-fuels-1554863:8506926") // Just Dire Fuels
+    // localRuntime("curse.maven:just-dyna-things-1189855:8496874") // Just Dyna Things
+    // localRuntime("curse.maven:just-tiered-generators-1590539:8393014") // Just Tiered Generators
+    // localRuntime("curse.maven:jdt-time-accelerators-1525342:8481922") // JDT Time Accelerators
 
-    // 尚未有 26.1.2 版本：mekanism / create / thermal-expansion / industrial-foregoing
-    // 开发便利：项目已集成 JEI(配方)/Jade(WAILA)/ModernUI/ModernFix/FerriteCore，无需再额外部署
+    // 尚未有 26.4.1 版本：mekanism / create / thermal-expansion / industrial-foregoing
+    // 开发便利：项目已集成 JEI(配方)/Jade(WAILA)/FerriteCore，无需再额外部署
 }

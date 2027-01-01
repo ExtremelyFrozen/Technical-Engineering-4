@@ -1,14 +1,20 @@
 repositories {
     mavenLocal()
     mavenCentral()
-    // force gradle to download FastUtil & LWJGL from the central maven so we can get source artifacts
+    // force gradle to download FastUtil from the central maven so we can get source artifacts
     exclusiveContent { // Force
         forRepository { mavenCentral() }
         filter {
             includeGroup("it.unimi.dsi")
-            includeGroup("org.lwjgl")
             includeGroup("com.google.guava")
             includeGroup("io.netty")
+        }
+    }
+    // 26.4.1 起 MC 依赖的 LWJGL 版本为 3.4.3-mojang，仅发布在 Mojang 官方库仓库，Maven Central 无此版本
+    exclusiveContent { // LWJGL（Mojang 版）
+        forRepository { maven { name = "Mojang Libraries"; url = "https://libraries.minecraft.net/" } }
+        filter {
+            includeGroup("org.lwjgl")
         }
     }
     maven {

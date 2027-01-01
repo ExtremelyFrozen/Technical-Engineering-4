@@ -38,7 +38,7 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
     var replaceProperties = [
             version                 : version_toml,
             mod_id                  : mod_id,
-            minecraft_version       : "[26.1.2, 26.1.2]",
+            minecraft_version       : "[${libs.versions.minecraft.get()}, ${libs.versions.minecraft.get()}]",
             loader_version          : libs.versions.loader.get(),
             neo_version             : neoVersion,
             configuration_version   : configurationVersion,

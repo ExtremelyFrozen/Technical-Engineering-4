@@ -1,20 +1,21 @@
 [versions]
-ldlib2 = "26.1.2.28"
-# Registrate 无 26.1.2 可用版本，需迁移到 NeoForge DeferredRegister（Phase 1+）
+ldlib2 = "26.4.2.53"
+# Registrate 无 26.x 可用版本，需迁移到 NeoForge DeferredRegister（Phase 1+）
 # registrate = "MC1.21-1.3.0+67"
-# Configuration 无 26.1.2 坐标，需迁移到 ModConfigSpec（Phase 1+，不改源码）
+# Configuration 无 26.x 坐标，需迁移到 ModConfigSpec（Phase 1+，不改源码）
 # configuration = "3.1.1-neoforge"
 
-jei = "29.13.0.42"
+jei = "32.5.0.18"
 # EMI/Jade/Sodium/Iris/ModernFix/ModernUI/Spark 为可选 dep，Phase 4/5 恢复
 # emi = "1.1.22+1.21.1"
 
 ## Optional dev runtime mods — resolved via Modrinth Maven
-jade = "26.1.8+neoforge"
+jade = "26.4.1+neoforge"
 # sodium = "mc1.21.1-0.6.13-neoforge"
 # iris = "1.8.8+1.21.1-neoforge"
-modernfix = "5.27.18+mc26.1.2"
-modernui = "3.13.0.5"
+# ModernFix / ModernUI 暂无 26.4.1 版本，26.4.1 迁移期禁用
+# modernfix = "5.27.18+mc26.1.2"
+# modernui = "3.13.0.5"
 ferritecore = "9.0.0-neoforge"
 
 ## Phase 4/5: curseforge maven — 可选 runtime
@@ -24,15 +25,15 @@ ferritecore = "9.0.0-neoforge"
 
 
 [libraries]
-ldlib2              = { module = "com.lowdragmc.ldlib2:ldlib2-neoforge-26.1", version.ref = "ldlib2" }
-# 以下依赖无 26.1.2 可用坐标，已禁用 —— Phase 1+ 迁移后恢复
+ldlib2              = { module = "com.lowdragmc.ldlib2:ldlib2-neoforge-26.4", version.ref = "ldlib2" }
+# 以下依赖无 26.x 可用坐标，已禁用 —— Phase 1+ 迁移后恢复
 # registrate          = { module = "com.tterrag.registrate:Registrate", version.ref = "registrate" }
 # configuration       = { module = "dev.toma.configuration:configuration-1.21.1", version.ref = "configuration" }
 
-# JEI 29.x 26.1.2 合并为单 artifact
-jei-common-api      = { module = "mezz.jei:jei-26.1.2-neoforge", version.ref = "jei" }
-jei-neoforge-api    = { module = "mezz.jei:jei-26.1.2-neoforge", version.ref = "jei" }
-jei-neoforge-impl   = { module = "mezz.jei:jei-26.1.2-neoforge", version.ref = "jei" }
+# JEI 29+ 合并为单 artifact
+jei-common-api      = { module = "mezz.jei:jei-26.4.1-neoforge", version.ref = "jei" }
+jei-neoforge-api    = { module = "mezz.jei:jei-26.4.1-neoforge", version.ref = "jei" }
+jei-neoforge-impl   = { module = "mezz.jei:jei-26.4.1-neoforge", version.ref = "jei" }
 # Phase 4/5: EMI 等可选依赖
 # emi                 = { module = "dev.emi:emi-neoforge", version.ref = "emi" }
 
@@ -40,8 +41,9 @@ jei-neoforge-impl   = { module = "mezz.jei:jei-26.1.2-neoforge", version.ref = "
 jade                = { module = "maven.modrinth:jade", version.ref = "jade" }
 # sodium              = { module = "maven.modrinth:sodium", version.ref = "sodium" }
 # iris                = { module = "maven.modrinth:iris", version.ref = "iris" }
-modernui            = { module = "maven.modrinth:modern-ui", version.ref = "modernui" }
-modernfix           = { module = "maven.modrinth:modernfix", version.ref = "modernfix" }
+# modernui / modernfix：暂无 26.4.1 版本，已禁用
+# modernui            = { module = "maven.modrinth:modern-ui", version.ref = "modernui" }
+# modernfix           = { module = "maven.modrinth:modernfix", version.ref = "modernfix" }
 ferritecore         = { module = "maven.modrinth:ferrite-core", version.ref = "ferritecore" }
 
 # Phase 4/5: CurseForge 可选 deps
