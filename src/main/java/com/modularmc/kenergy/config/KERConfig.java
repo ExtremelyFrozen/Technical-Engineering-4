@@ -1,6 +1,7 @@
 package com.modularmc.kenergy.config;
 
 import com.modularmc.kenergy.KER;
+import com.modularmc.kenergy.integration.almostunified.AlmostUnifiedCompat;
 
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -298,7 +299,8 @@ public final class KERConfig {
      * 按来源模组关闭：列出的来源其 compat 配方在加载期整体消失，JEI 也不会显示。
      * <p>
      * {@code providerPriority} 是同一材料被多个模组提供时的归属顺序，由
-     * {@code kenergyengineering:provider_priority} 条件在加载期求值。
+     * {@code kenergyengineering:provider_priority} 条件在加载期求值；安装了 Almost Unified
+     * 且 {@code preferAlmostUnified} 开启时优先跟随其目标物品，未命中再退回此列表。
      */
     public static final class CompatConfig {
 
@@ -318,6 +320,7 @@ public final class KERConfig {
 
         public final ModConfigSpec.ConfigValue<List<? extends String>> disabledSources;
         public final ModConfigSpec.ConfigValue<List<? extends String>> providerPriority;
+        public final ModConfigSpec.BooleanValue preferAlmostUnified;
 
         CompatConfig(ModConfigSpec.Builder builder) {
             builder.push("compat").comment("Neighbour-mod compat recipe toggles")
@@ -333,11 +336,18 @@ public final class KERConfig {
                             s -> s instanceof String str && !str.isBlank());
             providerPriority = builder
                     .comment("Which mod owns an item when several mods ship the same material,",
-                            "best first. Only consulted where the data ships one variant per provider,",
-                            "i.e. the pulverizer ore chain. Candidates missing from this list keep",
-                            "their order from the data and lose to anything listed.")
+                            "best first. Consulted when Almost Unified is absent, its target is not",
+                            "one of our candidates, or compat.preferAlmostUnified is off. Candidates",
+                            "missing from this list keep their order from the data and lose to anything listed.")
                     .translation(key("compat.providerPriority"))
                     .defineList("providerPriority", DEFAULT_PROVIDER_PRIORITY, () -> "", s -> s instanceof String);
+            preferAlmostUnified = builder
+                    .comment("When Almost Unified is installed, follow its chosen target item for shared",
+                            "materials instead of compat.providerPriority. Set false to keep using the",
+                            "built-in priority list. Unification tags without a target in our candidate",
+                            "group, and a switched-off source, still fall back to compat.providerPriority.")
+                    .translation(key("compat.preferAlmostUnified"))
+                    .define("preferAlmostUnified", true);
             builder.pop();
         }
 
@@ -353,6 +363,21 @@ public final class KERConfig {
                 if (!com.modularmc.kenergy.api.data.CompatSources.isEnabled(trimmed)) return false;
             }
             return true;
+        }
+
+        /**
+         * 选出一个候选组的唯一赢家：Almost Unified 在场且开启偏好时先跟随其
+         * {@code getVariantItemTarget}，目标不属于候选组、来源被关闭或运行期未就绪时退回内置顺序。
+         */
+        public String resolveProvider(List<String> candidates, List<String> outputs) {
+            if (read(preferAlmostUnified, () -> true)) {
+                String preferred = AlmostUnifiedCompat.preferredProvider(candidates, outputs);
+                if (preferred != null && candidates.contains(preferred) && enabled(preferred)
+                        && ModList.get().isLoaded(preferred)) {
+                    return preferred;
+                }
+            }
+            return firstProvider(candidates);
         }
 
         /**

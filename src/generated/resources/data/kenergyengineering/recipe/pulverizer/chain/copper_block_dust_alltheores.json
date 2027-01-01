@@ -16,7 +16,14 @@
         "immersiveengineering",
         "alltheores"
       ],
-      "mod": "alltheores"
+      "mod": "alltheores",
+      "outputs": [
+        "kenergyengineering:copper_dust",
+        "enderio:powdered_copper",
+        "mekanism:dust_copper",
+        "immersiveengineering:dust_copper",
+        "alltheores:copper_dust"
+      ]
     }
   ],
   "type": "kenergyengineering:pulverizer",

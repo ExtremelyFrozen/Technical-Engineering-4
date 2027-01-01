@@ -14,7 +14,12 @@
         "immersiveengineering",
         "alltheores"
       ],
-      "mod": "alltheores"
+      "mod": "alltheores",
+      "outputs": [
+        "kenergyengineering:raw_nickel",
+        "immersiveengineering:raw_nickel",
+        "alltheores:raw_nickel"
+      ]
     }
   ],
   "type": "kenergyengineering:pulverizer",

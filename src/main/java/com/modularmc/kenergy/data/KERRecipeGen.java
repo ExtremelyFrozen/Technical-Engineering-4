@@ -400,7 +400,7 @@ public class KERRecipeGen implements DataProvider {
         for (String item : candidates) {
             var j = new JsonObject();
             j.addProperty("type", KER.MOD_ID + ":pulverizer");
-            if (exclusive) addConditions(j, tagPresent(inputTag), priorityOf(providerOf(item), group));
+            if (exclusive) addConditions(j, tagPresent(inputTag), priorityOf(providerOf(item), group, candidates));
             else addConditions(j, tagPresent(inputTag), gateOf(item));
             j.add("inputs", arr(ingr("item", "tag", inputTag, null, null)));
             j.add("outputs", outputs.apply(item));
@@ -416,11 +416,13 @@ public class KERRecipeGen implements DataProvider {
         return colon < 0 ? "minecraft" : itemId.substring(0, colon);
     }
 
-    /** 条件：本条是候选组里的一个变体，加载期由 {@code compat.providerPriority} 在组里选唯一赢家。 */
-    private static JsonObject priorityOf(String mod, List<String> candidates) {
+    /** 条件：本条是候选组里的一个变体，加载期由 Almost Unified 目标或 {@code compat.providerPriority} 选唯一赢家。 */
+    private static JsonObject priorityOf(String mod, List<String> candidates, List<String> outputs) {
         var a = new JsonArray();
         candidates.forEach(a::add);
-        return obj("type", KER.MOD_ID + ":provider_priority", "mod", mod, "candidates", a);
+        var o = new JsonArray();
+        outputs.forEach(o::add);
+        return obj("type", KER.MOD_ID + ":provider_priority", "mod", mod, "candidates", a, "outputs", o);
     }
 
     /**
@@ -441,7 +443,7 @@ public class KERRecipeGen implements DataProvider {
                     conds.add(tagPresent(tag));
                 }
                 conds.add(tagPresent("c:ingots/" + row.alloy()));
-                conds.add(exclusive ? priorityOf(providerOf(out), group) : gateOf(out));
+                conds.add(exclusive ? priorityOf(providerOf(out), group, row.outputs()) : gateOf(out));
                 var j = new JsonObject();
                 j.addProperty("type", KER.MOD_ID + ":induction_furnace");
                 addConditions(j, conds.toArray(new JsonObject[0]));

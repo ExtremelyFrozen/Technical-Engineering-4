@@ -14,7 +14,12 @@
         "immersiveengineering",
         "alltheores"
       ],
-      "mod": "mekanism"
+      "mod": "mekanism",
+      "outputs": [
+        "mekanism:dust_lead",
+        "immersiveengineering:dust_lead",
+        "alltheores:lead_dust"
+      ]
     }
   ],
   "type": "kenergyengineering:pulverizer",

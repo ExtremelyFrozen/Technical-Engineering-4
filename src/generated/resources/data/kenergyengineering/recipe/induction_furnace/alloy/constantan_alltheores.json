@@ -27,7 +27,11 @@
         "immersiveengineering",
         "alltheores"
       ],
-      "mod": "alltheores"
+      "mod": "alltheores",
+      "outputs": [
+        "immersiveengineering:ingot_constantan",
+        "alltheores:constantan_ingot"
+      ]
     }
   ],
   "type": "kenergyengineering:induction_furnace",

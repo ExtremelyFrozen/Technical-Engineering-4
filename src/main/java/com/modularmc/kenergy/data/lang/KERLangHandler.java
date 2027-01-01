@@ -510,8 +510,12 @@ public final class KERLangHandler {
                 "列出的来源其兼容配方在加载期整体消失，JEI 也不再显示，例如 enderio_evolution。");
         addRaw(provider, "kenergyengineering.configuration.compat.providerPriority", "Material provider priority", "材料归属优先级");
         addRaw(provider, "kenergyengineering.configuration.compat.providerPriority.tooltip",
-                "Best first. Decides which mod owns an item when several mods ship the same material" + " (ore chain, alloys). A switched-off source is skipped here too.",
-                "从优到劣排列。同一种材料（矿石链、合金）由列表中最先「已加载且未被关闭」的模组提供。");
+                "Best first. Fallback order for shared materials (ore chain, alloys); a switched-off source is skipped. Ignored when Almost Unified supplies a target and preferAlmostUnified is on.",
+                "从优到劣排列。同一种材料（矿石链、合金）的兜底归属；已关闭的来源跳过。安装 Almost Unified 且开启 preferAlmostUnified 并命中目标时以它为准。");
+        addRaw(provider, "kenergyengineering.configuration.compat.preferAlmostUnified", "Prefer Almost Unified targets", "优先跟随 Almost Unified 归属");
+        addRaw(provider, "kenergyengineering.configuration.compat.preferAlmostUnified.tooltip",
+                "When Almost Unified is installed, use its target item for shared materials instead of providerPriority. Unmatched targets and switched-off sources fall back to providerPriority.",
+                "安装 Almost Unified 时按它选定的目标物品决定共享材料归属，不必重复维护两套优先级。目标不在候选组或来源已关闭时退回 providerPriority。");
 
         addRaw(provider, "kenergyengineering.configuration.panelAnimation", "Panel Animation", "面板动画");
         addRaw(provider, "kenergyengineering.configuration.panelAnimation.tooltip",

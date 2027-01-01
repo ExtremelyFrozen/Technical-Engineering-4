@@ -14,7 +14,12 @@
         "immersiveengineering",
         "alltheores"
       ],
-      "mod": "neoecoae"
+      "mod": "neoecoae",
+      "outputs": [
+        "neoecoae:aluminum_dust",
+        "immersiveengineering:dust_aluminum",
+        "alltheores:aluminum_dust"
+      ]
     }
   ],
   "type": "kenergyengineering:pulverizer",

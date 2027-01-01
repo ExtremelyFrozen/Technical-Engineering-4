@@ -27,7 +27,11 @@
         "immersiveengineering",
         "alltheores"
       ],
-      "mod": "alltheores"
+      "mod": "alltheores",
+      "outputs": [
+        "immersiveengineering:ingot_electrum",
+        "alltheores:electrum_ingot"
+      ]
     }
   ],
   "type": "kenergyengineering:induction_furnace",

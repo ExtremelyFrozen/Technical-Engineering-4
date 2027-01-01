@@ -14,7 +14,12 @@
         "mekanism",
         "alltheores"
       ],
-      "mod": "alltheores"
+      "mod": "alltheores",
+      "outputs": [
+        "kenergyengineering:raw_tin",
+        "mekanism:raw_tin",
+        "alltheores:raw_tin"
+      ]
     }
   ],
   "type": "kenergyengineering:pulverizer",

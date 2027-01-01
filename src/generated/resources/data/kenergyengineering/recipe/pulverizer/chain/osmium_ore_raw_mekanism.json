@@ -13,7 +13,11 @@
         "mekanism",
         "alltheores"
       ],
-      "mod": "mekanism"
+      "mod": "mekanism",
+      "outputs": [
+        "mekanism:raw_osmium",
+        "alltheores:raw_osmium"
+      ]
     }
   ],
   "type": "kenergyengineering:pulverizer",

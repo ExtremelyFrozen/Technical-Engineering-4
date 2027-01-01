@@ -28,7 +28,12 @@
         "mekanism",
         "immersiveengineering"
       ],
-      "mod": "alltheores"
+      "mod": "alltheores",
+      "outputs": [
+        "alltheores:steel_ingot",
+        "mekanism:ingot_steel",
+        "immersiveengineering:ingot_steel"
+      ]
     }
   ],
   "type": "kenergyengineering:induction_furnace",

@@ -18,7 +18,7 @@ repositories {
     maven {
         url = "https://maven.quiltmc.org/repository/release/"
     }
-    exclusiveContent { // JEI
+    exclusiveContent { // JEI / Almost Unified API
         forRepository {
             maven {
                 name = "Jared's Maven"
@@ -28,6 +28,7 @@ repositories {
         filter {
             includeGroup("mezz.jei")
             includeGroup("net.mezzdev.config")
+            includeGroup("com.almostreliable.mods")
         }
     }
     maven { // JEI 镜像仓库，AE2 备用源

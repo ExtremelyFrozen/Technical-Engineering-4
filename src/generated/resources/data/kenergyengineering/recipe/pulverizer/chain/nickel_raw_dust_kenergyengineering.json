@@ -14,7 +14,12 @@
         "immersiveengineering",
         "alltheores"
       ],
-      "mod": "kenergyengineering"
+      "mod": "kenergyengineering",
+      "outputs": [
+        "kenergyengineering:nickel_dust",
+        "immersiveengineering:dust_nickel",
+        "alltheores:nickel_dust"
+      ]
     }
   ],
   "type": "kenergyengineering:pulverizer",

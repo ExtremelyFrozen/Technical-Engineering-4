@@ -60,7 +60,8 @@
 | 配置键 | 默认值 | 说明 |
 |---|---|---|
 | `disabledSources` | `[]` | 关闭的邻居兼容来源；关闭后其 compat 配方加载期消失、JEI 不显示，也不再参与共享材料归属。 |
-| `providerPriority` | 见下 | 同一材料被多个模组提供时的归属优先级，越靠前越优先。 |
+| `providerPriority` | 见下 | 同一材料被多个模组提供时的兜底归属优先级，越靠前越优先。 |
+| `preferAlmostUnified` | `true` | 安装 Almost Unified 时跟随其统一目标物品决定共享材料归属；目标不在候选组或来源被关闭时退回 `providerPriority`。 |
 
 `disabledSources` 合法值：`enderio`、`enderio_evolution`、`mekanism`、`immersiveengineering`、`alltheores`、`allthemodium`、`neoecoae`、`ae2`、`ae2cs`、`extendedae`、`extendedae_plus`、`data_energistics`、`industrialforegoing`。
 

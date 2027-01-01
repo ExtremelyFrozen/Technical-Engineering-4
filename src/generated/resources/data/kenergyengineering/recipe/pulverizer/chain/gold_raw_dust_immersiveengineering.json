@@ -16,7 +16,14 @@
         "immersiveengineering",
         "alltheores"
       ],
-      "mod": "immersiveengineering"
+      "mod": "immersiveengineering",
+      "outputs": [
+        "kenergyengineering:gold_dust",
+        "enderio:powdered_gold",
+        "mekanism:dust_gold",
+        "immersiveengineering:dust_gold",
+        "alltheores:gold_dust"
+      ]
     }
   ],
   "type": "kenergyengineering:pulverizer",
