@@ -108,6 +108,16 @@ class ResourceHandlerJournalContractTest {
             assertTrue(src.contains("modifiable.setStackInSlot(i, snapshot[i]);"),
                     "RED: revert must restore each slot from snapshot");
         }
+
+        @Test
+        void capacityForEmptyResourceReportsGeneralSlotLimit() throws Exception {
+            String src = readSource(SRC);
+            String body = methodBody(src, "public long getCapacityAsLong(int index, ItemResource resource)");
+            assertTrue(body.contains("handler.getSlotLimit(index)"),
+                    "capacity must report the general slot limit for ResourceHandlerUtil.isFull()");
+            assertFalse(body.contains("if (resource == null || resource.isEmpty()) return 0;"),
+                    "empty resource must not be reported as zero capacity (hoppers would see empty slots as full)");
+        }
     }
 
     @Nested

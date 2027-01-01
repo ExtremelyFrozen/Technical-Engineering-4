@@ -167,5 +167,14 @@ public class CommonProxy {
                 }
             });
         }, com.modularmc.ker.common.data.KERItems.ENERGY_CAPACITY.get());
+
+        // 26.4.1 vanilla fallback only registers Fluid.ITEM for items whose exact class is BucketItem,
+        // so BucketItem subclasses (KERBucketItem) must register their own BucketResourceHandler.
+        event.registerItem(Capabilities.Fluid.ITEM, (stack, access) -> new net.neoforged.neoforge.transfer.fluid.BucketResourceHandler(access),
+                KERFluids.LIQUID_ROYAL_JELLY_BUCKET.get(),
+                KERFluids.LIQUID_SPICY_JELLY_BUCKET.get(),
+                KERFluids.LIQUID_HONEY_BUCKET.get(),
+                KERFluids.LIQUID_XP_BUCKET.get(),
+                KERFluids.LIQUID_BIZARRERIE_BUCKET.get());
     }
 }

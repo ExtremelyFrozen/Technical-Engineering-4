@@ -33,7 +33,9 @@ import java.util.function.Consumer;
 public class EnergyUnitItem extends KERBaseItem implements HeldItemUIMenuType.HeldItemUI {
 
     public EnergyUnitItem(Properties properties) {
-        super(properties.stacksTo(1).durability(0));
+        // 26.4.1 strict ItemStack validation rejects stack damage 0 >= max damage 0;
+        // the energy bar is drawn by overridden isBarVisible/getBarWidth/getBarColor, so no durability component is needed.
+        super(properties.stacksTo(1));
     }
 
     // ───── Config access ─────

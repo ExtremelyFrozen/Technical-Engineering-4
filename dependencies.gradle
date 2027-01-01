@@ -61,7 +61,8 @@ dependencies {
     // Optional dev runtime mods — dual-side
     // [26.4.1 迁移期禁用] ModernFix 尚无 26.4.1 版本
     // localRuntime(forge.modernfix)
-    localRuntime(forge.ferritecore)
+    // [26.4.1 运行期不兼容] Ferrite Core 9.0.0 使用已移除的 logoFile 元数据，启动即崩溃
+    // localRuntime(forge.ferritecore)
     // Phase 4/5: localRuntime(forge.spark)
 
     // Runtime Recipe Viewers - only enable one at a time.
@@ -71,7 +72,8 @@ dependencies {
 
     // Optional client-only runtime mods //
     clientLocalRuntime(forge.jei.neoforge.impl)
-    clientLocalRuntime(forge.jade)
+    // [26.4.1 运行期不兼容] Jade 26.4.1+neoforge 引用了 26.4.1 已移除的 CustomizeGuiOverlayEvent.BossEventProgress
+    // clientLocalRuntime(forge.jade)
     // [26.4.1 迁移期禁用] Modern UI 尚无 26.4.1 版本
     // clientLocalRuntime(forge.modernui)
     // clientLocalRuntime(forge.sodium)

@@ -88,7 +88,11 @@ public class ItemHandlerResourceAdapter
 
     @Override
     public long getCapacityAsLong(int index, ItemResource resource) {
-        if (resource == null || resource.isEmpty()) return 0;
+        if (index < 0 || index >= size()) return 0;
+        // ResourceHandlerUtil.isFull() probes capacity with the slot's stored resource,
+        // which is EMPTY for empty slots. Returning 0 for EMPTY makes hoppers treat every
+        // empty slot as full and skip insertion; report the general slot limit instead.
+        if (resource != null && !resource.isEmpty() && !isValid(index, resource)) return 0;
         return handler.getSlotLimit(index);
     }
 

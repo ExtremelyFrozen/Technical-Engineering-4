@@ -21,7 +21,8 @@ import java.util.concurrent.CompletableFuture;
  * Generates block loot tables for all mod blocks.
  * <p>
  * All 41 blocks in the baseline use a simple self-drop pattern
- * with survives_explosion condition. Fluid blocks ({@code liquid_*})
+ * with a pool-level survives_explosion condition (26.4.1 uses the singular
+ * {@code condition} field and {@code type}-dispatched conditions). Fluid blocks ({@code liquid_*})
  * are excluded — they use {@code noLootTable()} in their properties.
  * <p>
  * This is a custom {@link DataProvider} that writes JSON directly,
@@ -123,37 +124,22 @@ public class KERLootTableProvider implements DataProvider {
 
         var silkEntry = new JsonObject();
         silkEntry.addProperty("type", "minecraft:item");
-        var silkConditions = new JsonArray();
-        var matchTool = new JsonObject();
-        matchTool.addProperty("condition", "minecraft:match_tool");
-        var predicate = new JsonObject();
-        var predicates = new JsonObject();
-        var enchantments = new JsonArray();
-        var enchantment = new JsonObject();
-        enchantment.addProperty("enchantments", "minecraft:silk_touch");
-        var levels = new JsonObject();
-        levels.addProperty("min", 1);
-        enchantment.add("levels", levels);
-        enchantments.add(enchantment);
-        predicates.add("minecraft:enchantments", enchantments);
-        predicate.add("predicates", predicates);
-        matchTool.add("predicate", predicate);
-        silkConditions.add(matchTool);
-        silkEntry.add("conditions", silkConditions);
+        // 26.4.1 loot conditions are a single registry reference (or inline object with "type").
+        silkEntry.addProperty("condition", "minecraft:tool/can_silk_touch");
         silkEntry.addProperty("name", KER.MOD_ID + ":" + oreName);
 
         var rawEntry = new JsonObject();
         rawEntry.addProperty("type", "minecraft:item");
-        var functions = new JsonArray();
+        var modifiers = new JsonArray();
         var bonus = new JsonObject();
+        bonus.addProperty("type", "minecraft:apply_bonus");
         bonus.addProperty("enchantment", "minecraft:fortune");
         bonus.addProperty("formula", "minecraft:ore_drops");
-        bonus.addProperty("function", "minecraft:apply_bonus");
-        functions.add(bonus);
+        modifiers.add(bonus);
         var explosionDecay = new JsonObject();
-        explosionDecay.addProperty("function", "minecraft:explosion_decay");
-        functions.add(explosionDecay);
-        rawEntry.add("functions", functions);
+        explosionDecay.addProperty("type", "minecraft:explosion_decay");
+        modifiers.add(explosionDecay);
+        rawEntry.add("modifier", modifiers);
         rawEntry.addProperty("name", KER.MOD_ID + ":" + rawName);
 
         var alternatives = new JsonObject();
@@ -189,7 +175,7 @@ public class KERLootTableProvider implements DataProvider {
      *   "type": "minecraft:block",
      *   "pools": [{
      *     "bonus_rolls": 0.0,
-     *     "conditions": [{"condition": "minecraft:survives_explosion"}],
+     *     "condition": {"type": "minecraft:survives_explosion"},
      *     "entries": [{"type": "minecraft:item", "name": "kenergyengineering:&lt;name&gt;"}],
      *     "rolls": 1.0
      *   }],
@@ -204,11 +190,9 @@ public class KERLootTableProvider implements DataProvider {
         var pool = new JsonObject();
         pool.addProperty("bonus_rolls", 0.0);
 
-        var conditions = new JsonArray();
         var condition = new JsonObject();
-        condition.addProperty("condition", "minecraft:survives_explosion");
-        conditions.add(condition);
-        pool.add("conditions", conditions);
+        condition.addProperty("type", "minecraft:survives_explosion");
+        pool.add("condition", condition);
 
         var entries = new JsonArray();
         var entry = new JsonObject();
