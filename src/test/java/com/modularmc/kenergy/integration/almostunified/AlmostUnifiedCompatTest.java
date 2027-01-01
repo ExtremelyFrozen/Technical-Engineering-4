@@ -1,9 +1,9 @@
 package com.modularmc.kenergy.integration.almostunified;
 
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.modularmc.kenergy.api.recipe.ProviderPriorityCondition;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import org.junit.jupiter.api.Test;
 
@@ -39,7 +39,7 @@ class AlmostUnifiedCompatTest {
 
         var current = ProviderPriorityCondition.CODEC.codec().parse(JsonOps.INSTANCE, JsonParser.parseString("""
                 {"mod":"mekanism","candidates":["kenergyengineering","mekanism"],
-                 "outputs":["kenergyengineering:copper_dust","mekanism:dust_copper"]}
+                "outputs":["kenergyengineering:copper_dust","mekanism:dust_copper"]}
                 """)).getOrThrow();
         assertEquals("mekanism", current.mod());
         assertEquals(List.of("kenergyengineering:copper_dust", "mekanism:dust_copper"), current.outputs());

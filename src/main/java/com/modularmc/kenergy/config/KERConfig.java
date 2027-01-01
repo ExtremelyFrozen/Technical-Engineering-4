@@ -372,8 +372,7 @@ public final class KERConfig {
         public String resolveProvider(List<String> candidates, List<String> outputs) {
             if (read(preferAlmostUnified, () -> true)) {
                 String preferred = AlmostUnifiedCompat.preferredProvider(candidates, outputs);
-                if (preferred != null && candidates.contains(preferred) && enabled(preferred)
-                        && ModList.get().isLoaded(preferred)) {
+                if (preferred != null && candidates.contains(preferred) && enabled(preferred) && ModList.get().isLoaded(preferred)) {
                     return preferred;
                 }
             }
